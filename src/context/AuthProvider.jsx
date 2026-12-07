@@ -207,18 +207,28 @@ export function AuthProvider({ children }) {
     const logout = async () => {
         try {
             await logoutUser();
-    
-            // Spotify authorization stays encrypted in MySQL; only the
-            // current tab's token and SDK runtime are destroyed.
-            clearLocalSpotifySession();
-            setUser(null);
-            notifyAuthSessionChange();
-
-            // A full navigation is needed for a fresh Spotify SDK runtime.
-            window.location.replace("/login");
         } catch (error) {
-            console.error("Failed to logout:", error);
+            // 401 means the server session is already gone: finish logging
+            // out locally. Anything else means the cookie may still be valid,
+            // so stay signed in and tell the user instead of failing silently.
+            if (error?.response?.status !== 401) {
+                console.error("Failed to logout:", error);
+                return {
+                    success: false,
+                    message: "Couldn't log out. Check your connection and try again."
+                };
+            }
         }
+
+        // Spotify authorization stays encrypted in MySQL; only the
+        // current tab's token and SDK runtime are destroyed.
+        clearLocalSpotifySession();
+        setUser(null);
+        notifyAuthSessionChange();
+
+        // A full navigation is needed for a fresh Spotify SDK runtime.
+        window.location.replace("/login");
+        return { success: true };
     };
     
 

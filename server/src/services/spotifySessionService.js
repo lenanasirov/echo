@@ -93,7 +93,19 @@ export function createSpotifySessionService({
             let snapshot;
             try {
                 snapshot = await repo.getUserSpotifyRefreshTokenSnapshot(key);
-            } catch {
+            } catch (error) {
+                if (error?.code === "spotify_token_unreadable") {
+                    // Retrying can never succeed, so ask the user to reconnect;
+                    // a new OAuth connection overwrites the unreadable row. The
+                    // row is kept so restoring the correct key recovers it.
+                    // Never log the ciphertext or error cause.
+                    console.warn(
+                        "Spotify refresh token for an Echo user could not be decrypted. " +
+                        "Check SPOTIFY_TOKEN_ENCRYPTION_KEY; the user must reconnect Spotify."
+                    );
+                    accessTokenCache.delete(key);
+                    throw reauthorize();
+                }
                 throw unavailable();
             }
             if (!snapshot) {

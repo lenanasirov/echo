@@ -7,6 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
+    "test": "node --test \"src/**/*.test.js\"",
+    "test:server": "npm --prefix server test",
+    "test:all": "npm test && npm run test:server",
     "preview": "vite preview"
   },
   "dependencies": {

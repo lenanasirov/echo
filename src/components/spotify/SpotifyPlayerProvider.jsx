@@ -20,7 +20,19 @@ import {
     startSpotifyAuthorization,
     disconnectSpotifyAccount,
 } from "../../services/spotifyAuthService";
+import {
+    notifySpotifyConnectionChange,
+    subscribeToSpotifyConnectionChanges,
+} from "../../services/spotifyConnectionSync";
 import SpotifyPlayerContext from "./SpotifyPlayerContext";
+
+// Transient failures (network, 5xx, 429) while restoring the saved
+// connection are retried with backoff before the error is shown.
+const RESTORE_RETRY_DELAYS_MS = [2000, 5000, 15000];
+
+const debugSpotify = (...args) => {
+    if (import.meta.env.DEV) console.info("[Echo Spotify]", ...args);
+};
 
 export function SpotifyPlayerProvider({ children }) {
     const [deviceId, setDeviceId] = useState(null);
@@ -30,17 +42,34 @@ export function SpotifyPlayerProvider({ children }) {
     // Database connection state is asynchronous, not browser sessionStorage.
     const [status, setStatus] = useState("connecting");
     const [isConnected, setIsConnected] = useState(false);
+    // Incrementing this re-runs the restore effect (cross-tab change or
+    // coming back online after restore failed).
+    const [restoreRequest, setRestoreRequest] = useState(0);
+    const restoreFailedRef = useRef(false);
 
     const location = useLocation();
     const previousPathname = useRef(location.pathname);
 
+    // Drop all local player state and check the saved connection again.
+    const requestRestore = useCallback(() => {
+        restoreFailedRef.current = false;
+        setIsConnected(false);
+        setIsReady(false);
+        setDeviceId(null);
+        setPlayerState(null);
+        setError(null);
+        setStatus("connecting");
+        setRestoreRequest((request) => request + 1);
+    }, []);
+
     useEffect(() => {
         let active = true;
+        let retryTimer = null;
         // A fresh provider instance must never inherit another Echo user's
         // token, including during a same-browser account switch.
         resetSpotifyAccessToken();
 
-        const restoreSpotify = async () => {
+        const restoreSpotify = async (attempt) => {
             try {
                 const connection = await getSpotifyConnectionStatus();
                 if (!active) return;
@@ -51,7 +80,7 @@ export function SpotifyPlayerProvider({ children }) {
                 }
 
                 // Confirm the stored authorization can actually supply a token
-                // before the existing SDK initialization effect runs.
+                // before the SDK initialization effect runs.
                 await getSpotifyAccessToken();
                 if (!active) return;
                 setError(null);
@@ -64,20 +93,50 @@ export function SpotifyPlayerProvider({ children }) {
                 if (restoreError.code === "spotify_reauthorization_required") {
                     setStatus("disconnected");
                     setError(null);
-                } else {
-                    setStatus("error");
-                    setError(restoreError.message || "Couldn't restore Spotify.");
+                    return;
                 }
+
+                const retryDelay = RESTORE_RETRY_DELAYS_MS[attempt];
+                if (retryDelay != null) {
+                    debugSpotify("Restore failed; retrying.", { attempt, retryDelay });
+                    // Keep "connecting" so the UI shows a check in progress.
+                    retryTimer = setTimeout(() => restoreSpotify(attempt + 1), retryDelay);
+                    return;
+                }
+
+                restoreFailedRef.current = true;
+                setStatus("error");
+                setError(restoreError.message || "Couldn't restore Spotify.");
             }
         };
-        restoreSpotify();
+        restoreSpotify(0);
 
         return () => {
             active = false;
+            clearTimeout(retryTimer);
             resetSpotifyAccessToken();
             disconnectSpotifyPlayer();
         };
-    }, []);
+    }, [restoreRequest]);
+
+    useEffect(() => {
+        // Another tab connected or disconnected Spotify for this Echo user.
+        const unsubscribe = subscribeToSpotifyConnectionChanges(window, () => {
+            debugSpotify("Spotify connection changed in another tab.");
+            requestRestore();
+        });
+
+        // Try again automatically once the network returns.
+        const onOnline = () => {
+            if (restoreFailedRef.current) requestRestore();
+        };
+        window.addEventListener("online", onOnline);
+
+        return () => {
+            unsubscribe();
+            window.removeEventListener("online", onOnline);
+        };
+    }, [requestRestore]);
 
     const handleError = useCallback((playerError) => {
         console.error(
@@ -98,21 +157,10 @@ export function SpotifyPlayerProvider({ children }) {
             };
         }
 
-        console.info("[Echo Spotify] Provider effect started.");
-
         const initialize = async () => {
-            console.info(
-                "[Echo Spotify] Provider starting player initialization."
-            );
-
             try {
                 await initializeSpotifyPlayer({
                     onReady: (id) => {
-                        console.info(
-                            "[Echo Spotify] Provider received ready event.",
-                            { deviceId: id, isMounted }
-                        );
-
                         if (!isMounted) return;
 
                         setDeviceId(id);
@@ -120,12 +168,7 @@ export function SpotifyPlayerProvider({ children }) {
                         setError(null);
                         setStatus("ready");
                     },
-                    onNotReady: (id) => {
-                        console.warn(
-                            "[Echo Spotify] Provider received not_ready event.",
-                            { deviceId: id, isMounted }
-                        );
-
+                    onNotReady: () => {
                         if (!isMounted) return;
 
                         setIsReady(false);
@@ -133,29 +176,12 @@ export function SpotifyPlayerProvider({ children }) {
                         setStatus("connecting");
                     },
                     onStateChange: (state) => {
-                        console.info(
-                            "[Echo Spotify] Provider received state change.",
-                            {
-                                isMounted,
-                                paused: state?.paused,
-                                trackId:
-                                    state?.track_window?.current_track?.id,
-                                trackName:
-                                    state?.track_window?.current_track?.name,
-                            }
-                        );
-
                         if (!isMounted) return;
 
                         setPlayerState(state);
                     },
                     onError: handleError,
                 });
-
-                console.info(
-                    "[Echo Spotify] Provider initialization promise resolved.",
-                    { isMounted }
-                );
             } catch (playerError) {
                 console.error(
                     "[Echo Spotify] Provider initialization failed.",
@@ -172,27 +198,16 @@ export function SpotifyPlayerProvider({ children }) {
         initialize();
 
         return () => {
-            console.warn(
-                "[Echo Spotify] Provider effect cleanup; disconnecting player."
-            );
-
             isMounted = false;
             disconnectSpotifyPlayer();
         };
     }, [handleError, isConnected]);
 
     const playTrack = useCallback(async (trackId) => {
-        console.info(
-            "[Echo Spotify] Provider playTrack called.",
-            { trackId }
-        );
-
         await playSpotifyTrack(trackId);
     }, []);
 
     const pause = useCallback(async () => {
-        console.info("[Echo Spotify] Provider pause called.");
-
         await pauseSpotifyPlayback();
     }, []);
 
@@ -200,16 +215,10 @@ export function SpotifyPlayerProvider({ children }) {
         if (previousPathname.current === location.pathname) {
             return;
         }
-    
-        const previousRoute = previousPathname.current;
-        previousPathname.current = location.pathname;
-    
-        if (!isConnected || !isReady) return;
 
-        console.info("[Echo Spotify] Route changed; stopping playback.", {
-            previousRoute,
-            currentRoute: location.pathname,
-        });
+        previousPathname.current = location.pathname;
+
+        if (!isConnected || !isReady) return;
 
         pauseSpotifyPlayback().catch((error) => {
             console.error(
@@ -220,17 +229,10 @@ export function SpotifyPlayerProvider({ children }) {
     }, [location.pathname, isConnected, isReady]);
 
     const resume = useCallback(async () => {
-        console.info("[Echo Spotify] Provider resume called.");
-
         await resumeSpotifyPlayback();
     }, []);
 
     const seek = useCallback(async (positionMs) => {
-        console.info(
-            "[Echo Spotify] Provider seek called.",
-            { positionMs }
-        );
-
         await seekSpotifyPlayback(positionMs);
     }, []);
 
@@ -238,7 +240,7 @@ export function SpotifyPlayerProvider({ children }) {
         const returnTo = `${location.pathname}${location.search}${location.hash}`;
         await startSpotifyAuthorization(returnTo);
     }, [location.pathname, location.search, location.hash]);
-    
+
     const disconnect = useCallback(async () => {
         // Unlike Echo logout, an explicit Profile disconnect must revoke
         // the saved connection in MySQL. Do not report success if it fails.
@@ -250,6 +252,8 @@ export function SpotifyPlayerProvider({ children }) {
             throw disconnectError;
         }
         disconnectSpotifyPlayer();
+        // Stop players in this user's other open tabs too.
+        notifySpotifyConnectionChange();
 
         setIsConnected(false);
         setDeviceId(null);

@@ -3,6 +3,27 @@ import env from "../config/env.js";
 
 const SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token";
 const SPOTIFY_API_URL = "https://api.spotify.com/v1";
+const SPOTIFY_TIMEOUT_MS = 10_000;
+
+// A slow or unreachable Spotify must not hold the Echo request open.
+async function fetchSpotify(url, options = {}) {
+    try {
+        return await fetch(url, {
+            ...options,
+            signal: AbortSignal.timeout(SPOTIFY_TIMEOUT_MS)
+        });
+    } catch (error) {
+        const timedOut = error?.name === "TimeoutError" || error?.name === "AbortError";
+        const spotifyError = createSpotifyError(
+            timedOut
+                ? "Spotify took too long to respond. Please try again."
+                : "Unable to reach Spotify. Please try again.",
+            timedOut ? 504 : 502
+        );
+        spotifyError.cause = error;
+        throw spotifyError;
+    }
+}
 
 
 function createSpotifyError(message, status = 502) {
@@ -29,7 +50,7 @@ async function getAccessToken() {
         .from(`${clientId}:${clientSecret}`)
         .toString("base64");
 
-    const response = await fetch(SPOTIFY_TOKEN_URL, {
+    const response = await fetchSpotify(SPOTIFY_TOKEN_URL, {
         method: "POST",
         headers: {
             Authorization: `Basic ${credentials}`,
@@ -74,7 +95,7 @@ export async function searchSpotifyTracks(query) {
     for (let attempt = 0; attempt < 2; attempt++) {
         const accessToken = await getAccessToken();
 
-        const response = await fetch(
+        const response = await fetchSpotify(
             `${SPOTIFY_API_URL}/search?${params}`,
             {
                 headers: {

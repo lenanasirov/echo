@@ -9,15 +9,20 @@ import NavItem from "../common/NavItem";
 function AppNavbar() {
     const { logout } = useAuth();
     const [menuOpen, setMenuOpen] = useState(false);
+    const [logoutError, setLogoutError] = useState("");
 
     const closeMenu = () => {
         setMenuOpen (false);
     };
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
         closeMenu();
-        logout();
-    }
+        setLogoutError("");
+        const result = await logout();
+        if (result && !result.success) {
+            setLogoutError(result.message);
+        }
+    };
 
     return (
         <nav
@@ -61,7 +66,8 @@ function AppNavbar() {
                 </NavItem>
                         
                 <button
-                    onClick={logout}
+                    type="button"
+                    onClick={handleLogout}
                     className="
                         text-zinc-400
                         transition
@@ -178,6 +184,23 @@ function AppNavbar() {
                     </motion.div>
                 )}
             </AnimatePresence>
+
+            {logoutError && (
+                <div
+                    role="alert"
+                    className="fixed bottom-4 left-4 right-4 z-50 mx-auto flex max-w-lg items-center justify-between gap-4 rounded-xl border border-red-500/20 bg-zinc-900 px-4 py-3 text-sm text-red-400 shadow-lg"
+                >
+                    <span>{logoutError}</span>
+                    <button
+                        type="button"
+                        onClick={() => setLogoutError("")}
+                        className="text-zinc-400 transition hover:text-white"
+                        aria-label="Dismiss"
+                    >
+                        <FiX />
+                    </button>
+                </div>
+            )}
 
         </nav>
     );

@@ -68,6 +68,8 @@ export function createSpotifyAuthClient({ api, storage, location, now = () => Da
     function getSafeReturnTo(path) {
         if (typeof path !== "string" || !path.startsWith("/") ||
             path.startsWith("//") || path.startsWith("/\\") ||
+            // Control characters are deliberately rejected in return paths.
+            // eslint-disable-next-line no-control-regex
             /[\\\r\n\u0000-\u001f]/.test(path)) {
             return "/feed";
         }
@@ -80,7 +82,7 @@ export function createSpotifyAuthClient({ api, storage, location, now = () => Da
         const message = typeof backendMessage === "string" && backendMessage.length < 300
             ? backendMessage
             : fallback;
-        const result = new Error(message);
+        const result = new Error(message, { cause: error });
         result.code = typeof backendCode === "string" ? backendCode : null;
         result.status = error?.response?.status ?? null;
         return result;
@@ -153,7 +155,7 @@ export function createSpotifyAuthClient({ api, storage, location, now = () => Da
         } catch (error) {
             if (requestGeneration !== generation ||
                 error?.message === "Spotify session has changed.") {
-                throw new Error("Spotify session has changed.");
+                throw new Error("Spotify session has changed.", { cause: error });
             }
             if (error?.message === "Invalid Spotify connection status.") throw error;
             throw toError(error, "Couldn't check your Spotify connection. Please try again.");
@@ -177,7 +179,7 @@ export function createSpotifyAuthClient({ api, storage, location, now = () => Da
                 return cacheAccessToken(response?.data?.data);
             } catch (error) {
                 if (requestGeneration !== generation) {
-                    throw new Error("Spotify session has changed.");
+                    throw new Error("Spotify session has changed.", { cause: error });
                 }
                 if (error?.response?.data?.code === "spotify_reauthorization_required") {
                     resetSpotifyAccessToken();
@@ -218,7 +220,7 @@ export function createSpotifyAuthClient({ api, storage, location, now = () => Da
             await api.delete("/spotify/connection");
         } catch (error) {
             if (requestGeneration !== generation) {
-                throw new Error("Spotify session has changed.");
+                throw new Error("Spotify session has changed.", { cause: error });
             }
             throw toError(error, "Couldn't disconnect Spotify. Please try again.");
         }

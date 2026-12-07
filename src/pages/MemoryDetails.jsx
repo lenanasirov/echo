@@ -20,6 +20,7 @@ import CommentsSection from "../components/memory/CommentsSection";
 import formatRelativeTime from "../utils/formatRelativeTime";
 import SpotifyConnectModal from "../components/spotify/SpotifyConnectModal";
 import { savePendingSpotifyPlayback } from "../services/spotifyAuthService";
+import { activateSpotifyPlayer } from "../services/spotifyPlayerService";
 
 import {
     FiHeart,
@@ -56,11 +57,13 @@ function MemoryDetails() {
         playerState,
         isReady,
         isConnected,
+        status: spotifyStatus,
         connectSpotify,
         playTrack,
         pause,
         resume,
     } = useSpotifyPlayer();
+    const isSpotifyRestoring = !isConnected && spotifyStatus === "connecting";
 
     const [isPlaybackLoading, setIsPlaybackLoading] = useState(false);
     const [playbackError, setPlaybackError] = useState("");
@@ -125,6 +128,12 @@ function MemoryDetails() {
         if (!memory?.song?.id || isPlaybackLoading) {
             return;
         }
+
+        // Avoid showing a reconnect modal while Echo is still checking the
+        // saved Spotify authorization after login.
+        if (isSpotifyRestoring) {
+            return;
+        }
     
         if (!isConnected) {
             setPendingSong(memory.song);
@@ -147,6 +156,9 @@ function MemoryDetails() {
                     await resume();
                 }
             } else {
+                // Unlock browser audio inside the click gesture before the
+                // asynchronous Web API calls, as MemoryCard does.
+                await activateSpotifyPlayer();
                 await playTrack(memory.song.id);
             }
         } catch (error) {
@@ -475,7 +487,7 @@ function MemoryDetails() {
                             <button
                                 type="button"
                                 onClick={handlePlaybackClick}
-                                disabled={(isConnected && !isReady) || isPlaybackLoading}
+                                disabled={isSpotifyRestoring || (isConnected && !isReady) || isPlaybackLoading}
                                 aria-label={
                                     isPlaybackLoading
                                         ? "Loading Spotify playback"
@@ -486,7 +498,9 @@ function MemoryDetails() {
                                                 : "Play song"
                                 }
                                 title={
-                                    !isReady
+                                    isSpotifyRestoring
+                                        ? "Checking Spotify connection"
+                                        : isConnected && !isReady
                                         ? "Spotify player is not ready"
                                         : isCurrentTrack && isPlaying
                                             ? "Pause song"

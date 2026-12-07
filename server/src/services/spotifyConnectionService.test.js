@@ -6,7 +6,8 @@ import { decryptRefreshToken } from "./spotifyTokenCrypto.js";
 import {
     createSpotifyConnectionService,
     SpotifyOAuthStateError,
-    SpotifyOAuthStateErrorCodes
+    SpotifyOAuthStateErrorCodes,
+    SpotifyTokenUnreadableError
 } from "./spotifyConnectionService.js";
 
 const REFRESH_TOKEN = "spotify-refresh-token-value";
@@ -141,6 +142,22 @@ describe("Spotify connections", () => {
         assert.ok(snapshot.encryptedVersion.startsWith("v1:"));
         assert.equal(snapshot.encryptedVersion.includes(REFRESH_TOKEN), false);
         assert.equal(await service.getUserSpotifyRefreshTokenSnapshot(9999), null);
+    });
+
+    it("reports an undecryptable snapshot as a typed, token-free error", async () => {
+        const { service, query } = createHarness();
+        await service.upsertUserSpotifyConnection(460, { refreshToken: REFRESH_TOKEN });
+        // Same rows, different key: simulates a changed SPOTIFY_TOKEN_ENCRYPTION_KEY.
+        const rekeyed = createSpotifyConnectionService({ query, encryptionKey: createKey() });
+        await assert.rejects(
+            () => rekeyed.getUserSpotifyRefreshTokenSnapshot(460),
+            (error) => {
+                assert.ok(error instanceof SpotifyTokenUnreadableError);
+                assert.equal(error.code, "spotify_token_unreadable");
+                assert.equal(error.message.includes(REFRESH_TOKEN), false);
+                return true;
+            }
+        );
     });
 
     it("conditionally rotates an encrypted refresh token and rejects stale versions", async () => {
