@@ -8,4 +8,12 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  // Spotify only accepts loopback-IP redirect URIs, and the session cookie is
+  // tied to the API host (127.0.0.1:5000). Serve the app on the same host and
+  // fail instead of switching ports, since the redirect URI uses port 5173.
+  server: {
+    host: '127.0.0.1',
+    port: 5173,
+    strictPort: true,
+  },
 })

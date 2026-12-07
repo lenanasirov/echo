@@ -157,7 +157,7 @@ npm run dev                   # Frontend on http://127.0.0.1:5173
 
 Open the app at **`http://127.0.0.1:5173`**, not `localhost`. Spotify only accepts loopback IP redirect URIs, and the session cookie is tied to the API's host, so the frontend, the API and the redirect URI must all use `127.0.0.1`.
 
-If Vite does not answer on `127.0.0.1`, start it with `npm run dev -- --host 127.0.0.1`.
+`vite.config.js` already serves the app on `127.0.0.1:5173`. If port 5173 is busy, Vite stops with an error instead of switching ports, because the Spotify redirect URI only works on 5173.
 
 ---
 
