@@ -4,7 +4,7 @@ A music-focused social diary where users capture the soundtrack of their moments
 
 Echo allows users to share authentic experiences through:
 
-🎵 A song
+🎵 A song — searchable and playable through Spotify
 
 😊 A mood
 
@@ -77,13 +77,108 @@ The design direction:
 
 ## Browser Storage
 
-* **localStorage** — Frontend-only Echo cycle notification and reminder state.
+* **localStorage** — Frontend-only Echo cycle notification and reminder state, plus non-secret cross-tab change signals.
+* **sessionStorage** — The page to return to after Spotify authorization and a song waiting to play.
 
 ## External Services
 
 * **Cloudinary** — Integrated cloud storage for memory images, including uploads, replacements, and deletion cleanup.
-* **Spotify API** — Planned for future music integration.
+* **Spotify Web API** — Song search, account connection (OAuth 2.0 with PKCE), and playback control.
+* **Spotify Web Playback SDK** — Plays songs directly in the browser as the "Echo Web Player" device.
 
+## Testing
+
+* Node.js built-in test runner (`node:test`)
+
+
+---
+
+# 🚀 Getting Started
+
+## Prerequisites
+
+* Node.js 22 or newer
+* MySQL 8
+* A Cloudinary account
+* A Spotify Developer app — playback in the browser also requires a **Spotify Premium** account
+
+## 1. Install dependencies
+
+```bash
+npm install
+npm install --prefix server
+```
+
+## 2. Create the database
+
+For a new database, run the full schema:
+
+```bash
+mysql -u root -p < server/src/db/schema.sql
+```
+
+For a database created **before** the Spotify integration, run the migration instead of recreating the schema:
+
+```bash
+mysql -u root -p < server/src/db/migrations/001_spotify_user_connections.sql
+```
+
+## 3. Configure environment variables
+
+Copy the example files and fill in the values:
+
+```bash
+cp .env.example .env
+cp server/.env.example server/.env
+```
+
+Generate the Spotify token encryption key and add it to `server/.env`:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+See [Environment Configuration](#environment-configuration) for every variable.
+
+## 4. Configure the Spotify app
+
+In the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard):
+
+1. Create an app and enable the **Web API** and **Web Playback SDK**.
+2. Add `http://127.0.0.1:5173/spotify/callback` as a Redirect URI. It must match `SPOTIFY_REDIRECT_URI` exactly.
+3. While the app is in Development Mode, add each Spotify account that will connect to Echo under **User Management**.
+
+## 5. Run the app
+
+```bash
+npm run dev --prefix server   # API on http://127.0.0.1:5000
+npm run dev                   # Frontend on http://127.0.0.1:5173
+```
+
+Open the app at **`http://127.0.0.1:5173`**, not `localhost`. Spotify only accepts loopback IP redirect URIs, and the session cookie is tied to the API's host, so the frontend, the API and the redirect URI must all use `127.0.0.1`.
+
+If Vite does not answer on `127.0.0.1`, start it with `npm run dev -- --host 127.0.0.1`.
+
+---
+
+# 🧪 Testing
+
+Echo uses Node's built-in test runner. No extra test framework is required.
+
+| Command               | Runs                                    |
+| --------------------- | --------------------------------------- |
+| `npm test`            | Frontend tests in `src/**/*.test.js`    |
+| `npm run test:server` | Backend tests in `server/src/**/*.test.js` |
+| `npm run test:all`    | Both suites                             |
+| `npm run lint`        | ESLint                                  |
+
+Tests focus on the logic where mistakes are most costly:
+
+* Spotify OAuth state, PKCE, and token encryption
+* Refresh-token rotation and safe handling of concurrent requests
+* Spotify session isolation between Echo accounts and across tabs
+* Player recovery after a stale Spotify device ID
+* Pause verification so only Echo's own player is paused
 
 ---
 
@@ -264,6 +359,8 @@ Persistent application data is stored in MySQL:
 * Memory metadata
 * Likes
 * Comments
+* Spotify connections (encrypted refresh tokens)
+* Pending Spotify OAuth state
 
 The backend is the source of truth for this data.
 
@@ -312,7 +409,7 @@ The JWT expiration itself is configured through `JWT_EXPIRES_IN`.
 
 ## localStorage
 
-localStorage is currently used only for frontend-specific state.
+localStorage is used only for frontend-specific state and non-secret signals.
 
 ### `echo-cycle-ui`
 
@@ -325,11 +422,35 @@ Stores frontend-only Echo cycle state such as:
 
 The actual Echo cycle itself is stored in MySQL.
 
+### `echo:auth-session-changed` and `echo:spotify-connection-changed`
+
+Change markers that keep open tabs in sync. Each holds only a random value; writing it fires a `storage` event in the user's other tabs:
+
+* `echo:auth-session-changed` — Written on login, registration, and logout. Other tabs reload so they never keep playing music for a previous account.
+* `echo:spotify-connection-changed` — Written when Spotify is connected or disconnected. Other tabs check the connection again.
+
+No tokens or user details are stored in these keys.
+
 ```text
 localStorage
-└── echo-cycle-ui
-    └── frontend notification/reminder state
+├── echo-cycle-ui
+│   └── frontend notification/reminder state
+├── echo:auth-session-changed
+│   └── cross-tab session change marker
+└── echo:spotify-connection-changed
+    └── cross-tab Spotify connection marker
 ```
+
+## sessionStorage
+
+Used only during the Spotify connection redirect:
+
+* `spotify_return_to` — The Echo page to return to after authorization.
+* `spotify_pending_playback` — The song the user tried to play before connecting, so it can start once they return.
+
+## Spotify Access Tokens
+
+Short-lived Spotify access tokens are kept **only in memory**: in the server's per-user cache and in the browser tab's JavaScript memory. They are never written to localStorage, sessionStorage, or MySQL.
 
 The previous persistent keys `echo-user`, `echo-users`, `echo-memories`, and `echo-cycle` are no longer used as the source of application persistence.
 
@@ -600,6 +721,14 @@ Return successful logout response
 
 No authentication token is stored in localStorage or managed by the frontend.
 
+On the frontend, logout also:
+
+* Destroys the tab's Spotify player and in-memory access token
+* Notifies other open tabs, which reload
+* Keeps the user's saved Spotify connection, so Spotify does not need to be authorized again on the next login
+
+If the logout request fails, the user stays signed in and sees an error message. If the server reports that the session has already ended (`401`), logout completes normally.
+
 ---
 
 ## Authentication Environment Variables
@@ -657,6 +786,109 @@ This provides a real backend authentication foundation rather than relying on br
 
 ---
 
+# 🎵 Spotify Integration
+
+Echo uses Spotify for three things:
+
+* **Search** — Finding a song when creating or editing a memory
+* **Connection** — Linking a user's own Spotify account to their Echo account
+* **Playback** — Playing a memory's song in the browser
+
+## Song Search
+
+Search uses Echo's own app-level Spotify credentials (Client Credentials flow), so users do not need to connect Spotify to choose a song.
+
+```text
+SongSelector
+      ↓
+GET /api/spotify/search?q=...
+      ↓
+spotifyService.js (cached app token)
+      ↓
+Spotify Web API
+```
+
+Search requires an Echo login so that anonymous requests cannot use up the app's Spotify rate limit.
+
+## Connecting Spotify
+
+Users connect their account once. The connection is stored per Echo user and restored automatically on every later login.
+
+The connection uses OAuth 2.0 Authorization Code with **PKCE**, run entirely by the backend:
+
+```text
+"Connect to Spotify"
+      ↓
+POST /api/spotify/connect
+      ↓
+Backend creates a one-time state + PKCE verifier (stored in MySQL, expires in 10 minutes)
+      ↓
+Browser redirects to Spotify
+      ↓
+User approves
+      ↓
+Spotify redirects to /spotify/callback?code=...&state=...
+      ↓
+POST /api/spotify/callback
+      ↓
+Backend verifies the state belongs to this Echo user, exchanges the code,
+and stores the encrypted refresh token
+      ↓
+Return to the original Echo page
+```
+
+If the user tried to play a song before connecting, that song starts automatically once they return.
+
+## Playback
+
+Playback uses the Spotify Web Playback SDK, which registers the browser tab as a Spotify device called **Echo Web Player**.
+
+```text
+Play
+  ↓
+Unlock browser audio (inside the click)
+  ↓
+GET /api/spotify/access-token
+  ↓
+Transfer playback to the Echo Web Player device
+  ↓
+Play the memory's track
+```
+
+Supported controls: play, pause, resume, seek, and switching tracks.
+
+Playback details:
+
+* Navigating to another page pauses Echo's player.
+* Pause only ever affects Echo's own player. If music is playing on another device, such as a phone or desktop app, it is left alone.
+* If Spotify no longer recognizes Echo's device, Echo rebuilds the player once and retries the song.
+
+## Restoring the Connection
+
+After login, Echo checks the saved connection and gets a fresh access token before starting the player.
+
+* Temporary failures (network, `5xx`, `429`) are retried after 2, 5, and 15 seconds, and again when the browser comes back online.
+* If Spotify has revoked the authorization, or the stored token can no longer be decrypted, the user is shown as disconnected and can connect again.
+
+## Logout vs. Disconnect
+
+| Action                          | Saved connection in MySQL | Player in this tab | Other tabs              |
+| ------------------------------- | ------------------------- | ------------------ | ----------------------- |
+| Echo logout                     | Kept                      | Destroyed          | Reload                  |
+| Profile → Disconnect Spotify    | Deleted                   | Destroyed          | Stop and re-check       |
+
+## Security
+
+* **Refresh tokens never reach the browser.** They are stored in MySQL encrypted with AES-256-GCM using `SPOTIFY_TOKEN_ENCRYPTION_KEY`.
+* **Access tokens are short-lived** and kept only in memory, never in browser storage.
+* **Per-user isolation.** Every Spotify endpoint uses only the authenticated `req.user.id`, never a user ID from the request.
+* **One-time OAuth state.** Each state can be used once, by the Echo user who created it, within 10 minutes.
+* **Safe token refresh.** When Spotify issues a new refresh token, Echo saves it only if the stored token has not changed in the meantime, so concurrent requests cannot overwrite a newer connection. A connection is removed only when Spotify reports `invalid_grant`, never because of a network error.
+* **Account switches.** Logging in, logging out, or switching accounts destroys the tab's Spotify player and token, so one Echo user can never control another user's Spotify session.
+* **Authorization codes** are removed from the browser address bar and history before they are sent to the backend.
+
+---
+
 # 🏗 Backend Architecture
 
 The Echo backend is located in the `server/` directory and is built with Node.js and Express.js.
@@ -673,11 +905,16 @@ server/
 │   │   ├── authController.js
 │   │   ├── userController.js
 │   │   ├── memoryController.js
-│   │   └── echoCycleController.js
+│   │   ├── echoCycleController.js
+│   │   ├── spotifyController.js
+│   │   ├── spotifyOAuthController.js
+│   │   └── spotifySessionController.js
 │   │
 │   ├── db/
 │   │   ├── connection.js
-│   │   └── schema.sql
+│   │   ├── schema.sql
+│   │   └── migrations/
+│   │       └── 001_spotify_user_connections.sql
 │   │
 │   ├── middleware/
 │   │   ├── authMiddleware.js
@@ -688,14 +925,20 @@ server/
 │   │   ├── authRoutes.js
 │   │   ├── userRoutes.js
 │   │   ├── memoryRoutes.js
-│   │   └── echoCycleRoutes.js
+│   │   ├── echoCycleRoutes.js
+│   │   └── spotifyRoutes.js
 │   │
 │   ├── services/
 │   │   ├── authService.js
 │   │   ├── userService.js
 │   │   ├── memoryService.js
 │   │   ├── echoCycleService.js
-│   │   └── cloudinaryService.js
+│   │   ├── cloudinaryService.js
+│   │   ├── spotifyService.js             # song search
+│   │   ├── spotifyOAuthService.js        # connect + PKCE
+│   │   ├── spotifySessionService.js      # status, access tokens, disconnect
+│   │   ├── spotifyConnectionService.js   # MySQL storage for connections
+│   │   └── spotifyTokenCrypto.js         # refresh-token encryption
 │   │
 │   └── app.js
 │
@@ -712,9 +955,11 @@ server/
 * **`routes/`** — Defines API endpoints and connects them to controllers.
 * **`controllers/`** — Handles HTTP requests, responses, and error forwarding.
 * **`services/`** — Contains application logic and database operations.
-* **`db/`** — Handles the MySQL connection and database schema.
+* **`db/`** — Handles the MySQL connection, database schema, and migrations for existing databases.
 * **`middleware/`** — Contains shared Express middleware, including authentication and centralized error handling.
 * **`app.js`** — Initializes Express, registers middleware and API routes, and starts the server.
+
+Tests (`*.test.js`) live next to the services they cover.
 
 ### Request Flow
 
@@ -827,7 +1072,31 @@ JWT_EXPIRES_IN=7d
 CLOUDINARY_CLOUD_NAME=your-cloud-name
 CLOUDINARY_API_KEY=your-api-key
 CLOUDINARY_API_SECRET=your-api-secret
+
+SPOTIFY_CLIENT_ID=your-spotify-client-id
+SPOTIFY_CLIENT_SECRET=your-spotify-client-secret
+SPOTIFY_REDIRECT_URI=http://127.0.0.1:5173/spotify/callback
+SPOTIFY_USER_SCOPES=streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state
+SPOTIFY_TOKEN_ENCRYPTION_KEY=your-64-character-hex-key
 ```
+
+The frontend `.env` needs only the API URL:
+
+```env
+VITE_API_URL=http://127.0.0.1:5000/api
+```
+
+### Spotify Variables
+
+| Variable                       | Purpose                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------- |
+| `SPOTIFY_CLIENT_ID`            | The Spotify app's client ID. Used for search, OAuth, and token refresh.                      |
+| `SPOTIFY_CLIENT_SECRET`        | Used **only** for app-level song search. User connections use PKCE and need no secret.      |
+| `SPOTIFY_REDIRECT_URI`         | Must exactly match a Redirect URI in the Spotify dashboard. HTTP is allowed only on loopback addresses. |
+| `SPOTIFY_USER_SCOPES`          | Permissions requested when a user connects. The scopes above are required for playback.     |
+| `SPOTIFY_TOKEN_ENCRYPTION_KEY` | 64 hex characters (32 bytes) used to encrypt stored refresh tokens. Required at startup.    |
+
+> ⚠️ **Keep `SPOTIFY_TOKEN_ENCRYPTION_KEY` safe and stable.** If it is lost or changed, saved Spotify connections can no longer be decrypted and every user has to connect Spotify again. Saved connections are not deleted, so restoring the original key brings them back.
 
 ---
 
@@ -887,9 +1156,10 @@ Stores the Echoes created by users.
 | `id`                | Unique memory identifier                                                          |
 | `user_id`           | User who created the memory                                                       |
 | `cycle_id`          | Echo cycle associated with the memory                                             |
-| `song_id`           | Optional song identifier                                                          |
+| `spotify_track_id`  | Optional Spotify track ID, used for playback                                      |
 | `song_title`        | Song title                                                                        |
 | `song_artist`       | Song artist                                                                       |
+| `song_album_art_url`| Album artwork URL                                                                 |
 | `mood`              | Mood associated with the memory                                                   |
 | `caption`           | Optional personal thought                                                         |
 | `location`          | Optional location                                                                 |
@@ -933,6 +1203,38 @@ Comments are associated with both the memory and the authenticated user who crea
 
 ---
 
+### `user_spotify_connections`
+
+Stores each Echo user's saved Spotify connection. One row per user.
+
+| Column                    | Description                                                    |
+| ------------------------- | -------------------------------------------------------------- |
+| `user_id`                 | Echo user who owns the connection (primary key)                |
+| `refresh_token_encrypted` | Spotify refresh token, encrypted with AES-256-GCM              |
+| `spotify_user_id`         | Connected Spotify account ID, if available                     |
+| `scope`                   | Permissions Spotify actually granted                           |
+| `created_at`              | When Spotify was first connected                               |
+| `updated_at`              | When the connection or token last changed                      |
+
+Refresh tokens are never stored in plain text and are never returned by the API.
+
+---
+
+### `user_spotify_oauth_states`
+
+Stores the pending OAuth state while a user is connecting Spotify. One row per user; starting a new connection replaces the previous one.
+
+| Column          | Description                                     |
+| --------------- | ----------------------------------------------- |
+| `user_id`       | Echo user who started the connection            |
+| `state`         | Unique, random OAuth state value                |
+| `code_verifier` | PKCE verifier for this connection attempt        |
+| `expires_at`    | Expiry time (10 minutes after creation)         |
+| `consumed_at`   | Set once the state is used; prevents reuse      |
+| `created_at`    | Creation timestamp                              |
+
+---
+
 ## Relationships
 
 The database uses foreign keys to maintain relationships between users, memories, Echo cycles, likes, and comments.
@@ -947,6 +1249,12 @@ users
   │       └── user_id → users.id
   │
   ├───< memory_comments
+  │       └── user_id → users.id
+  │
+  ├──── user_spotify_connections
+  │       └── user_id → users.id
+  │
+  ├──── user_spotify_oauth_states
   │       └── user_id → users.id
   │
   └── last_streak_cycle_id → echo_cycles.id
@@ -973,7 +1281,7 @@ memories
 
 The schema uses cascading deletes where appropriate:
 
-* Deleting a user removes their memories, likes, and comments.
+* Deleting a user removes their memories, likes, comments, Spotify connection, and pending Spotify OAuth state.
 * Deleting a memory removes its associated likes and comments.
 * Deleting an Echo cycle removes its associated memories.
 * Deleting a referenced previous cycle sets `previous_cycle_id` to `NULL`.
@@ -989,6 +1297,7 @@ Indexes are defined on fields used for lookups, filtering, relationships, and so
 * Memory creation timestamps
 * Combined `user_id` and `cycle_id` lookups
 * Like and comment relationships
+* Unique Spotify OAuth state values and their expiry times
 
 These indexes help improve query performance as the application grows.
 
@@ -1570,6 +1879,183 @@ The service converts supplied timestamps into MySQL-compatible timestamp values 
 
 ---
 
+# 🎵 Spotify
+
+All Spotify endpoints require an Echo login and act only on the authenticated user, identified by `req.user.id`.
+
+Responses that contain Spotify tokens or OAuth URLs are sent with `Cache-Control: no-store`.
+
+Spotify-specific errors include a machine-readable `code`:
+
+```json
+{
+  "success": false,
+  "code": "spotify_reauthorization_required",
+  "message": "Connect your Spotify account to continue."
+}
+```
+
+### `GET /api/spotify/search?q=:query`
+
+Searches Spotify tracks using Echo's app credentials. Returns up to 10 tracks.
+
+**Authentication:** Required
+
+**Response — `200 OK`**
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": "3n3Ppam7vgaVa1iaRUc9Lp",
+      "title": "Song title",
+      "artist": "Artist 1, Artist 2",
+      "albumArtUrl": "https://i.scdn.co/image/...",
+      "spotifyUrl": "https://open.spotify.com/track/...",
+      "previewUrl": null
+    }
+  ]
+}
+```
+
+**Possible errors:**
+
+* `400 Bad Request` — `q` is missing or longer than 100 characters.
+* `429 Too Many Requests` — Spotify is rate-limiting requests.
+* `502 Bad Gateway` — Spotify could not be reached or returned an error.
+* `504 Gateway Timeout` — Spotify did not respond within 10 seconds.
+
+---
+
+### `POST /api/spotify/connect`
+
+Starts connecting the user's Spotify account. Creates a one-time OAuth state and PKCE verifier and returns the Spotify authorization URL to redirect to.
+
+**Authentication:** Required
+
+**Response — `200 OK`**
+
+```json
+{
+  "success": true,
+  "data": {
+    "authorizationUrl": "https://accounts.spotify.com/authorize?..."
+  }
+}
+```
+
+---
+
+### `POST /api/spotify/callback`
+
+Completes the connection after Spotify redirects back to Echo. The state must have been created by the same Echo user, be unused, and be less than 10 minutes old.
+
+**Authentication:** Required
+
+**Request:**
+
+```json
+{
+  "code": "authorization-code-from-spotify",
+  "state": "state-from-spotify"
+}
+```
+
+**Response — `200 OK`**
+
+```json
+{
+  "success": true,
+  "data": {
+    "accessToken": "short-lived-access-token",
+    "expiresIn": 3600,
+    "expiresAt": 1765000000000,
+    "spotifyUserId": "spotify-account-id",
+    "scope": "streaming user-read-email ..."
+  }
+}
+```
+
+The refresh token is stored encrypted and is never included in the response.
+
+**Possible errors:**
+
+* `400 Bad Request` — Missing or invalid code or state, or an expired, reused, or unknown state (`invalid_spotify_state`).
+* `429 Too Many Requests` — Spotify is rate-limiting requests.
+* `502 Bad Gateway` — The Spotify token exchange failed.
+* `503 Service Unavailable` — The connection could not be saved.
+
+---
+
+### `GET /api/spotify/status`
+
+Returns whether the user has a saved Spotify connection.
+
+**Authentication:** Required
+
+**Response — `200 OK`**
+
+```json
+{
+  "success": true,
+  "data": {
+    "connected": true,
+    "spotifyUserId": "spotify-account-id",
+    "scope": "streaming user-read-email ..."
+  }
+}
+```
+
+---
+
+### `GET /api/spotify/access-token`
+
+Returns a short-lived Spotify access token for the Web Playback SDK. Tokens are cached on the server and refreshed automatically shortly before they expire.
+
+**Authentication:** Required
+
+**Response — `200 OK`**
+
+```json
+{
+  "success": true,
+  "data": {
+    "accessToken": "short-lived-access-token",
+    "expiresAt": 1765000000000,
+    "expiresIn": 3540
+  }
+}
+```
+
+**Possible errors:**
+
+* `401 Unauthorized` — `spotify_reauthorization_required`: there is no saved connection, Spotify revoked it, or the stored token can no longer be decrypted. The user must connect Spotify again.
+* `409 Conflict` — `spotify_connection_changed`: the connection changed during the request. Try again.
+* `429 Too Many Requests` — `spotify_rate_limited`, with a `Retry-After` header when Spotify provides one.
+* `503 Service Unavailable` — `spotify_session_unavailable`: a temporary Spotify or database problem. The saved connection is kept.
+
+---
+
+### `DELETE /api/spotify/connection`
+
+Disconnects Spotify by deleting the user's saved connection and cached access token. Safe to call more than once.
+
+**Authentication:** Required
+
+**Response — `200 OK`**
+
+```json
+{
+  "success": true,
+  "data": {
+    "disconnected": true
+  }
+}
+```
+
+---
+
 # 🔒 Authorization
 
 Echo enforces ownership at the backend service layer for memory mutations.
@@ -1705,7 +2191,11 @@ Frontend handlers also guard against operations being triggered while the same o
 | `403 Forbidden`             | Authenticated user does not have permission  |
 | `404 Not Found`             | Requested resource does not exist            |
 | `409 Conflict`              | Resource conflicts with existing unique data |
+| `429 Too Many Requests`     | Spotify is rate-limiting requests            |
 | `500 Internal Server Error` | Server or database error                     |
+| `502 Bad Gateway`           | Spotify returned an error or was unreachable |
+| `503 Service Unavailable`   | Spotify or the database is temporarily unavailable |
+| `504 Gateway Timeout`       | Spotify did not respond in time              |
 
 The API is designed to maintain consistent response and error formats as additional endpoints are introduced.
 
@@ -1760,11 +2250,27 @@ The API is designed to maintain consistent response and error formats as additio
 * [ ] Friends
 * [ ] Social/OAuth authentication
 
+## Spotify Integration
+
+* [x] Spotify song search
+* [x] Spotify account connection (OAuth 2.0 with PKCE)
+* [x] Persistent, encrypted Spotify connections per Echo user
+* [x] Automatic access-token refresh
+* [x] In-browser playback with the Web Playback SDK
+* [x] Play, pause, resume, seek, and track switching
+* [x] Automatic Spotify reconnection after Echo login
+* [x] Disconnect Spotify from Profile
+* [x] Cross-tab session and connection syncing
+* [x] Spotify session isolation between Echo accounts
+
+## Quality
+
+* [x] Automated tests for authentication, Spotify sessions, and playback recovery
+
 ---
 
 # 🔮 Planned Features
 
-* [ ] Spotify API integration
 * [ ] Advanced friend interactions
 * [ ] Personal music statistics
 * [ ] Yearly "Sound Journey" recap
@@ -1782,9 +2288,10 @@ The main experience:
 4. Select your current mood
 5. Add a photo and personal thought
 6. Share the moment through the Echo feed
-7. Interact with other memories through likes and comments
-8. Edit or delete your own memories
-9. Revisit memories through your personal soundtrack
+7. Connect Spotify once and play the song behind any memory
+8. Interact with other memories through likes and comments
+9. Edit or delete your own memories
+10. Revisit memories through your personal soundtrack
 
 ---
 
@@ -1798,7 +2305,7 @@ Coming soon...
 
 Echo is under active development, built using a structured workflow with GitHub Issues, feature-based development, and iterative improvements.
 
-The application uses **React, Redux Toolkit, Node.js, Express, and MySQL**, with Cloudinary for cloud-based memory image storage.
+The application uses **React, Redux Toolkit, Node.js, Express, and MySQL**, with Cloudinary for cloud-based memory image storage and Spotify for song search and playback.
 
 ### Implemented Features
 
@@ -1809,12 +2316,14 @@ The application uses **React, Redux Toolkit, Node.js, Express, and MySQL**, with
 * Backend-enforced memory ownership and authorization
 * Persistent likes, comments, and interaction counts
 * Redux-based state management and loading/error handling
+* Spotify song search, account connection, and in-browser playback
+* Encrypted, persistent Spotify connections that are restored after login
+* Automated tests for authentication, Spotify sessions, and playback
 
-MySQL is the source of truth for persistent application data, while Redux manages frontend state. Uploaded images are stored in Cloudinary, with their URLs and public IDs saved in MySQL. Browser storage is limited to frontend-specific notification and reminder state.
+MySQL is the source of truth for persistent application data, while Redux manages frontend state. Uploaded images are stored in Cloudinary, with their URLs and public IDs saved in MySQL. Spotify refresh tokens are stored encrypted in MySQL, and access tokens are kept only in memory. Browser storage is limited to frontend-specific state and non-secret cross-tab signals.
 
 ### Planned Features
 
-* Spotify API integration
 * Friends and expanded social interactions
 * Personal music statistics
 * Yearly *Sound Journey* recap
