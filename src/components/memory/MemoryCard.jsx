@@ -65,18 +65,6 @@ function MemoryCard({ memory, isLocked = false }) {
 
     const handlePlaybackClick = async (event) => {
         event.stopPropagation();
-    
-        console.log("[Echo Spotify] MemoryCard: Play button clicked", {
-            memoryId: memory?.id,
-            songId: memory.song?.id,
-            songTitle: memory.song?.title,
-            isReady,
-            currentTrackId,
-            isCurrentTrack,
-            isPlaying,
-            playerPaused: playerState?.paused ?? null,
-            isPlaybackLoading,
-        });
 
         // Avoid showing a reconnect modal while Echo is still checking the
         // saved Spotify authorization after login.
@@ -89,17 +77,7 @@ function MemoryCard({ memory, isLocked = false }) {
             return;
         }
     
-        if (!isReady || !memory.song?.id || isPlaybackLoading) {
-            console.warn(
-                "[Echo Spotify] MemoryCard: Playback skipped",
-                {
-                    isReady,
-                    hasSongId: Boolean(memory.song?.id),
-                    isPlaybackLoading,
-                }
-            );
-            return;
-        }
+        if (!isReady || !memory.song?.id || isPlaybackLoading) return;
     
         setIsPlaybackLoading(true);
         setPlaybackError("");
@@ -107,53 +85,15 @@ function MemoryCard({ memory, isLocked = false }) {
         try {
             if (isCurrentTrack) {
                 if (isPlaying) {
-                    console.log(
-                        "[Echo Spotify] MemoryCard: Pausing current track"
-                    );
-    
                     await pause();
-    
-                    console.log(
-                        "[Echo Spotify] MemoryCard: Pause request completed"
-                    );
                 } else {
-                    console.log(
-                        "[Echo Spotify] MemoryCard: Resuming current track"
-                    );
-    
                     await resume();
-    
-                    console.log(
-                        "[Echo Spotify] MemoryCard: Resume request completed"
-                    );
                 }
             } else {
-                console.log(
-                    "[Echo Spotify] MemoryCard: Activating Spotify player"
-                );
-    
+                // Unlock browser audio inside the click gesture before the
+                // asynchronous Web API calls.
                 await activateSpotifyPlayer();
-    
-                console.log(
-                    "[Echo Spotify] MemoryCard: Player activation completed"
-                );
-    
-                console.log(
-                    "[Echo Spotify] MemoryCard: Calling playTrack",
-                    {
-                        songId: memory.song.id,
-                        songTitle: memory.song.title,
-                    }
-                );
-    
                 await playTrack(memory.song.id);
-    
-                console.log(
-                    "[Echo Spotify] MemoryCard: playTrack completed",
-                    {
-                        songId: memory.song.id,
-                    }
-                );
             }
         } catch (error) {
             console.error(
@@ -164,13 +104,6 @@ function MemoryCard({ memory, isLocked = false }) {
             setPlaybackError("Spotify playback couldn't be updated. Please try again.");
         } finally {
             setIsPlaybackLoading(false);
-    
-            console.log(
-                "[Echo Spotify] MemoryCard: Playback handler finished",
-                {
-                    songId: memory.song?.id,
-                }
-            );
         }
     };
 

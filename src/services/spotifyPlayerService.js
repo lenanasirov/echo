@@ -14,12 +14,16 @@ let activeCallbacks = {};
 let deviceRecoveryPromise = null;
 let playbackCommandVersion = 0;
 
+// Verbose diagnostics (device IDs, track names, Spotify Connect state) are
+// for development only. Errors are always reported.
+const SPOTIFY_DEBUG = Boolean(import.meta.env?.DEV);
+
 const logSpotify = (...args) => {
-    console.info("[Echo Spotify]", ...args);
+    if (SPOTIFY_DEBUG) console.info("[Echo Spotify]", ...args);
 };
 
 const warnSpotify = (...args) => {
-    console.warn("[Echo Spotify]", ...args);
+    if (SPOTIFY_DEBUG) console.warn("[Echo Spotify]", ...args);
 };
 
 const errorSpotify = (...args) => {
@@ -100,6 +104,8 @@ const logSpotifyWebPlayback = async (label) => {
 };
 
 const schedulePlaybackDiagnostics = (label, delays = [500, 2500]) => {
+    // These checks cost extra token and Web API requests; skip in production.
+    if (!SPOTIFY_DEBUG) return;
     const targetGeneration = lifecycleGeneration;
     const targetPlayer = player;
     for (const delay of delays) {

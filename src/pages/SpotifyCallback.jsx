@@ -6,6 +6,7 @@ import {
     consumeSpotifyReturnTo,
     getSpotifyReturnTo,
 } from "../services/spotifyAuthService";
+import { notifySpotifyConnectionChange } from "../services/spotifyConnectionSync";
 
 function SpotifyCallback() {
     const [searchParams] = useSearchParams();
@@ -59,6 +60,8 @@ function SpotifyCallback() {
 
             try {
                 await completeSpotifyAuthorization(code, state);
+                // Let this user's other open tabs start using the connection.
+                notifySpotifyConnectionChange();
 
                 const destination = consumeSpotifyReturnTo();
                 window.location.replace(destination);

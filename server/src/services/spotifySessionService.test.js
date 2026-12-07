@@ -272,6 +272,25 @@ describe("Spotify user-session service — Batch 4", () => {
         await rejectCode(() => h.service.disconnect("bad-user"), "authentication_required", 401);
     });
 
+    it("asks for reauthorization, without deleting, when the stored token is unreadable", async () => {
+        const h = harness();
+        h.repo.getUserSpotifyRefreshTokenSnapshot = async () => {
+            throw Object.assign(new Error("Stored Spotify refresh token could not be decrypted."), {
+                code: "spotify_token_unreadable"
+            });
+        };
+        const priorWarn = console.warn;
+        console.warn = () => {};
+        try {
+            await rejectCode(() => h.service.getAccessToken(USER_A), "spotify_reauthorization_required", 401);
+        } finally {
+            console.warn = priorWarn;
+        }
+        assert.equal(h.metrics.refreshCount, 0);
+        assert.equal(h.metrics.deletes, 0);
+        assert.equal(h.store.has(USER_A), true);
+    });
+
     it("fails safely on database read/write errors", async () => {
         const h = harness();
         h.repo.getUserSpotifyRefreshTokenSnapshot = async () => { throw new Error("sensitive sql error"); };

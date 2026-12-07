@@ -8,8 +8,9 @@ import { createSpotifySessionController } from "../controllers/spotifySessionCon
 
 const router = Router();
 
-// Existing Client Credentials search stays public and unchanged.
-router.get("/search", searchTracks);
+// Search uses Echo's app-level Client Credentials token. Require an Echo
+// login so anonymous callers cannot consume the app's Spotify rate limit.
+router.get("/search", authenticate, searchTracks);
 
 let oauthRoutesRegistered = false;
 
@@ -35,7 +36,7 @@ export function registerSpotifyOAuthRoutes({ connectionService, clientId, redire
     router.post("/connect", authenticate, controller.connect);
     router.post("/callback", authenticate, controller.callback);
 
-    // Batch 4: owner-only Spotify session endpoints. Keep /search public.
+    // Batch 4: owner-only Spotify session endpoints.
     const sessionService = createSpotifySessionService({
         connectionService,
         clientId,

@@ -18,6 +18,19 @@ export class SpotifyOAuthStateError extends Error {
     }
 }
 
+/**
+ * The stored refresh token exists but cannot be decrypted, e.g. after
+ * SPOTIFY_TOKEN_ENCRYPTION_KEY changed or the ciphertext was damaged.
+ * The user must reconnect Spotify; retrying will never succeed.
+ */
+export class SpotifyTokenUnreadableError extends Error {
+    constructor(options) {
+        super("Stored Spotify refresh token could not be decrypted.", options);
+        this.name = "SpotifyTokenUnreadableError";
+        this.code = "spotify_token_unreadable";
+    }
+}
+
 export function createSpotifyConnectionService({ query, encryptionKey, getConnection }) {
     if (typeof query !== "function") {
         throw new Error("A database query function is required.");
@@ -128,10 +141,13 @@ export function createSpotifyConnectionService({ query, encryptionKey, getConnec
         );
         const encryptedVersion = rows[0]?.refresh_token_encrypted;
         if (!encryptedVersion) return null;
-        return {
-            refreshToken: decryptRefreshToken(encryptedVersion, encryptionKey),
-            encryptedVersion
-        };
+        let refreshToken;
+        try {
+            refreshToken = decryptRefreshToken(encryptedVersion, encryptionKey);
+        } catch (error) {
+            throw new SpotifyTokenUnreadableError({ cause: error });
+        }
+        return { refreshToken, encryptedVersion };
     }
 
     /** Replace a token only if no other session changed the stored connection. */
