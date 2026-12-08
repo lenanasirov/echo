@@ -12,6 +12,7 @@ import {
 
 const VIEWER = 1;
 const OTHER = 2;
+const STRANGER = 3;
 const CURRENT = "cycle-200";
 const PAST = "cycle-100";
 
@@ -40,8 +41,9 @@ function memory(overrides = {}) {
     };
 }
 
-const posted = { viewerId: VIEWER, currentCycleId: CURRENT, viewerHasPosted: true };
-const notPosted = { viewerId: VIEWER, currentCycleId: CURRENT, viewerHasPosted: false };
+const friendIds = [OTHER];
+const posted = { viewerId: VIEWER, friendIds, currentCycleId: CURRENT, viewerHasPosted: true };
+const notPosted = { viewerId: VIEWER, friendIds, currentCycleId: CURRENT, viewerHasPosted: false };
 
 describe("getMemoryAccess", () => {
     it("gives owners full access to all of their memories", () => {
@@ -62,21 +64,52 @@ describe("getMemoryAccess", () => {
         );
     });
 
-    it("hides other users' past-cycle memories even after posting", () => {
+    it("hides non-friends' memories in every cycle, posted or not", () => {
+        for (const context of [posted, notPosted]) {
+            assert.equal(
+                getMemoryAccess(memory({ user_id: STRANGER }), context),
+                MEMORY_ACCESS.HIDDEN
+            );
+            assert.equal(
+                getMemoryAccess(memory({ user_id: STRANGER, cycle_id: PAST }), context),
+                MEMORY_ACCESS.HIDDEN
+            );
+        }
+    });
+
+    it("hides everyone else's memories when the viewer has no friends", () => {
+        assert.equal(
+            getMemoryAccess(memory(), { ...posted, friendIds: [] }),
+            MEMORY_ACCESS.HIDDEN
+        );
+        assert.equal(
+            getMemoryAccess(memory(), { ...posted, friendIds: undefined }),
+            MEMORY_ACCESS.HIDDEN
+        );
+    });
+
+    it("matches friend IDs whether they are numbers or strings", () => {
+        assert.equal(
+            getMemoryAccess(memory(), { ...posted, friendIds: ["2"] }),
+            MEMORY_ACCESS.FULL
+        );
+    });
+
+    it("hides friends' past-cycle memories even after posting", () => {
         assert.equal(
             getMemoryAccess(memory({ cycle_id: PAST }), posted),
             MEMORY_ACCESS.HIDDEN
         );
     });
 
-    it("locks other users' current-cycle memories until the viewer posts", () => {
+    it("locks friends' current-cycle memories until the viewer posts", () => {
         assert.equal(getMemoryAccess(memory(), notPosted), MEMORY_ACCESS.LOCKED);
         assert.equal(getMemoryAccess(memory(), posted), MEMORY_ACCESS.FULL);
     });
 
     it("hides other users' memories when there is no current cycle", () => {
         assert.equal(
-            getMemoryAccess(memory(), { viewerId: VIEWER, currentCycleId: null, viewerHasPosted: false }),
+            getMemoryAccess(memory(), { viewerId: VIEWER, friendIds, currentCycleId: null, viewerHasPosted: false }),
             MEMORY_ACCESS.HIDDEN
         );
     });
@@ -125,7 +158,8 @@ describe("presentMemories", () => {
         const rows = [
             memory({ id: 1 }),
             memory({ id: 2, cycle_id: PAST }),
-            memory({ id: 3, user_id: VIEWER, cycle_id: PAST })
+            memory({ id: 3, user_id: VIEWER, cycle_id: PAST }),
+            memory({ id: 4, user_id: STRANGER })
         ];
 
         const result = presentMemories(rows, notPosted);
@@ -146,6 +180,10 @@ describe("assertCanInteract", () => {
     });
 
     it("rejects hidden memories with 404 so their existence is not revealed", () => {
+        assert.throws(
+            () => assertCanInteract(memory({ user_id: STRANGER }), posted),
+            { status: 404, code: "memory_not_found" }
+        );
         assert.throws(
             () => assertCanInteract(memory({ cycle_id: PAST }), posted),
             { status: 404, code: "memory_not_found" }

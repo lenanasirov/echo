@@ -7,7 +7,9 @@ import env from "./config/env.js";
 import { createSpotifyConnectionService } from "./services/spotifyConnectionService.js";
 import { createSpotifyRouter } from "./routes/spotifyRoutes.js";
 
-import userRoutes from "./routes/userRoutes.js";
+import friendshipService from "./services/friendships.js";
+import { createUserRouter } from "./routes/userRoutes.js";
+import { createFriendRouter } from "./routes/friendRoutes.js";
 import memoryRoutes from "./routes/memoryRoutes.js";
 import echoCycleRoutes from "./routes/echoCycleRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
@@ -75,7 +77,8 @@ if (env.spotify.configured) {
 }
 
 // API routes
-app.use("/api/users", userRoutes);
+app.use("/api/users", createUserRouter({ friendshipService }));
+app.use("/api/friends", createFriendRouter({ friendshipService }));
 app.use("/api/memories", memoryRoutes);
 app.use("/api/echo-cycles", echoCycleRoutes);
 app.use("/api/auth", authRoutes);

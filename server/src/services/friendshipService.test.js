@@ -1,0 +1,323 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import {
+    FRIENDSHIP_STATUS,
+    createFriendshipService,
+    parseUserId,
+    toPair,
+    toFriendshipStatus,
+    toContainsPattern
+} from "./friendshipService.js";
+import {
+    ALICE,
+    BOB,
+    CAROL,
+    MISSING,
+    createFakeRepository
+} from "./testing/fakeFriendshipRepository.js";
+
+function createHarness(options) {
+    const fake = createFakeRepository(options);
+    return {
+        ...fake,
+        service: createFriendshipService({ repository: fake.repository })
+    };
+}
+
+async function makeFriends(service, a, b) {
+    await service.sendRequest(a, b);
+    await service.acceptRequest(b, a);
+}
+
+describe("helpers", () => {
+    it("parses positive whole-number user IDs only", () => {
+        assert.equal(parseUserId("202"), 202);
+        assert.equal(parseUserId(202), 202);
+
+        for (const value of [undefined, null, "", "0", "-1", "1.5", "abc", "1e3", " 2", "99999999999999999", 0, -4, {}]) {
+            assert.throws(() => parseUserId(value), { status: 400, code: "invalid_user_id" });
+        }
+    });
+
+    it("orders a pair with the smaller ID first", () => {
+        assert.deepEqual(toPair(BOB, ALICE), { lowId: ALICE, highId: BOB });
+        assert.deepEqual(toPair(ALICE, BOB), { lowId: ALICE, highId: BOB });
+    });
+
+    it("derives the status from the viewer's side", () => {
+        const pending = { status: "pending", requester_id: ALICE };
+
+        assert.equal(toFriendshipStatus(null, ALICE), "none");
+        assert.equal(toFriendshipStatus({ status: null }, ALICE), "none");
+        assert.equal(toFriendshipStatus(pending, ALICE), "pending_outgoing");
+        assert.equal(toFriendshipStatus(pending, BOB), "pending_incoming");
+        assert.equal(toFriendshipStatus({ status: "accepted", requester_id: ALICE }, BOB), "friends");
+    });
+
+    it("escapes LIKE wildcards in search terms", () => {
+        assert.equal(toContainsPattern("100%_a!"), "%100!%!_a!!%");
+    });
+});
+
+describe("friend requests", () => {
+    it("sends a request that each side sees from its own direction", async () => {
+        const { service, pairs } = createHarness();
+
+        assert.deepEqual(await service.sendRequest(BOB, String(ALICE)), {
+            status: FRIENDSHIP_STATUS.PENDING_OUTGOING
+        });
+
+        const row = pairs.get(`${ALICE}:${BOB}`);
+        assert.equal(row.requester_id, BOB);
+        assert.equal(row.status, "pending");
+
+        const bobRequests = await service.listRequests(BOB);
+        const aliceRequests = await service.listRequests(ALICE);
+
+        assert.deepEqual(bobRequests.outgoing.map((r) => r.user.id), [ALICE]);
+        assert.deepEqual(bobRequests.incoming, []);
+        assert.deepEqual(aliceRequests.incoming.map((r) => r.user.id), [BOB]);
+        assert.deepEqual(aliceRequests.outgoing, []);
+    });
+
+    it("rejects requests to yourself and to users who don't exist", async () => {
+        const { service } = createHarness();
+
+        await assert.rejects(service.sendRequest(ALICE, ALICE), { status: 400, code: "cannot_friend_self" });
+        await assert.rejects(service.sendRequest(ALICE, MISSING), { status: 404, code: "user_not_found" });
+        await assert.rejects(service.sendRequest(ALICE, "nope"), { status: 400, code: "invalid_user_id" });
+    });
+
+    it("rejects a duplicate request with 409", async () => {
+        const { service } = createHarness();
+
+        await service.sendRequest(ALICE, BOB);
+
+        await assert.rejects(service.sendRequest(ALICE, BOB), { status: 409, code: "request_already_sent" });
+    });
+
+    it("rejects a request between friends with 409", async () => {
+        const { service } = createHarness();
+
+        await makeFriends(service, ALICE, BOB);
+
+        await assert.rejects(service.sendRequest(ALICE, BOB), { status: 409, code: "already_friends" });
+        await assert.rejects(service.sendRequest(BOB, ALICE), { status: 409, code: "already_friends" });
+    });
+
+    it("accepts automatically when the other user already sent a request", async () => {
+        const { service } = createHarness();
+
+        await service.sendRequest(BOB, ALICE);
+
+        assert.deepEqual(await service.sendRequest(ALICE, BOB), { status: FRIENDSHIP_STATUS.FRIENDS });
+        assert.deepEqual(await service.getFriendIds(ALICE), [BOB]);
+        assert.deepEqual(await service.getFriendIds(BOB), [ALICE]);
+    });
+
+    it("turns concurrent crossed requests into one friendship", async () => {
+        // Bob's request is saved between Alice's read and Alice's insert.
+        let raced = false;
+        const { service, pairs } = createHarness({
+            hooks: {
+                beforeInsert: async ({ lowId, highId }) => {
+                    if (!raced) {
+                        raced = true;
+                        pairs.set(`${lowId}:${highId}`, {
+                            user_low_id: lowId,
+                            user_high_id: highId,
+                            requester_id: BOB,
+                            status: "pending",
+                            created_at: new Date(),
+                            accepted_at: null
+                        });
+                    }
+                }
+            }
+        });
+
+        assert.deepEqual(await service.sendRequest(ALICE, BOB), { status: FRIENDSHIP_STATUS.FRIENDS });
+        assert.equal(pairs.size, 1);
+        assert.equal(pairs.get(`${ALICE}:${BOB}`).status, "accepted");
+    });
+
+    it("treats a concurrent identical request as a duplicate", async () => {
+        let raced = false;
+        const { service, pairs } = createHarness({
+            hooks: {
+                beforeInsert: async ({ lowId, highId, requesterId }) => {
+                    if (!raced) {
+                        raced = true;
+                        pairs.set(`${lowId}:${highId}`, {
+                            user_low_id: lowId,
+                            user_high_id: highId,
+                            requester_id: requesterId,
+                            status: "pending",
+                            created_at: new Date(),
+                            accepted_at: null
+                        });
+                    }
+                }
+            }
+        });
+
+        await assert.rejects(service.sendRequest(ALICE, BOB), { status: 409, code: "request_already_sent" });
+        assert.equal(pairs.size, 1);
+    });
+
+    it("sends a fresh request if the crossed one was cancelled meanwhile", async () => {
+        const fake = createFakeRepository();
+        const service = createFriendshipService({ repository: fake.repository });
+        await service.sendRequest(BOB, ALICE);
+
+        // Bob cancels just before Alice's automatic accept runs.
+        fake.repository.acceptPendingRequest = (original => async (args) => {
+            fake.pairs.delete(`${ALICE}:${BOB}`);
+            fake.repository.acceptPendingRequest = original;
+            return original(args);
+        })(fake.repository.acceptPendingRequest);
+
+        assert.deepEqual(await service.sendRequest(ALICE, BOB), { status: FRIENDSHIP_STATUS.PENDING_OUTGOING });
+        assert.equal(fake.pairs.get(`${ALICE}:${BOB}`).requester_id, ALICE);
+    });
+});
+
+describe("accept, decline, cancel, and remove", () => {
+    it("lets only the addressee accept", async () => {
+        const { service } = createHarness();
+        await service.sendRequest(ALICE, BOB);
+
+        await assert.rejects(service.acceptRequest(ALICE, BOB), { status: 404, code: "request_not_found" });
+        await assert.rejects(service.acceptRequest(CAROL, ALICE), { status: 404, code: "request_not_found" });
+        await assert.rejects(service.acceptRequest(CAROL, BOB), { status: 404, code: "request_not_found" });
+
+        assert.deepEqual(await service.acceptRequest(BOB, ALICE), { status: FRIENDSHIP_STATUS.FRIENDS });
+        await assert.rejects(service.acceptRequest(BOB, ALICE), { status: 404, code: "request_not_found" });
+    });
+
+    it("lets the addressee decline and the requester cancel, so a new request can follow", async () => {
+        const { service, pairs } = createHarness();
+
+        await service.sendRequest(ALICE, BOB);
+        assert.deepEqual(await service.deleteRequest(BOB, ALICE), { status: "none" });
+        assert.equal(pairs.size, 0);
+
+        await service.sendRequest(ALICE, BOB);
+        assert.deepEqual(await service.deleteRequest(ALICE, BOB), { status: "none" });
+        assert.equal(pairs.size, 0);
+
+        assert.deepEqual(await service.sendRequest(BOB, ALICE), { status: "pending_outgoing" });
+    });
+
+    it("doesn't let a third user decline or cancel someone else's request", async () => {
+        const { service, pairs } = createHarness();
+        await service.sendRequest(ALICE, BOB);
+
+        await assert.rejects(service.deleteRequest(CAROL, ALICE), { status: 404, code: "request_not_found" });
+        await assert.rejects(service.deleteRequest(CAROL, BOB), { status: 404, code: "request_not_found" });
+        assert.equal(pairs.size, 1);
+    });
+
+    it("doesn't treat an accepted friendship as a request", async () => {
+        const { service } = createHarness();
+        await makeFriends(service, ALICE, BOB);
+
+        await assert.rejects(service.deleteRequest(ALICE, BOB), { status: 404, code: "request_not_found" });
+        assert.deepEqual(await service.getFriendIds(ALICE), [BOB]);
+    });
+
+    it("removes a friend for both users", async () => {
+        const { service } = createHarness();
+        await makeFriends(service, ALICE, BOB);
+
+        assert.deepEqual(await service.removeFriend(BOB, ALICE), { status: "none" });
+        assert.deepEqual(await service.getFriendIds(ALICE), []);
+        assert.deepEqual(await service.getFriendIds(BOB), []);
+
+        await assert.rejects(service.removeFriend(ALICE, BOB), { status: 404, code: "friendship_not_found" });
+    });
+
+    it("doesn't remove a pending request as if it were a friendship", async () => {
+        const { service, pairs } = createHarness();
+        await service.sendRequest(ALICE, BOB);
+
+        await assert.rejects(service.removeFriend(BOB, ALICE), { status: 404, code: "friendship_not_found" });
+        assert.equal(pairs.size, 1);
+    });
+
+    it("lists friends with public fields only", async () => {
+        const { service } = createHarness();
+        await makeFriends(service, ALICE, BOB);
+
+        const [friend] = await service.listFriends(ALICE);
+
+        assert.deepEqual(Object.keys(friend).sort(), ["avatar", "friendsSince", "id", "name", "username"]);
+        assert.equal(friend.id, BOB);
+    });
+});
+
+describe("user search", () => {
+    it("requires 2 to 50 characters after trimming", async () => {
+        const { service } = createHarness();
+
+        await assert.rejects(service.searchUsers(ALICE, " b "), { status: 400, code: "query_too_short" });
+        await assert.rejects(service.searchUsers(ALICE, undefined), { status: 400, code: "query_too_short" });
+        await assert.rejects(service.searchUsers(ALICE, "x".repeat(51)), { status: 400, code: "query_too_long" });
+    });
+
+    it("returns matches with each user's friendship status and no private fields", async () => {
+        const { service } = createHarness();
+        await service.sendRequest(ALICE, BOB);
+        await service.sendRequest(CAROL, ALICE);
+
+        const results = await service.searchUsers(ALICE, "ro");
+
+        assert.deepEqual(
+            results.map((user) => [user.username, user.friendshipStatus]),
+            [["bob", "pending_outgoing"], ["carol", "pending_incoming"]]
+        );
+
+        for (const user of results) {
+            assert.deepEqual(Object.keys(user).sort(), ["avatar", "friendshipStatus", "id", "name", "username"]);
+        }
+    });
+
+    it("excludes the current user and treats wildcards literally", async () => {
+        const { service } = createHarness();
+
+        assert.deepEqual(await service.searchUsers(ALICE, "alice"), []);
+        assert.deepEqual((await service.searchUsers(ALICE, "0%_")).map((u) => u.username), ["carol"]);
+        assert.deepEqual(await service.searchUsers(ALICE, "%%"), []);
+    });
+});
+
+describe("profiles", () => {
+    it("returns public fields, friend count, and status without private data", async () => {
+        const { service } = createHarness();
+        await makeFriends(service, ALICE, BOB);
+        await service.sendRequest(CAROL, ALICE);
+
+        const bob = await service.getProfile(ALICE, "bob");
+        assert.deepEqual(bob, {
+            id: BOB,
+            name: "Bob Brown",
+            username: "bob",
+            avatar: null,
+            bio: null,
+            friendCount: 1,
+            friendshipStatus: "friends"
+        });
+
+        assert.equal((await service.getProfile(ALICE, "carol")).friendshipStatus, "pending_incoming");
+        assert.equal((await service.getProfile(CAROL, "alice")).friendshipStatus, "pending_outgoing");
+        assert.equal((await service.getProfile(ALICE, "alice")).friendshipStatus, "self");
+    });
+
+    it("returns 404 for unknown usernames", async () => {
+        const { service } = createHarness();
+
+        await assert.rejects(service.getProfile(ALICE, "nobody"), { status: 404, code: "user_not_found" });
+        await assert.rejects(service.getProfile(ALICE, "  "), { status: 404, code: "user_not_found" });
+    });
+});

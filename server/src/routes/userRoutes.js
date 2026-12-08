@@ -1,9 +1,21 @@
 import { Router } from "express";
+
 import { patchUser } from "../controllers/userController.js";
-import { authenticate } from "../middleware/authMiddleware.js";
+import { createFriendController } from "../controllers/friendController.js";
+import { authenticate as defaultAuthenticate } from "../middleware/authMiddleware.js";
 
-const router = Router();
+export function createUserRouter({
+    friendshipService,
+    authenticate = defaultAuthenticate
+}) {
+    const router = Router();
+    const friends = createFriendController(friendshipService);
 
-router.patch("/me", authenticate, patchUser);
+    router.patch("/me", authenticate, patchUser);
 
-export default router;
+    // /search is registered before /:username so it is not read as a name.
+    router.get("/search", authenticate, friends.searchUsers);
+    router.get("/:username", authenticate, friends.getProfile);
+
+    return router;
+}
