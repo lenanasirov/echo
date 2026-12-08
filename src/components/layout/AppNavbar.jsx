@@ -1,15 +1,52 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { AnimatePresence, motion } from "framer-motion";
 import { FiMenu, FiX } from "react-icons/fi";
 
 import Logo from "../common/Logo";
 import { useAuth } from "../../hooks/useAuth";
 import NavItem from "../common/NavItem";
+import {
+    fetchFriendRequests,
+    selectIncomingRequestCount
+} from "../../store/slices/friendsSlice";
+
+// Shows how many friend requests are waiting, if any.
+function RequestBadge({ count }) {
+    if (!count) {
+        return null;
+    }
+
+    return (
+        <span
+            className="ml-2 rounded-full bg-pink-500 px-2 py-0.5 text-xs font-medium text-white"
+            aria-label={`${count} friend ${count === 1 ? "request" : "requests"}`}
+        >
+            {count > 9 ? "9+" : count}
+        </span>
+    );
+}
 
 function AppNavbar() {
     const { logout } = useAuth();
     const [menuOpen, setMenuOpen] = useState(false);
     const [logoutError, setLogoutError] = useState("");
+    const dispatch = useDispatch();
+    const incomingRequestCount = useSelector(selectIncomingRequestCount);
+
+    // Load incoming requests for the badge, and refresh them when the
+    // user returns to the tab.
+    useEffect(() => {
+        const refresh = () => {
+            if (document.visibilityState === "visible") {
+                dispatch(fetchFriendRequests());
+            }
+        };
+
+        refresh();
+        document.addEventListener("visibilitychange", refresh);
+        return () => document.removeEventListener("visibilitychange", refresh);
+    }, [dispatch]);
 
     const closeMenu = () => {
         setMenuOpen (false);
@@ -59,6 +96,11 @@ function AppNavbar() {
 
                 <NavItem to="/create">
                     Create Memory
+                </NavItem>
+
+                <NavItem to="/friends">
+                    Friends
+                    <RequestBadge count={incomingRequestCount} />
                 </NavItem>
 
                 <NavItem to="/profile">
@@ -145,6 +187,13 @@ function AppNavbar() {
                             <div onClick={closeMenu}>
                                 <NavItem to="/create">
                                     Create Memory
+                                </NavItem>
+                            </div>
+
+                            <div onClick={closeMenu}>
+                                <NavItem to="/friends">
+                                    Friends
+                                    <RequestBadge count={incomingRequestCount} />
                                 </NavItem>
                             </div>
 

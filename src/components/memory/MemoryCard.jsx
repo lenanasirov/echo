@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import {
     FiHeart,
@@ -224,7 +224,17 @@ function MemoryCard({ memory, isLocked = false }) {
                                     text-white
                                 "
                             >
-                                {memory.user?.name}
+                                {memory.user?.username ? (
+                                    <Link
+                                        to={`/u/${encodeURIComponent(memory.user.username)}`}
+                                        onClick={(event) => event.stopPropagation()}
+                                        className="transition hover:text-purple-300"
+                                    >
+                                        {memory.user.name}
+                                    </Link>
+                                ) : (
+                                    memory.user?.name
+                                )}
                             </h3>
 
                             {memory.location && (

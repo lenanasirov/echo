@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
+import { Link } from "react-router-dom";
 
 import {
     FiEdit2,
@@ -365,9 +366,12 @@ function CommentsSection({ memory }) {
                                                     "
                                                 >
 
-                                                    <p className="font-medium">
+                                                    <Link
+                                                        to={`/u/${encodeURIComponent(comment.user.username)}`}
+                                                        className="font-medium transition hover:text-purple-300"
+                                                    >
                                                         @{comment.user.username}
-                                                    </p>
+                                                    </Link>
 
                                                     <span
                                                         className="

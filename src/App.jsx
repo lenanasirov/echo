@@ -18,6 +18,8 @@ import useEchoCycle from "./hooks/useEchoCycle";
 import useEchoNotification from "./hooks/useEchoNotification";
 import EchoNotification from "./components/echo/EchoNotification";
 import SpotifyCallback from "./pages/SpotifyCallback";
+import Friends from "./pages/Friends";
+import PublicProfile from "./pages/PublicProfile";
 
 function App() {
   useEchoCycle();
@@ -51,6 +53,8 @@ function App() {
                 <Route path="/profile/edit" element={<EditProfile />} />
                 <Route path="/memory/:id" element={<MemoryDetails />} />
                 <Route path="/memory/:id/edit" element={<EditMemory />} />
+                <Route path="/friends" element={<Friends />} />
+                <Route path="/u/:username" element={<PublicProfile />} />
               </Route>
             </Route>
 

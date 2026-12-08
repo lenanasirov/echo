@@ -240,6 +240,24 @@ Authentication is handled by the backend using JWTs stored in an HttpOnly cookie
                          └──────────────┘
 ```
 
+## Friends
+
+The Friends page (`/friends`) has three tabs:
+
+* **Friends** — the user's friends, each with a Remove action that asks for confirmation.
+* **Requests** — received requests with Accept and Decline, and sent requests with Cancel.
+* **Find** — search by name or username. Searches start 300 ms after typing stops, and an older response can never replace a newer one.
+
+Public profiles live at `/u/:username` and show the friend action that matches the friendship status. Names on memory cards and memory details, and usernames on comments, link to profiles.
+
+Friend data lives in the `friends` Redux slice (`src/store/slices/friendsSlice.js`):
+
+* Lists and statuses change only after the backend confirms an action.
+* Only one action per user can run at a time, so repeated clicks are ignored.
+* After each action, friends and requests are reloaded. Memories are reloaded when a friendship starts or ends, so the Feed matches the backend.
+* If an action fails because the friendship changed elsewhere (`404` or `409`), the lists are reloaded and an error is shown.
+* The navigation shows the number of received requests and refreshes it when the tab becomes visible again.
+
 ## Data Flow
 
 Persistent memory and application data follow a backend-as-source-of-truth architecture.
@@ -691,6 +709,15 @@ Currently protected routes include:
 ```text
 GET   /api/auth/me
 PATCH /api/users/me
+GET   /api/users/search
+GET   /api/users/:username
+
+GET    /api/friends
+GET    /api/friends/requests
+POST   /api/friends/requests
+POST   /api/friends/requests/:userId/accept
+DELETE /api/friends/requests/:userId
+DELETE /api/friends/:userId
 
 GET    /api/memories
 GET    /api/memories/:memoryId
@@ -2517,7 +2544,10 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] Like and comment counts
 * [x] Loading and error states for social interactions
 * [x] Backend-enforced memory visibility and locked previews
-* [ ] Friends
+* [x] Friends: requests, accept, decline, cancel, and remove
+* [x] User search by name or username
+* [x] Public profiles with friend status and friend count
+* [x] Friends-only Feed
 * [ ] Social/OAuth authentication
 
 ## Spotify Integration
@@ -2557,9 +2587,9 @@ The main experience:
 3. Choose the song that represents it
 4. Select your current mood
 5. Add a photo and personal thought
-6. Share the moment through the Echo feed
+6. Add friends and share the moment with them through the Echo feed
 7. Connect Spotify once and play the song behind any memory
-8. Interact with other memories through likes and comments
+8. Interact with friends' memories through likes and comments
 9. Edit or delete your own memories
 10. Revisit memories through your personal soundtrack
 
@@ -2585,7 +2615,7 @@ The application uses **React, Redux Toolkit, Node.js, Express, and MySQL**, with
 * Cloudinary image uploads, replacements, and deletion cleanup
 * Backend-enforced memory ownership and authorization
 * Backend-enforced memory visibility, with locked previews until the viewer posts
-* Friendships backend: friend requests, user search, public profiles, and friends-only memory visibility (UI coming next)
+* Friends: requests, user search, public profiles, and a friends-only Feed
 * Persistent likes, comments, and interaction counts
 * Redux-based state management and loading/error handling
 * Spotify song search, account connection, and in-browser playback
@@ -2596,7 +2626,7 @@ MySQL is the source of truth for persistent application data, while Redux manage
 
 ### Planned Features
 
-* Friends and expanded social interactions
+* Advanced friend interactions
 * Personal music statistics
 * Yearly *Sound Journey* recap
 * React Native mobile application
