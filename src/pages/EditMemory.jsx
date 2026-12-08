@@ -1,6 +1,6 @@
 import { useSelector, useDispatch } from "react-redux";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { updateMemory, fetchMemories } from "../store/slices/memoriesSlice";
 import { canEditMemory } from "../utils/memoryAccess";
@@ -17,6 +17,7 @@ function EditMemory(){
 
     const dispatch = useDispatch();
     const navigate= useNavigate();
+    const [error, setError] = useState("");
 
     const { memories, status } = useSelector(
         (state) => state.memories
@@ -170,6 +171,8 @@ function EditMemory(){
             ...(imageFile ? {imageFile} : {})
         };
 
+        setError("");
+
         try{
             await dispatch(
                 updateMemory({
@@ -188,8 +191,13 @@ function EditMemory(){
             }
 
             navigate(-1);
-        } catch (error) {
-            console.error("Failed to update memory:", error);
+        } catch (updateError) {
+            console.error("Failed to update memory:", updateError);
+            setError(
+                typeof updateError === "string" && updateError
+                    ? updateError
+                    : "Couldn't save your changes. Please try again."
+            );
         }
     };
 
@@ -220,6 +228,7 @@ function EditMemory(){
                         initialImagePreview={imageUrl}
                         submitLabel="Save Changes"
                         onSubmit={handleEdit}
+                        error={error}
                     />
                 </div>
 

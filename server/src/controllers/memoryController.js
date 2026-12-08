@@ -68,6 +68,17 @@ export async function postMemory(req, res, next) {
             }
         }
 
+        // The client sends the same memory ID for every save attempt from
+        // one visit to Create Memory, so a repeated request is a duplicate.
+        // Report it safely instead of leaking the MySQL error message.
+        if (error?.code === "ER_DUP_ENTRY") {
+            return res.status(409).json({
+                success: false,
+                code: "memory_already_saved",
+                message: "This memory was already saved. Check your feed."
+            });
+        }
+
         next(error);
     }
 }
