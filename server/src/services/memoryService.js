@@ -1,5 +1,7 @@
 import pool from "../db/connection.js";
 
+import friendshipService from "./friendships.js";
+
 import {
     MEMORY_ACCESS,
     getMemoryAccess,
@@ -57,11 +59,13 @@ const MEMORY_SELECT = `
 `;
 
 /**
- * The facts the visibility rules need about the viewer: the current
- * cycle (the latest one, as the frontend also decides) and whether the
- * viewer has posted in it.
+ * The facts the visibility rules need about the viewer: their accepted
+ * friends, the current cycle (the latest one, as the frontend also
+ * decides), and whether the viewer has posted in it.
  */
 export async function getVisibilityContext(viewerId) {
+    const friendIds = await friendshipService.getFriendIds(viewerId);
+
     const [rows] = await pool.query(
         `
         SELECT
@@ -81,14 +85,15 @@ export async function getVisibilityContext(viewerId) {
 
     return {
         viewerId,
+        friendIds,
         currentCycleId: rows[0]?.current_cycle_id ?? null,
         viewerHasPosted: Boolean(rows[0]?.viewer_has_posted)
     };
 }
 
 /**
- * Memories the viewer may see: their own from every cycle, plus other
- * users' current-cycle memories (locked previews until the viewer posts).
+ * Memories the viewer may see: their own from every cycle, plus accepted
+ * friends' current-cycle memories (locked previews until the viewer posts).
  */
 export async function getVisibleMemories(viewerId) {
     const context = await getVisibilityContext(viewerId);
@@ -97,10 +102,19 @@ export async function getVisibleMemories(viewerId) {
         `
         ${MEMORY_SELECT}
         WHERE m.user_id = ?
-           OR m.cycle_id = ?
+           OR (
+               m.cycle_id = ?
+               AND m.user_id IN (?)
+           )
         ORDER BY m.created_at DESC, m.id DESC
         `,
-        [viewerId, viewerId, context.currentCycleId]
+        [
+            viewerId,
+            viewerId,
+            context.currentCycleId,
+            // IN () is invalid SQL; the viewer's own ID matches nothing new.
+            context.friendIds.length > 0 ? context.friendIds : [viewerId]
+        ]
     );
 
     return presentMemories(rows, context);

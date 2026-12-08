@@ -1,0 +1,157 @@
+import assert from "node:assert/strict";
+
+import { toPair } from "../friendshipService.js";
+
+// Test-only: an in-memory stand-in for friendshipRepository.js.
+
+export const ALICE = 101;
+export const BOB = 202;
+export const CAROL = 303;
+export const MISSING = 999;
+
+function duplicateEntryError() {
+    const error = new Error("Duplicate entry");
+    error.code = "ER_DUP_ENTRY";
+    return error;
+}
+
+/**
+ * In-memory stand-in for friendshipRepository.js with the same contract,
+ * including the primary key on (user_low_id, user_high_id).
+ */
+export function createFakeRepository({ hooks = {} } = {}) {
+    const users = new Map([
+        [ALICE, { id: ALICE, name: "Alice Adams", username: "alice", avatar: "🎧", bio: "Hi", email: "alice@example.com", password_hash: "x" }],
+        [BOB, { id: BOB, name: "Bob Brown", username: "bob", avatar: null, bio: null, email: "bob@example.com", password_hash: "x" }],
+        [CAROL, { id: CAROL, name: "Carol 100%_done", username: "carol", avatar: null, bio: null, email: "carol@example.com", password_hash: "x" }]
+    ]);
+    const pairs = new Map();
+    const key = (lowId, highId) => `${lowId}:${highId}`;
+
+    function otherOf(row, userId) {
+        return row.user_low_id === userId ? row.user_high_id : row.user_low_id;
+    }
+
+    function rowsOf(userId, status) {
+        return [...pairs.values()].filter((row) =>
+            (row.user_low_id === userId || row.user_high_id === userId) &&
+            row.status === status
+        );
+    }
+
+    function publicUser(id) {
+        const { name, username, avatar } = users.get(id);
+        return { id, name, username, avatar };
+    }
+
+    const repository = {
+        async userExists(userId) {
+            return users.has(userId);
+        },
+
+        async findUserByUsername(username) {
+            for (const user of users.values()) {
+                if (user.username.toLowerCase() === username.toLowerCase()) {
+                    return { ...publicUser(user.id), bio: user.bio };
+                }
+            }
+            return null;
+        },
+
+        async findPair(lowId, highId) {
+            const row = pairs.get(key(lowId, highId));
+            return row ? { ...row } : null;
+        },
+
+        async insertPendingRequest({ lowId, highId, requesterId }) {
+            assert.ok(lowId < highId, "the service must order the pair");
+            await hooks.beforeInsert?.({ lowId, highId, requesterId });
+
+            if (pairs.has(key(lowId, highId))) {
+                throw duplicateEntryError();
+            }
+
+            pairs.set(key(lowId, highId), {
+                user_low_id: lowId,
+                user_high_id: highId,
+                requester_id: requesterId,
+                status: "pending",
+                created_at: new Date(),
+                accepted_at: null
+            });
+        },
+
+        async acceptPendingRequest({ lowId, highId, requesterId }) {
+            await hooks.beforeAccept?.({ lowId, highId, requesterId });
+            const row = pairs.get(key(lowId, highId));
+
+            if (!row || row.status !== "pending" || row.requester_id !== requesterId) {
+                return 0;
+            }
+
+            row.status = "accepted";
+            row.accepted_at = new Date();
+            return 1;
+        },
+
+        async deletePair({ lowId, highId, status }) {
+            const row = pairs.get(key(lowId, highId));
+
+            if (!row || row.status !== status) {
+                return 0;
+            }
+
+            pairs.delete(key(lowId, highId));
+            return 1;
+        },
+
+        async getFriendIds(userId) {
+            return rowsOf(userId, "accepted").map((row) => otherOf(row, userId));
+        },
+
+        async countFriends(userId) {
+            return rowsOf(userId, "accepted").length;
+        },
+
+        async listFriends(userId) {
+            return rowsOf(userId, "accepted").map((row) => ({
+                ...publicUser(otherOf(row, userId)),
+                accepted_at: row.accepted_at
+            }));
+        },
+
+        async listPendingRequests(userId) {
+            return rowsOf(userId, "pending").map((row) => ({
+                ...publicUser(otherOf(row, userId)),
+                requester_id: row.requester_id,
+                created_at: row.created_at
+            }));
+        },
+
+        async searchUsers({ viewerId, pattern, limit }) {
+            const term = pattern
+                .slice(1, -1)
+                .replace(/!([!%_])/g, "$1")
+                .toLowerCase();
+
+            return [...users.values()]
+                .filter((user) => user.id !== viewerId)
+                .filter((user) =>
+                    user.username.toLowerCase().includes(term) ||
+                    user.name.toLowerCase().includes(term)
+                )
+                .slice(0, limit)
+                .map((user) => {
+                    const { lowId, highId } = toPair(viewerId, user.id);
+                    const row = pairs.get(key(lowId, highId));
+                    return {
+                        ...publicUser(user.id),
+                        requester_id: row?.requester_id ?? null,
+                        status: row?.status ?? null
+                    };
+                });
+        }
+    };
+
+    return { repository, pairs, users };
+}

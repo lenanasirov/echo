@@ -16,16 +16,32 @@ function sameId(a, b) {
         && String(a) === String(b);
 }
 
+function isFriend(userId, friendIds) {
+    if (!friendIds) {
+        return false;
+    }
+
+    for (const friendId of friendIds) {
+        if (sameId(friendId, userId)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 /**
  * Decide what a viewer may see of one memory.
  *
  * - The viewer's own memories are always fully visible.
- * - Other users' memories from past cycles are hidden.
- * - Other users' current-cycle memories are locked until the viewer
- *   has posted in the current cycle.
+ * - Memories of users who are not accepted friends are hidden.
+ * - Friends' memories from past cycles are hidden.
+ * - Friends' current-cycle memories are locked until the viewer has
+ *   posted in the current cycle.
  */
 export function getMemoryAccess(memory, {
     viewerId,
+    friendIds,
     currentCycleId,
     viewerHasPosted
 }) {
@@ -35,6 +51,10 @@ export function getMemoryAccess(memory, {
 
     if (sameId(memory.user_id, viewerId)) {
         return MEMORY_ACCESS.FULL;
+    }
+
+    if (!isFriend(memory.user_id, friendIds)) {
+        return MEMORY_ACCESS.HIDDEN;
     }
 
     if (!sameId(memory.cycle_id, currentCycleId)) {

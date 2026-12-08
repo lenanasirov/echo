@@ -125,9 +125,15 @@ mysql -u root -p < server/src/db/migrations/001_spotify_user_connections.sql
 
 # Databases created before server-generated memory IDs
 mysql -u root -p < server/src/db/migrations/002_server_memory_ids.sql
+
+# Databases created before friendships
+mysql -u root -p < server/src/db/migrations/003_friendships.sql
 ```
 
-Migration `002` is required: without it, creating a memory fails because the `client_request_id` column is missing.
+Migrations `002` and `003` are required:
+
+* Without `002`, creating a memory fails because the `client_request_id` column is missing.
+* Without `003`, every memory read fails because the `friendships` table is missing.
 
 ## 3. Configure environment variables
 
@@ -189,8 +195,10 @@ Tests focus on the logic where mistakes are most costly:
 * Pause verification so only Echo's own player is paused
 * Song search: result normalization, app-token caching, and error, timeout, and rate-limit handling
 * Spotify routes: login required on every endpoint, and the `spotify_not_configured` mode
-* Memory visibility: own, past-cycle, locked, and unlocked memories, locked previews, and like/comment access
+* Memory visibility: own, friends', non-friends', past-cycle, locked, and unlocked memories, locked previews, and like/comment access
 * Memory routes: login required on every endpoint
+* Friendships: requests, crossed and concurrent requests, who may accept, decline, or cancel, removal, search, and profiles
+* Friend and user routes: login required, error codes, and no email addresses in responses
 
 ---
 
@@ -937,6 +945,7 @@ server/
 │   ├── controllers/
 │   │   ├── authController.js
 │   │   ├── userController.js
+│   │   ├── friendController.js         # friends, user search, profiles
 │   │   ├── memoryController.js
 │   │   ├── echoCycleController.js
 │   │   ├── spotifyController.js
@@ -948,7 +957,8 @@ server/
 │   │   ├── schema.sql
 │   │   └── migrations/
 │   │       ├── 001_spotify_user_connections.sql
-│   │       └── 002_server_memory_ids.sql
+│   │       ├── 002_server_memory_ids.sql
+│   │       └── 003_friendships.sql
 │   │
 │   ├── middleware/
 │   │   ├── authMiddleware.js
@@ -958,6 +968,7 @@ server/
 │   ├── routes/
 │   │   ├── authRoutes.js
 │   │   ├── userRoutes.js
+│   │   ├── friendRoutes.js
 │   │   ├── memoryRoutes.js
 │   │   ├── echoCycleRoutes.js
 │   │   └── spotifyRoutes.js
@@ -967,6 +978,9 @@ server/
 │   │   ├── userService.js
 │   │   ├── memoryService.js
 │   │   ├── memoryVisibility.js           # who may see which memory
+│   │   ├── friendshipService.js          # friendship rules
+│   │   ├── friendshipRepository.js       # MySQL queries for friendships
+│   │   ├── friendships.js                # the app's friendship service
 │   │   ├── echoCycleService.js
 │   │   ├── cloudinaryService.js
 │   │   ├── spotifyService.js             # song search
@@ -1275,6 +1289,23 @@ Stores the pending OAuth state while a user is connecting Spotify. One row per u
 | `consumed_at`   | Set once the state is used; prevents reuse      |
 | `created_at`    | Creation timestamp                              |
 
+### `friendships`
+
+Stores friend requests and friendships. Each pair of users has at most one row, whichever user sent the request.
+
+| Column         | Description                                         |
+| -------------- | --------------------------------------------------- |
+| `user_low_id`  | The smaller of the two user IDs                     |
+| `user_high_id` | The larger of the two user IDs                      |
+| `requester_id` | The user who sent the request                       |
+| `status`       | `pending` or `accepted`                             |
+| `created_at`   | When the request was sent                           |
+| `accepted_at`  | When the request was accepted; `NULL` while pending |
+
+* The primary key `(user_low_id, user_high_id)` allows one row per pair, so duplicate and crossed requests can't create a second row.
+* `user_low_id < user_high_id` is enforced by `friendshipService.js`, the only code that writes the table. MySQL doesn't allow a `CHECK` constraint on columns that have `ON DELETE CASCADE`. The ordering also rules out befriending yourself.
+* Declining or cancelling a request deletes the row, so a new request can be sent later. Removing a friend deletes the row as well.
+
 ---
 
 ## Relationships
@@ -1298,6 +1329,11 @@ users
   │
   ├──── user_spotify_oauth_states
   │       └── user_id → users.id
+  │
+  ├───< friendships
+  │       ├── user_low_id → users.id
+  │       ├── user_high_id → users.id
+  │       └── requester_id → users.id
   │
   └── last_streak_cycle_id → echo_cycles.id
 
@@ -1323,7 +1359,7 @@ memories
 
 The schema uses cascading deletes where appropriate:
 
-* Deleting a user removes their memories, likes, comments, Spotify connection, and pending Spotify OAuth state.
+* Deleting a user removes their memories, likes, comments, friendships and friend requests, Spotify connection, and pending Spotify OAuth state.
 * Deleting a memory removes its associated likes and comments.
 * Deleting an Echo cycle removes its associated memories.
 * Deleting a referenced previous cycle sets `previous_cycle_id` to `NULL`.
@@ -1341,6 +1377,7 @@ Indexes are defined on fields used for lookups, filtering, relationships, and so
 * Unique `user_id` and `client_request_id` pairs for duplicate-save protection
 * Like and comment relationships
 * Unique Spotify OAuth state values and their expiry times
+* Friendship pairs, and each user's friendships by status
 
 These indexes help improve query performance as the application grows.
 
@@ -1533,6 +1570,117 @@ The endpoint is intended for profile updates. Account registration is handled ex
 * `401 Unauthorized` — Authentication is missing or invalid.
 * `500 Internal Server Error` — An unexpected server or database error occurs.
 
+### `GET /api/users/search?q=:query`
+
+Searches other users by username or name.
+
+**Authentication:** Required
+
+* The query is trimmed and must be 2–50 characters. Otherwise the endpoint returns `400` with `query_too_short` or `query_too_long`.
+* Matches anywhere in the username or name, case-insensitively. `%` and `_` are matched literally.
+* Excludes the current user and returns at most 20 results, exact username matches first.
+* Email addresses are never searched or returned.
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": 202,
+      "name": "Bob Brown",
+      "username": "bob",
+      "avatar": null,
+      "friendshipStatus": "none"
+    }
+  ]
+}
+```
+
+`friendshipStatus` is one of `none`, `pending_outgoing`, `pending_incoming`, or `friends`.
+
+### `GET /api/users/:username`
+
+Returns a user's public profile.
+
+**Authentication:** Required
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": 202,
+    "name": "Bob Brown",
+    "username": "bob",
+    "avatar": null,
+    "bio": null,
+    "friendCount": 3,
+    "friendshipStatus": "friends"
+  }
+}
+```
+
+* The profile never includes email, streak details, or memories. Memories are read through `GET /api/memories`, which applies the visibility rules.
+* `friendshipStatus` is `self` when viewing your own profile.
+* An unknown username returns `404` with `user_not_found`.
+
+---
+
+# 🤝 Friends
+
+All friend endpoints require authentication and act as the signed-in user (`req.user.id`). The user ID in the path or body only says which other user is meant.
+
+### `GET /api/friends`
+
+Lists the current user's friends: `id`, `name`, `username`, `avatar`, and `friendsSince`.
+
+### `GET /api/friends/requests`
+
+Lists pending requests the current user received or sent:
+
+```json
+{
+  "success": true,
+  "data": {
+    "incoming": [
+      { "user": { "id": 303, "name": "Carol", "username": "carol", "avatar": null }, "createdAt": "2026-12-08T10:00:00.000Z" }
+    ],
+    "outgoing": []
+  }
+}
+```
+
+### `POST /api/friends/requests`
+
+Sends a friend request. Body: `{ "userId": 202 }`.
+
+* Returns `201` with `{ "status": "pending_outgoing" }`.
+* If the other user had already sent a request, both requests become a friendship and the response is `{ "status": "friends" }`. This also holds when both users send at the same moment.
+
+### `POST /api/friends/requests/:userId/accept`
+
+Accepts the request that `:userId` sent to the current user. Returns `{ "status": "friends" }`. Only the addressee can accept.
+
+### `DELETE /api/friends/requests/:userId`
+
+Declines a request from `:userId`, or cancels one sent to `:userId`. Returns `{ "status": "none" }`.
+
+### `DELETE /api/friends/:userId`
+
+Removes a friend. Their memories are hidden from both users immediately; existing likes and comments stay stored. Returns `{ "status": "none" }`.
+
+### Friend Errors
+
+| Status | Code                   | When                                                       |
+| ------ | ---------------------- | ---------------------------------------------------------- |
+| `400`  | `invalid_user_id`      | The user ID is not a positive whole number                 |
+| `400`  | `cannot_friend_self`   | The user ID is the current user's                          |
+| `401`  | —                      | Not signed in                                              |
+| `404`  | `user_not_found`       | The user doesn't exist                                     |
+| `404`  | `request_not_found`    | No pending request the current user may accept, decline, or cancel |
+| `404`  | `friendship_not_found` | The users aren't friends                                   |
+| `409`  | `already_friends`      | A request to someone who is already a friend               |
+| `409`  | `request_already_sent` | The current user already sent this request                 |
+| `409`  | `friendship_changed`   | The friendship kept changing while saving; try again       |
 
 ---
 
@@ -1549,9 +1697,9 @@ Retrieves the memories the current user may see.
 The backend decides visibility; see [Memory Visibility](#memory-visibility). The response contains:
 
 * The viewer's own memories from every cycle
-* Other users' memories from the current cycle only
+* Accepted friends' memories from the current cycle only
 
-Other users' current-cycle memories are **locked** until the viewer has posted in the current cycle. A locked memory is returned as a minimal preview:
+Friends' current-cycle memories are **locked** until the viewer has posted in the current cycle. A locked memory is returned as a minimal preview:
 
 ```json
 {
@@ -2164,9 +2312,12 @@ The backend decides which memories each user may see. The rules live in `server/
 | Memory                                         | Viewer has posted this cycle | Viewer has not posted |
 | ---------------------------------------------- | ---------------------------- | --------------------- |
 | The viewer's own memory, any cycle             | Visible                      | Visible               |
-| Another user's memory, current cycle           | Visible                      | Locked preview        |
-| Another user's memory, past cycle              | Hidden                       | Hidden                |
+| A friend's memory, current cycle               | Visible                      | Locked preview        |
+| A friend's memory, past cycle                  | Hidden                       | Hidden                |
+| A non-friend's memory, any cycle               | Hidden                       | Hidden                |
 
+* Friends are users with an accepted friendship. Pending requests don't share memories.
+* Removing a friend hides that friend's memories from both users immediately.
 * The current cycle is the most recent Echo cycle by start time.
 * Hidden memories are left out of lists and return `404 Not Found` everywhere, so their existence is not revealed.
 * Locked memories appear only as a minimal preview (author, mood, created time). Liking or commenting on them returns `403 Forbidden` with `"code": "memory_locked"`.
@@ -2434,11 +2585,12 @@ The application uses **React, Redux Toolkit, Node.js, Express, and MySQL**, with
 * Cloudinary image uploads, replacements, and deletion cleanup
 * Backend-enforced memory ownership and authorization
 * Backend-enforced memory visibility, with locked previews until the viewer posts
+* Friendships backend: friend requests, user search, public profiles, and friends-only memory visibility (UI coming next)
 * Persistent likes, comments, and interaction counts
 * Redux-based state management and loading/error handling
 * Spotify song search, account connection, and in-browser playback
 * Encrypted, persistent Spotify connections that are restored after login
-* Automated tests for authentication, memory visibility, Spotify sessions, and playback
+* Automated tests for authentication, memory visibility, friendships, Spotify sessions, and playback
 
 MySQL is the source of truth for persistent application data, while Redux manages frontend state. Uploaded images are stored in Cloudinary, with their URLs and public IDs saved in MySQL. Spotify refresh tokens are stored encrypted in MySQL, and access tokens are kept only in memory. Browser storage is limited to frontend-specific state and non-secret cross-tab signals.
 
