@@ -1,4 +1,3 @@
-
 import { useState, useCallback, useRef, useEffect } from "react";
 import {
     FiCheck,
@@ -6,13 +5,14 @@ import {
     FiSearch,
     FiPlay,
     FiPause,
-    FiLoader
+    FiLoader,
+    FiMusic
 } from "react-icons/fi";
 
 import useSpotifyPlayer from "../spotify/useSpotifyPlayer";
 import SpotifyPlaybackProgress from "../spotify/SpotifyPlaybackProgress";
 import SpotifyConnectModal from "../spotify/SpotifyConnectModal";
-import api from "../../services/api";
+import { searchSpotifyTracks } from "../../services/spotifySearchService";
 import { activateSpotifyPlayer } from "../../services/spotifyPlayerService";
 import { 
     savePendingSpotifyPlayback,
@@ -29,12 +29,28 @@ function SongSelector({ selectedSong, setSelectedSong }) {
     const {
         isConnected,
         isReady,
+        isAvailable: isSpotifyAvailable,
+        status: spotifyStatus,
         playerState,
         playTrack,
         pause,
         resume,
         connectSpotify,
     } = useSpotifyPlayer();
+
+    // True while Echo checks the saved Spotify connection after login.
+    const isSpotifyRestoring = !isConnected && spotifyStatus === "connecting";
+
+    // Spotify isn't configured on the server: users type the song instead.
+    const [isSearchUnavailable, setIsSearchUnavailable] = useState(false);
+    const isManualEntry = !isSpotifyAvailable || isSearchUnavailable;
+    const isManualSong = Boolean(selectedSong) && !selectedSong.id;
+    const [manualTitle, setManualTitle] = useState(
+        isManualSong ? selectedSong.title ?? "" : ""
+    );
+    const [manualArtist, setManualArtist] = useState(
+        isManualSong ? selectedSong.artist ?? "" : ""
+    );
 
     const [playingTrackId, setPlayingTrackId] = useState(null);
     const [playbackError, setPlaybackError] = useState("");
@@ -71,21 +87,21 @@ function SongSelector({ selectedSong, setSelectedSong }) {
             setIsLoading(true);
     
             try {
-                const response = await api.get("/spotify/search", {
-                    params: { q: searchQuery },
-                });
+                const results = await searchSpotifyTracks(searchQuery);
     
                 if (requestId === requestIdRef.current) {
-                    setSongs(response.data.data);
+                    setSongs(results);
                     setHasSearched(true);
                 }
             } catch (err) {
                 if (requestId === requestIdRef.current) {
                     setSongs([]);
-                    setError(
-                        err.response?.data?.message ||
-                            "Couldn't search Spotify. Please try again."
-                    );
+                    if (err.code === "spotify_not_configured") {
+                        setIsSearchUnavailable(true);
+                        setError("");
+                    } else {
+                        setError(err.message);
+                    }
                     setHasSearched(true);
                 }
             } finally {
@@ -108,6 +124,10 @@ function SongSelector({ selectedSong, setSelectedSong }) {
         };
     }, []);
 
+    // After returning from Spotify authorization, this component claims the
+    // pending song as soon as it mounts. The app-wide PendingSpotifyPlayback
+    // only reads it once the Spotify connection is restored, which is always
+    // later, so it finds nothing and the song starts exactly once.
     useEffect(() => {
         let cancelled = false;
     
@@ -172,15 +192,9 @@ function SongSelector({ selectedSong, setSelectedSong }) {
     const handlePlayback = async (event, song) => {
         event.stopPropagation();
 
-        console.log("[Echo Spotify] SongSelector: Play button clicked", {
-            songId: song.id,
-            title: song.title,
-            artist: song.artist,
-            isReady,
-            currentTrackId,
-            isPlaying,
-            playerPaused: playerState?.paused ?? null
-        });
+        // Avoid showing a reconnect modal while Echo is still checking the
+        // saved Spotify authorization after login.
+        if (isSpotifyRestoring) return;
 
         setPlaybackError("");
 
@@ -191,63 +205,30 @@ function SongSelector({ selectedSong, setSelectedSong }) {
         }
 
         if (!isReady) {
-            console.warn(
-                "[Echo Spotify] SongSelector: Player is not ready; playback skipped"
-            );
             setPlaybackError("Spotify player is not ready yet.");
             return;
         }
 
         try {
             if (currentTrackId === song.id && isPlaying) {
-                console.log(
-                    "[Echo Spotify] SongSelector: Current track is playing; pausing"
-                );
-
                 await pause();
-
-                console.log(
-                    "[Echo Spotify] SongSelector: Pause request completed"
-                );
                 return;
             }
 
             if (currentTrackId === song.id && playerState?.paused) {
-                console.log(
-                    "[Echo Spotify] SongSelector: Current track is paused; resuming"
-                );
-
                 await resume();
-
-                console.log(
-                    "[Echo Spotify] SongSelector: Resume request completed"
-                );
                 return;
             }
 
-            // Activate audio directly from the user's click, before async playback flow.
-            console.log(
-                "[Echo Spotify] SongSelector: Starting audio activation"
-            );
-
+            // Activate audio directly from the user's click, before the
+            // asynchronous playback flow.
             const activationPromise = activateSpotifyPlayer();
 
             setIsStartingTrack(true);
             setPlayingTrackId(song.id);
 
             await activationPromise;
-
-            console.log(
-                "[Echo Spotify] SongSelector: Audio activation completed; calling playTrack",
-                { songId: song.id }
-            );
-
             await playTrack(song.id);
-
-            console.log(
-                "[Echo Spotify] SongSelector: playTrack completed",
-                { songId: song.id }
-            );
         } catch (err) {
             console.error(
                 "[Echo Spotify] SongSelector: Playback failed",
@@ -262,6 +243,21 @@ function SongSelector({ selectedSong, setSelectedSong }) {
         }
     };
 
+    const updateManualSong = (title, artist) => {
+        setManualTitle(title);
+        setManualArtist(artist);
+        setSelectedSong(
+            title.trim()
+                ? {
+                    id: null,
+                    title: title.trim(),
+                    artist: artist.trim(),
+                    albumArtUrl: null,
+                }
+                : null
+        );
+    };
+
     const handleConnectSpotify = async () => {
         if (!pendingSong) {
             return;
@@ -274,6 +270,71 @@ function SongSelector({ selectedSong, setSelectedSong }) {
     
         await connectSpotify();
     };
+
+    if (isManualEntry) {
+        return (
+            <div className="mt-3 space-y-3">
+                <p className="text-xs text-zinc-500">
+                    Spotify search isn't available right now. Type the song instead.
+                </p>
+
+                <div className="relative">
+                    <FiMusic
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
+                        size={18}
+                    />
+                    <input
+                        type="text"
+                        value={manualTitle}
+                        onChange={(event) => updateManualSong(event.target.value, manualArtist)}
+                        placeholder="Song title"
+                        aria-label="Song title"
+                        maxLength={255}
+                        className="
+                            w-full rounded-xl border border-white/10
+                            bg-black/20 py-3 pl-10 pr-3 text-white
+                            placeholder:text-zinc-500
+                            focus:border-purple-500 focus:outline-none
+                        "
+                    />
+                </div>
+
+                <input
+                    type="text"
+                    value={manualArtist}
+                    onChange={(event) => updateManualSong(manualTitle, event.target.value)}
+                    placeholder="Artist (optional)"
+                    aria-label="Artist"
+                    maxLength={255}
+                    className="
+                        w-full rounded-xl border border-white/10
+                        bg-black/20 px-3 py-3 text-white
+                        placeholder:text-zinc-500
+                        focus:border-purple-500 focus:outline-none
+                    "
+                />
+
+                {selectedSong?.id && (
+                    <div className="flex items-center gap-3 rounded-xl border border-purple-500/30 bg-purple-500/10 p-3">
+                        <div className="min-w-0 flex-1">
+                            <p className="mb-1 text-xs text-purple-300">
+                                Current song
+                            </p>
+                            <p className="truncate text-sm font-medium text-white">
+                                {selectedSong.title}
+                            </p>
+                            <p className="truncate text-xs text-zinc-400">
+                                {selectedSong.artist}
+                            </p>
+                        </div>
+                        <p className="shrink-0 text-xs text-zinc-500">
+                            Typing above replaces it
+                        </p>
+                    </div>
+                )}
+            </div>
+        );
+    }
 
     return (
         <div className="mt-3 space-y-3">
@@ -369,7 +430,12 @@ function SongSelector({ selectedSong, setSelectedSong }) {
                                 <button
                                     type="button"
                                     onClick={(event) => handlePlayback(event, song)}
-                                    disabled={(isConnected && !isReady) || isThisTrackStarting}
+                                    disabled={isSpotifyRestoring || (isConnected && !isReady) || isThisTrackStarting}
+                                    title={
+                                        isSpotifyRestoring
+                                            ? "Checking Spotify connection"
+                                            : undefined
+                                    }
                                     aria-label={
                                         isCurrentTrack && isPlaying
                                             ? `Pause ${song.title}`

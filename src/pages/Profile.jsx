@@ -34,6 +34,7 @@ function Profile() {
 
   const {
     isConnected,
+    isAvailable: isSpotifyAvailable,
     status: spotifyStatus,
     connectSpotify,
     disconnect,
@@ -245,7 +246,11 @@ function Profile() {
 
               {/* Spotify */}
               <div className="mt-4 flex justify-center">
-                  {isConnected ? (
+                  {!isSpotifyAvailable ? (
+                      <p className="text-sm text-zinc-500">
+                          Spotify isn't set up on this Echo server.
+                      </p>
+                  ) : isConnected ? (
                       <button
                           type="button"
                           onClick={handleSpotifyDisconnect}

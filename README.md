@@ -100,7 +100,7 @@ The design direction:
 * Node.js 22 or newer
 * MySQL 8
 * A Cloudinary account
-* A Spotify Developer app — playback in the browser also requires a **Spotify Premium** account
+* A Spotify Developer app — optional; playback in the browser also requires a **Spotify Premium** account
 
 ## 1. Install dependencies
 
@@ -140,9 +140,11 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 See [Environment Configuration](#environment-configuration) for every variable.
 
-## 4. Configure the Spotify app
+## 4. Configure the Spotify app (optional)
 
-In the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard):
+Echo runs without Spotify. If any Spotify variable is missing, the server logs a warning naming it and starts with Spotify features disabled: users type a song title and artist instead of searching, and playback is hidden. See [Running Without Spotify](#running-without-spotify).
+
+To enable Spotify, in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard):
 
 1. Create an app and enable the **Web API** and **Web Playback SDK**.
 2. Add `http://127.0.0.1:5173/spotify/callback` as a Redirect URI. It must match `SPOTIFY_REDIRECT_URI` exactly.
@@ -179,6 +181,8 @@ Tests focus on the logic where mistakes are most costly:
 * Spotify session isolation between Echo accounts and across tabs
 * Player recovery after a stale Spotify device ID
 * Pause verification so only Echo's own player is paused
+* Song search: result normalization, app-token caching, and error, timeout, and rate-limit handling
+* Spotify routes: login required on every endpoint, and the `spotify_not_configured` mode
 
 ---
 
@@ -870,6 +874,23 @@ After login, Echo checks the saved connection and gets a fresh access token befo
 * Temporary failures (network, `5xx`, `429`) are retried after 2, 5, and 15 seconds, and again when the browser comes back online.
 * If Spotify has revoked the authorization, or the stored token can no longer be decrypted, the user is shown as disconnected and can connect again.
 
+## Running Without Spotify
+
+Spotify is optional. If any of the five Spotify variables is missing, the server:
+
+* Starts normally and logs one warning naming the missing variables
+* Returns `503` with `code: "spotify_not_configured"` from every `/api/spotify` endpoint
+
+The frontend then:
+
+* Replaces song search with a simple song title and artist form
+* Hides Play buttons and the Spotify player status
+* Shows "Spotify isn't set up on this Echo server" on Profile
+
+Everything else — memories, likes, comments, cycles, and streaks — works as usual. Memories that already have a Spotify song keep displaying their title, artist, and artwork.
+
+A `SPOTIFY_TOKEN_ENCRYPTION_KEY` that is present but invalid is still a configuration error, and the server refuses to start.
+
 ## Logout vs. Disconnect
 
 | Action                          | Saved connection in MySQL | Player in this tab | Other tabs              |
@@ -899,7 +920,8 @@ The Echo backend is located in the `server/` directory and is built with Node.js
 server/
 ├── src/
 │   ├── config/
-│   │   └── env.js
+│   │   ├── env.js
+│   │   └── spotifyConfig.js            # optional Spotify settings
 │   │
 │   ├── controllers/
 │   │   ├── authController.js
@@ -1094,7 +1116,9 @@ VITE_API_URL=http://127.0.0.1:5000/api
 | `SPOTIFY_CLIENT_SECRET`        | Used **only** for app-level song search. User connections use PKCE and need no secret.      |
 | `SPOTIFY_REDIRECT_URI`         | Must exactly match a Redirect URI in the Spotify dashboard. HTTP is allowed only on loopback addresses. |
 | `SPOTIFY_USER_SCOPES`          | Permissions requested when a user connects. The scopes above are required for playback.     |
-| `SPOTIFY_TOKEN_ENCRYPTION_KEY` | 64 hex characters (32 bytes) used to encrypt stored refresh tokens. Required at startup.    |
+| `SPOTIFY_TOKEN_ENCRYPTION_KEY` | 64 hex characters (32 bytes) used to encrypt stored refresh tokens. An invalid value stops the server. |
+
+All five variables are needed to enable Spotify. If any is missing, Echo runs with Spotify features disabled (see [Running Without Spotify](#running-without-spotify)).
 
 > ⚠️ **Keep `SPOTIFY_TOKEN_ENCRYPTION_KEY` safe and stable.** If it is lost or changed, saved Spotify connections can no longer be decrypted and every user has to connect Spotify again. Saved connections are not deleted, so restoring the original key brings them back.
 
@@ -1895,6 +1919,18 @@ Spotify-specific errors include a machine-readable `code`:
 }
 ```
 
+When Spotify is not configured on the server, **every** endpoint below returns:
+
+**Response — `503 Service Unavailable`**
+
+```json
+{
+  "success": false,
+  "code": "spotify_not_configured",
+  "message": "Spotify isn't set up on this Echo server."
+}
+```
+
 ### `GET /api/spotify/search?q=:query`
 
 Searches Spotify tracks using Echo's app credentials. Returns up to 10 tracks.
@@ -2194,7 +2230,7 @@ Frontend handlers also guard against operations being triggered while the same o
 | `429 Too Many Requests`     | Spotify is rate-limiting requests            |
 | `500 Internal Server Error` | Server or database error                     |
 | `502 Bad Gateway`           | Spotify returned an error or was unreachable |
-| `503 Service Unavailable`   | Spotify or the database is temporarily unavailable |
+| `503 Service Unavailable`   | Spotify or the database is temporarily unavailable, or Spotify is not configured |
 | `504 Gateway Timeout`       | Spotify did not respond in time              |
 
 The API is designed to maintain consistent response and error formats as additional endpoints are introduced.

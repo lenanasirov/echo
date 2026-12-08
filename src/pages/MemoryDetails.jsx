@@ -57,6 +57,7 @@ function MemoryDetails() {
         playerState,
         isReady,
         isConnected,
+        isAvailable: isSpotifyAvailable,
         status: spotifyStatus,
         connectSpotify,
         playTrack,
@@ -483,7 +484,7 @@ function MemoryDetails() {
                             </p>
                         </div>
 
-                        {memory.song?.id && (
+                        {memory.song?.id && isSpotifyAvailable && (
                             <button
                                 type="button"
                                 onClick={handlePlaybackClick}

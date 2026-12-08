@@ -1,53 +1,87 @@
 import { Router } from "express";
-import { searchTracks } from "../controllers/spotifyController.js";
-import { authenticate } from "../middleware/authMiddleware.js";
+import { authenticate as defaultAuthenticate } from "../middleware/authMiddleware.js";
+import { createSpotifySearchService } from "../services/spotifyService.js";
+import { createSpotifySearchController } from "../controllers/spotifyController.js";
 import { createSpotifyOAuthService } from "../services/spotifyOAuthService.js";
 import { createSpotifyOAuthController } from "../controllers/spotifyOAuthController.js";
 import { createSpotifySessionService } from "../services/spotifySessionService.js";
 import { createSpotifySessionController } from "../controllers/spotifySessionController.js";
 
-const router = Router();
-
-// Search uses Echo's app-level Client Credentials token. Require an Echo
-// login so anonymous callers cannot consume the app's Spotify rate limit.
-router.get("/search", authenticate, searchTracks);
-
-let oauthRoutesRegistered = false;
-
-/**
- * Call ONCE during backend startup (before app.listen), after constructing
- * the Batch 2 repository with the existing MySQL pool and encryption key.
- * Keeps this module independent of the currently unknown pool import path.
- */
-export function registerSpotifyOAuthRoutes({ connectionService, clientId, redirectUri, scopes, fetchImpl }) {
-    if (oauthRoutesRegistered) {
-        throw new Error("Spotify OAuth routes are already registered.");
-    }
-
-    const service = createSpotifyOAuthService({
-        connectionService,
-        clientId,
-        redirectUri,
-        scopes,
-        ...(fetchImpl ? { fetchImpl } : {})
+function notConfigured(req, res) {
+    res.set("Cache-Control", "no-store");
+    return res.status(503).json({
+        success: false,
+        code: "spotify_not_configured",
+        message: "Spotify isn't set up on this Echo server."
     });
-    const controller = createSpotifyOAuthController(service);
-
-    router.post("/connect", authenticate, controller.connect);
-    router.post("/callback", authenticate, controller.callback);
-
-    // Batch 4: owner-only Spotify session endpoints.
-    const sessionService = createSpotifySessionService({
-        connectionService,
-        clientId,
-        ...(fetchImpl ? { fetchImpl } : {})
-    });
-    const sessionController = createSpotifySessionController(sessionService);
-    router.get("/status", authenticate, sessionController.status);
-    router.get("/access-token", authenticate, sessionController.accessToken);
-    router.delete("/connection", authenticate, sessionController.disconnect);
-
-    oauthRoutesRegistered = true;
 }
 
-export default router;
+/**
+ * Builds the /api/spotify router. Every Spotify endpoint requires an Echo
+ * login and acts only on req.user.id.
+ *
+ * When Spotify is not configured, every endpoint returns 503 with
+ * code "spotify_not_configured" so the frontend can disable Spotify features
+ * while the rest of Echo keeps working.
+ *
+ * @param {object} options
+ * @param {object} options.config Result of readSpotifyConfig().
+ * @param {object|null} options.connectionService Required when configured.
+ */
+export function createSpotifyRouter({
+    config,
+    connectionService = null,
+    fetchImpl,
+    authenticate = defaultAuthenticate
+}) {
+    const router = Router();
+    router.use(authenticate);
+
+    if (!config?.configured) {
+        router.use(notConfigured);
+        return router;
+    }
+
+    if (!connectionService) {
+        throw new Error("Spotify routes require a connection service when Spotify is configured.");
+    }
+
+    const fetchOption = fetchImpl ? { fetchImpl } : {};
+
+    // Song search: Echo's app credentials, no user Spotify account.
+    const searchController = createSpotifySearchController(
+        createSpotifySearchService({
+            clientId: config.clientId,
+            clientSecret: config.clientSecret,
+            ...fetchOption
+        })
+    );
+    router.get("/search", searchController.search);
+
+    // Connecting a user's Spotify account (OAuth with PKCE).
+    const oauthController = createSpotifyOAuthController(
+        createSpotifyOAuthService({
+            connectionService,
+            clientId: config.clientId,
+            redirectUri: config.redirectUri,
+            scopes: config.userScopes,
+            ...fetchOption
+        })
+    );
+    router.post("/connect", oauthController.connect);
+    router.post("/callback", oauthController.callback);
+
+    // Owner-only session endpoints for the saved connection.
+    const sessionController = createSpotifySessionController(
+        createSpotifySessionService({
+            connectionService,
+            clientId: config.clientId,
+            ...fetchOption
+        })
+    );
+    router.get("/status", sessionController.status);
+    router.get("/access-token", sessionController.accessToken);
+    router.delete("/connection", sessionController.disconnect);
+
+    return router;
+}

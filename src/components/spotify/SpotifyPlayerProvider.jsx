@@ -40,6 +40,7 @@ export function SpotifyPlayerProvider({ children }) {
     const [error, setError] = useState(null);
     const [isReady, setIsReady] = useState(false);
     // Database connection state is asynchronous, not browser sessionStorage.
+    // "unavailable" means Spotify isn't configured on the Echo server.
     const [status, setStatus] = useState("connecting");
     const [isConnected, setIsConnected] = useState(false);
     // Incrementing this re-runs the restore effect (cross-tab change or
@@ -92,6 +93,13 @@ export function SpotifyPlayerProvider({ children }) {
                 setIsReady(false);
                 if (restoreError.code === "spotify_reauthorization_required") {
                     setStatus("disconnected");
+                    setError(null);
+                    return;
+                }
+                // Not a transient failure: Spotify is switched off on the
+                // server, so don't retry and don't show an error.
+                if (restoreError.code === "spotify_not_configured") {
+                    setStatus("unavailable");
                     setError(null);
                     return;
                 }
@@ -264,6 +272,9 @@ export function SpotifyPlayerProvider({ children }) {
     }, []);
 
     const value = {
+        // False when Spotify isn't configured on the server; components hide
+        // Spotify playback and fall back to typing a song.
+        isAvailable: status !== "unavailable",
         deviceId,
         playerState,
         isReady,
