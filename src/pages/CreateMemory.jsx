@@ -19,6 +19,11 @@ function CreateMemory() {
 
     const [error, setError] = useState("");
 
+    // One ID per visit to this page, not per click. If a save reaches the
+    // server but its response is lost, a retry reuses the ID and the server
+    // rejects it as a duplicate instead of creating a second memory.
+    const [memoryId] = useState(() => Date.now());
+
     const { user, updateStreak } = useAuth();
 
     const { cycle } = useSelector(
@@ -42,8 +47,6 @@ function CreateMemory() {
             return;
         }
 
-        const memoryId = Date.now();
-
         const newMemory = {
             id: memoryId,
             cycleId: cycle.id,
@@ -64,7 +67,17 @@ function CreateMemory() {
             comments: []
         };
 
-        await dispatch(createMemory(newMemory)).unwrap();
+        try {
+            await dispatch(createMemory(newMemory)).unwrap();
+        } catch (createError) {
+            console.error("Failed to create memory:", createError);
+            setError(
+                typeof createError === "string" && createError
+                    ? createError
+                    : "Couldn't save your Echo. Please try again."
+            );
+            return;
+        }
 
         try {
             await pause();

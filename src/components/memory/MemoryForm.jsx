@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 
 import Button from "../common/Button";
 import SongSelector from "../memory/SongSelector";
@@ -31,6 +31,10 @@ function MemoryForm({
     const [localImagePreview, setLocalImagePreview] = useState(null);
     const [imageError, setImageError] = useState("");
     const [selectedSong, setSelectedSong] = useState(initialMemory?.song || null);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    // The ref blocks a second click in the same frame, before the
+    // isSubmitting state has re-rendered the disabled button.
+    const isSubmittingRef = useRef(false);
 
     const imagePreview = localImagePreview || initialImagePreview;
 
@@ -74,21 +78,31 @@ function MemoryForm({
         setLocalImagePreview(previewUrl);
     };
 
-    const handleSubmit = (event) => {
+    const handleSubmit = async (event) => {
         event.preventDefault();
 
-        if(!canSave){
+        if (!canSave || isSubmittingRef.current) {
             return;
         }
 
-        onSubmit({
-            imageFile,
-            selectedMood,
-            caption,
-            selectedSong,
-            existingImage: initialMemory?.image || null
-        });
-    }
+        isSubmittingRef.current = true;
+        setIsSubmitting(true);
+
+        try {
+            await onSubmit({
+                imageFile,
+                selectedMood,
+                caption,
+                selectedSong,
+                existingImage: initialMemory?.image || null
+            });
+        } finally {
+            // On success the page navigates away; on failure the user can
+            // fix the problem and save again.
+            isSubmittingRef.current = false;
+            setIsSubmitting(false);
+        }
+    };
 
     return(
         <form onSubmit={handleSubmit}>
@@ -365,9 +379,10 @@ function MemoryForm({
 
                 <Button
                     type="submit"
-                    disabled={!canSave}
+                    disabled={!canSave || isSubmitting}
+                    aria-busy={isSubmitting}
                 >
-                    {submitLabel}
+                    {isSubmitting ? "Saving..." : submitLabel}
                 </Button>
                 
             </div>
