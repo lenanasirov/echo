@@ -57,9 +57,13 @@ CREATE TABLE echo_cycles (
 -- ============================================
 
 CREATE TABLE memories (
-    id BIGINT UNSIGNED PRIMARY KEY,
+    id BIGINT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
 
     user_id BIGINT UNSIGNED NOT NULL,
+
+    -- Sent by the client once per Create Memory visit, so a repeated save
+    -- of the same form is rejected instead of stored twice.
+    client_request_id VARCHAR(64) NULL,
     cycle_id VARCHAR(100) NOT NULL,
 
     spotify_track_id VARCHAR(100) NULL,
@@ -89,6 +93,8 @@ CREATE TABLE memories (
     INDEX idx_memories_user_id (user_id),
     INDEX idx_memories_cycle_id (cycle_id),
     INDEX idx_memories_created_at (created_at),
+    UNIQUE KEY uq_memories_user_client_request (user_id, client_request_id),
+
     INDEX idx_memories_user_cycle (user_id, cycle_id)
 );
 

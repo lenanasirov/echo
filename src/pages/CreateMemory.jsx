@@ -12,6 +12,8 @@ import MemoryForm from "../components/memory/MemoryForm";
 
 import useSpotifyPlayer from "../components/spotify/useSpotifyPlayer";
 
+import { createClientRequestId } from "../utils/clientRequestId";
+
 function CreateMemory() {
     const dispatch = useDispatch();
 
@@ -19,10 +21,11 @@ function CreateMemory() {
 
     const [error, setError] = useState("");
 
-    // One ID per visit to this page, not per click. If a save reaches the
-    // server but its response is lost, a retry reuses the ID and the server
-    // rejects it as a duplicate instead of creating a second memory.
-    const [memoryId] = useState(() => Date.now());
+    // One request ID per visit to this page, not per click. The server
+    // assigns the memory ID; this only lets it recognize a retry. If a save
+    // reaches the server but its response is lost, a retry reuses the ID
+    // and the server rejects it as a duplicate instead of saving it twice.
+    const [clientRequestId] = useState(createClientRequestId);
 
     const { user, updateStreak } = useAuth();
 
@@ -48,7 +51,7 @@ function CreateMemory() {
         }
 
         const newMemory = {
-            id: memoryId,
+            clientRequestId,
             cycleId: cycle.id,
             user: {
                 id: user.id,

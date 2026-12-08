@@ -227,24 +227,26 @@ function MemoryCard({ memory, isLocked = false }) {
                                 {memory.user?.name}
                             </h3>
 
-                            <p
-                                className="
-                                    mt-1
-                                    flex
-                                    items-center
-                                    gap-1
-                                    truncate
-                                    text-sm
-                                    text-zinc-400
-                                "
-                            >
-                                <FiMapPin
-                                    size={14}
-                                    className="shrink-0"
-                                />
+                            {memory.location && (
+                                <p
+                                    className="
+                                        mt-1
+                                        flex
+                                        items-center
+                                        gap-1
+                                        truncate
+                                        text-sm
+                                        text-zinc-400
+                                    "
+                                >
+                                    <FiMapPin
+                                        size={14}
+                                        className="shrink-0"
+                                    />
 
-                                {memory.location}
-                            </p>
+                                    {memory.location}
+                                </p>
+                            )}
 
                         </div>
                     </div>
@@ -287,12 +289,26 @@ function MemoryCard({ memory, isLocked = false }) {
                                 "
                             />
                         </div>
+                    ) : isLocked ? (
+                        // Locked previews carry no image: the backend
+                        // withholds it until the viewer posts.
+                        <div
+                            aria-hidden="true"
+                            className="
+                                h-72
+                                w-full
+                                bg-linear-to-br
+                                from-purple-500/20
+                                via-[#15151D]
+                                to-pink-500/20
+                            "
+                        />
                     ) : imageUrl ? (
                         <>
                             <motion.img
                                 src={imageUrl}
-                                alt={isLocked ? "Locked Echo" : memory.caption}
-                                whileHover={!isLocked ? {scale: 1.03} : undefined}
+                                alt={memory.caption}
+                                whileHover={{scale: 1.03}}
                                 transition={{
                                     duration: 0.25
                                 }}
@@ -300,7 +316,6 @@ function MemoryCard({ memory, isLocked = false }) {
                                     h-72
                                     w-full
                                     object-cover
-                                    ${isLocked ? "blur-xl scale-105" : ""}
                                 `}
                             />
 
@@ -316,75 +331,6 @@ function MemoryCard({ memory, isLocked = false }) {
                                 "
                             />
                             
-                            {/* Locked overlay */}
-                            {isLocked && (
-                                <div
-                                    className="
-                                        absolute
-                                        inset-0
-                                        flex
-                                        items-center
-                                        justify-center
-                                        bg-black/40
-                                        px-6
-                                        text-center
-                                    "
-                                >
-                                    <div className="max-w-sm">
-                                        <div
-                                            className="
-                                                mx-auto
-                                                flex
-                                                h-12
-                                                w-12
-                                                items-center
-                                                justify-center
-                                                rounded-full
-                                                border
-                                                border-white/20
-                                                bg-black/30
-                                                text-white
-                                            "
-                                        >
-                                            <FiLock className="text-xl" />
-                                        </div>
-                                        <p className="mt-4 text-lg font-semibold text-white">
-                                            Echo to unlock
-                                        </p>
-
-                                        <p className="mt-2 text-sm text-zinc-300">
-                                            Create your Echo to see what your friends shared.
-                                        </p>
-
-                                        <button
-                                            type="button"
-                                            onClick={(event) => {
-                                                event.stopPropagation();
-                                                navigate("/create");
-                                            }}
-                                            className="
-                                                mt-5
-                                                inline-flex
-                                                items-center
-                                                gap-2
-                                                rounded-full
-                                                bg-linear-to-r
-                                                from-purple-500
-                                                to-pink-500
-                                                px-5
-                                                py-2.5
-                                                text-sm
-                                                font-medium
-                                                text-white
-                                                transition
-                                                hover:scale-105
-                                            "
-                                        >
-                                            Create Echo
-                                        </button>
-                                    </div>
-                                </div>
-                            )}
 
 
                         </>
@@ -401,6 +347,76 @@ function MemoryCard({ memory, isLocked = false }) {
                             "
                         >
                             Image unavailable
+                        </div>
+                    )}
+
+                    {/* Locked overlay */}
+                    {isLocked && (
+                        <div
+                            className="
+                                absolute
+                                inset-0
+                                flex
+                                items-center
+                                justify-center
+                                bg-black/40
+                                px-6
+                                text-center
+                            "
+                        >
+                            <div className="max-w-sm">
+                                <div
+                                    className="
+                                        mx-auto
+                                        flex
+                                        h-12
+                                        w-12
+                                        items-center
+                                        justify-center
+                                        rounded-full
+                                        border
+                                        border-white/20
+                                        bg-black/30
+                                        text-white
+                                    "
+                                >
+                                    <FiLock className="text-xl" />
+                                </div>
+                                <p className="mt-4 text-lg font-semibold text-white">
+                                    Echo to unlock
+                                </p>
+
+                                <p className="mt-2 text-sm text-zinc-300">
+                                    Create your Echo to see what your friends shared.
+                                </p>
+
+                                <button
+                                    type="button"
+                                    onClick={(event) => {
+                                        event.stopPropagation();
+                                        navigate("/create");
+                                    }}
+                                    className="
+                                        mt-5
+                                        inline-flex
+                                        items-center
+                                        gap-2
+                                        rounded-full
+                                        bg-linear-to-r
+                                        from-purple-500
+                                        to-pink-500
+                                        px-5
+                                        py-2.5
+                                        text-sm
+                                        font-medium
+                                        text-white
+                                        transition
+                                        hover:scale-105
+                                    "
+                                >
+                                    Create Echo
+                                </button>
+                            </div>
                         </div>
                     )}
 

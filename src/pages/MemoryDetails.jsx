@@ -12,7 +12,7 @@ import {
     unlikeMemory,
     selectLikeLoading
 } from "../store/slices/memoriesSlice";
-import { canViewMemory, canEditMemory } from "../utils/memoryAccess";
+import { canEditMemory } from "../utils/memoryAccess";
 import useImage from "../hooks/useImage";
 import useSpotifyPlayer from "../components/spotify/useSpotifyPlayer";
 import Button from "../components/common/Button";
@@ -85,20 +85,9 @@ function MemoryDetails() {
     // Check if the memory is owned by the user
     const isOwner = isMemoryOwner(memory, user);
 
-    const currentCycleMemories = memories.filter(
-        (memory) => memory.cycleId === cycle?.id
-    );
-
-    const hasCurrentUserPosted = currentCycleMemories.some(
-        (memory) => memory.user.id === user?.id
-    );
-
-    const canView = canViewMemory(
-        memory,
-        user,
-        cycle,
-        hasCurrentUserPosted
-    );
+    // The backend returns only memories the viewer may see, and marks
+    // other users' current-cycle memories as locked until the viewer posts.
+    const isLocked = Boolean(memory?.locked);
 
     const canEdit = canEditMemory(memory, user, cycle);
 
@@ -283,41 +272,23 @@ function MemoryDetails() {
         );
     }
 
-    if (!canView) {
-        const isOtherUserCurrentCycleMemory =
-            !isOwner &&
-            memory.cycleId === cycle?.id;
-
+    if (isLocked) {
         return (
             <div className="flex min-h-[70vh] items-center justify-center px-6 text-center">
                 <div className="max-w-md">
                     <h1 className="text-3xl font-bold">
-                        {isOtherUserCurrentCycleMemory
-                            ? "Your Echo is waiting."
-                            : "Echo unavailable"}
+                        Your Echo is waiting.
                     </h1>
 
                     <p className="mt-4 text-zinc-400">
-                        {isOtherUserCurrentCycleMemory
-                            ? "Share your own Echo to unlock this memory."
-                            : "This Echo is no longer available to you."}
+                        Share your own Echo to unlock this memory.
                     </p>
 
-                    {isOtherUserCurrentCycleMemory && (
-                        <Link to="/create">
-                            <Button className="mt-8">
-                                Create Echo
-                            </Button>
-                        </Link>
-                    )}
-
-                    {!isOtherUserCurrentCycleMemory && (
-                        <Link to="/feed">
-                            <Button className="mt-8">
-                                Back to Feed
-                            </Button>
-                        </Link>
-                    )}
+                    <Link to="/create">
+                        <Button className="mt-8">
+                            Create Echo
+                        </Button>
+                    </Link>
                 </div>
             </div>
         );
