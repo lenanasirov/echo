@@ -5,13 +5,12 @@ import cookieParser from "cookie-parser";
 import pool from "./db/connection.js";
 import env from "./config/env.js";
 import { createSpotifyConnectionService } from "./services/spotifyConnectionService.js";
-import { registerSpotifyOAuthRoutes } from "./routes/spotifyRoutes.js";
+import { createSpotifyRouter } from "./routes/spotifyRoutes.js";
 
 import userRoutes from "./routes/userRoutes.js";
 import memoryRoutes from "./routes/memoryRoutes.js";
 import echoCycleRoutes from "./routes/echoCycleRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
-import spotifyRoutes from "./routes/spotifyRoutes.js";
 
 import { errorHandler } from "./middleware/errorHandler.js";
 
@@ -57,27 +56,33 @@ app.get("/api/health/db", async (req, res) => {
     }
 });
 
-// Batch 3: wire Spotify OAuth once to the authenticated Echo user and MySQL pool.
+// Spotify is optional. Without its configuration, Echo runs with Spotify
+// search and playback disabled and /api/spotify returns 503.
 // The connection repository encrypts refresh tokens before storing them.
-const spotifyConnectionService = createSpotifyConnectionService({
-    query: (...args) => pool.query(...args),
-    getConnection: () => pool.getConnection(),
-    encryptionKey: env.spotify.tokenEncryptionKey
-});
+let spotifyConnectionService = null;
 
-registerSpotifyOAuthRoutes({
-    connectionService: spotifyConnectionService,
-    clientId: env.spotify.clientId,
-    redirectUri: env.spotify.redirectUri,
-    scopes: env.spotify.userScopes
-});
+if (env.spotify.configured) {
+    spotifyConnectionService = createSpotifyConnectionService({
+        query: (...args) => pool.query(...args),
+        getConnection: () => pool.getConnection(),
+        encryptionKey: env.spotify.tokenEncryptionKey
+    });
+} else {
+    console.warn(
+        "Spotify is not configured, so Spotify search and playback are disabled. " +
+        `Missing: ${env.spotify.missingVariables.join(", ")}.`
+    );
+}
 
 // API routes
 app.use("/api/users", userRoutes);
 app.use("/api/memories", memoryRoutes);
 app.use("/api/echo-cycles", echoCycleRoutes);
 app.use("/api/auth", authRoutes);
-app.use("/api/spotify", spotifyRoutes);
+app.use("/api/spotify", createSpotifyRouter({
+    config: env.spotify,
+    connectionService: spotifyConnectionService
+}));
 
 // Error handling
 app.use(errorHandler);

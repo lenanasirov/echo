@@ -1,6 +1,6 @@
 import dotenv from "dotenv";
 
-import { parseSpotifyTokenEncryptionKey } from "../services/spotifyTokenCrypto.js";
+import { readSpotifyConfig } from "./spotifyConfig.js";
 
 dotenv.config();
 
@@ -21,15 +21,7 @@ const env = {
         apiSecret: process.env.CLOUDINARY_API_SECRET
     },
 
-    spotify: {
-        clientId: process.env.SPOTIFY_CLIENT_ID,
-        clientSecret: process.env.SPOTIFY_CLIENT_SECRET,
-        redirectUri: process.env.SPOTIFY_REDIRECT_URI,
-        userScopes: process.env.SPOTIFY_USER_SCOPES,
-        tokenEncryptionKey: parseSpotifyTokenEncryptionKey(
-            process.env.SPOTIFY_TOKEN_ENCRYPTION_KEY
-        )
-    },
+    spotify: readSpotifyConfig(),
 };
 
 export default env;

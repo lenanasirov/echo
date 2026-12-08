@@ -1,7 +1,12 @@
 import useSpotifyPlayer from "./useSpotifyPlayer";
 
 function SpotifyPlayerStatus() {
-    const { status, deviceId, error } = useSpotifyPlayer();
+    const { status, deviceId, error, isAvailable } = useSpotifyPlayer();
+
+    // Nothing to report when Spotify is switched off on the server.
+    if (!isAvailable) {
+        return null;
+    }
 
     const labels = {
         connecting: "Connecting to Spotify...",

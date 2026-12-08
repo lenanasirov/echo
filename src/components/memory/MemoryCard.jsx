@@ -37,6 +37,7 @@ function MemoryCard({ memory, isLocked = false }) {
         playerState,
         isReady,
         isConnected,
+        isAvailable: isSpotifyAvailable,
         status: spotifyStatus,
         connectSpotify,
         playTrack,
@@ -440,7 +441,7 @@ function MemoryCard({ memory, isLocked = false }) {
                                 </p>
                                 </div>
 
-                                {memory.song?.id && (
+                                {memory.song?.id && isSpotifyAvailable && (
                                 <button
                                     type="button"
                                     onClick={handlePlaybackClick}
