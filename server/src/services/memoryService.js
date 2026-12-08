@@ -1,82 +1,181 @@
 import pool from "../db/connection.js";
 
-export async function getAllMemories(userId=null) {
+import {
+    MEMORY_ACCESS,
+    getMemoryAccess,
+    presentMemory,
+    presentMemories,
+    assertCanInteract,
+    memoryNotFoundError,
+    normalizeClientRequestId
+} from "./memoryVisibility.js";
+
+
+// Full memory row with author and engagement. Callers add WHERE.
+const MEMORY_SELECT = `
+    SELECT
+        m.id,
+        m.user_id,
+        m.cycle_id,
+        m.spotify_track_id,
+        m.song_title,
+        m.song_artist,
+        m.song_album_art_url,
+        m.mood,
+        m.caption,
+        m.location,
+        m.image_url,
+        m.image_public_id,
+        m.created_at,
+        u.name AS user_name,
+        u.username AS user_username,
+        u.avatar AS user_avatar,
+
+        (
+            SELECT COUNT(*)
+            FROM memory_likes ml
+            WHERE ml.memory_id = m.id
+        ) AS like_count,
+
+        (
+            SELECT COUNT(*)
+            FROM memory_comments mc
+            WHERE mc.memory_id = m.id
+        ) AS comment_count,
+
+        EXISTS (
+            SELECT 1
+            FROM memory_likes current_user_like
+            WHERE current_user_like.memory_id = m.id
+              AND current_user_like.user_id = ?
+        ) AS liked_by_current_user
+
+    FROM memories m
+
+    INNER JOIN users u
+        ON m.user_id = u.id
+`;
+
+/**
+ * The facts the visibility rules need about the viewer: the current
+ * cycle (the latest one, as the frontend also decides) and whether the
+ * viewer has posted in it.
+ */
+export async function getVisibilityContext(viewerId) {
     const [rows] = await pool.query(
         `
         SELECT
-            m.id,
-            m.user_id,
-            m.cycle_id,
-            m.spotify_track_id,
-            m.song_title,
-            m.song_artist,
-            m.song_album_art_url,
-            m.mood,
-            m.caption,
-            m.location,
-            m.image_url,
-            m.image_public_id,
-            m.created_at,
-            u.name AS user_name,
-            u.username AS user_username,
-            u.avatar AS user_avatar,
-    
-            COUNT(DISTINCT ml.user_id) AS like_count,
-            COUNT(DISTINCT mc.id) AS comment_count,
-    
-            CASE
-                WHEN ? IS NOT NULL
-                     AND EXISTS (
-                         SELECT 1
-                         FROM memory_likes current_user_like
-                         WHERE current_user_like.memory_id = m.id
-                           AND current_user_like.user_id = ?
-                     )
-                THEN TRUE
-                ELSE FALSE
-            END AS liked_by_current_user
-    
-        FROM memories m
-    
-        INNER JOIN users u
-            ON m.user_id = u.id
-    
-        LEFT JOIN memory_likes ml
-            ON ml.memory_id = m.id
-
-        LEFT JOIN memory_comments mc
-            ON mc.memory_id = m.id
-    
-        GROUP BY
-            m.id,
-            m.user_id,
-            m.cycle_id,
-            m.spotify_track_id,
-            m.song_title,
-            m.song_artist,
-            m.song_album_art_url,
-            m.mood,
-            m.caption,
-            m.location,
-            m.image_url,
-            m.image_public_id,
-            m.created_at,
-            u.name,
-            u.username,
-            u.avatar
-    
-        ORDER BY m.created_at DESC
+            c.id AS current_cycle_id,
+            EXISTS (
+                SELECT 1
+                FROM memories own
+                WHERE own.user_id = ?
+                  AND own.cycle_id = c.id
+            ) AS viewer_has_posted
+        FROM echo_cycles c
+        ORDER BY c.started_at DESC, c.created_at DESC
+        LIMIT 1
         `,
-        [userId, userId]
+        [viewerId]
     );
 
-    return rows;
+    return {
+        viewerId,
+        currentCycleId: rows[0]?.current_cycle_id ?? null,
+        viewerHasPosted: Boolean(rows[0]?.viewer_has_posted)
+    };
+}
+
+/**
+ * Memories the viewer may see: their own from every cycle, plus other
+ * users' current-cycle memories (locked previews until the viewer posts).
+ */
+export async function getVisibleMemories(viewerId) {
+    const context = await getVisibilityContext(viewerId);
+
+    const [rows] = await pool.query(
+        `
+        ${MEMORY_SELECT}
+        WHERE m.user_id = ?
+           OR m.cycle_id = ?
+        ORDER BY m.created_at DESC, m.id DESC
+        `,
+        [viewerId, viewerId, context.currentCycleId]
+    );
+
+    return presentMemories(rows, context);
+}
+
+/**
+ * One memory, with the same rules as the list. Hidden memories are
+ * reported as not found so their existence is not revealed.
+ */
+export async function getVisibleMemory(memoryId, viewerId) {
+    const context = await getVisibilityContext(viewerId);
+
+    const [rows] = await pool.query(
+        `
+        ${MEMORY_SELECT}
+        WHERE m.id = ?
+        `,
+        [viewerId, memoryId]
+    );
+
+    const memory = rows[0] ? presentMemory(rows[0], context) : null;
+
+    if (!memory) {
+        throw memoryNotFoundError();
+    }
+
+    return memory;
+}
+
+/**
+ * Throw unless the viewer may like or comment on the memory:
+ * 404 when hidden or missing, 403 memory_locked when locked.
+ */
+async function requireInteractableMemory(memoryId, viewerId) {
+    const [rows] = await pool.query(
+        `
+        SELECT
+            id,
+            user_id,
+            cycle_id
+        FROM memories
+        WHERE id = ?
+        `,
+        [memoryId]
+    );
+
+    const context = await getVisibilityContext(viewerId);
+
+    assertCanInteract(rows[0], context);
+}
+
+/**
+ * Throw unless the memory exists and belongs to the user. A memory the
+ * user cannot see is reported as not found, not forbidden.
+ */
+async function requireOwnMemory(memory, userId) {
+    if (memory && String(memory.user_id) === String(userId)) {
+        return;
+    }
+
+    const context = await getVisibilityContext(userId);
+
+    if (getMemoryAccess(memory, context) === MEMORY_ACCESS.HIDDEN) {
+        throw memoryNotFoundError();
+    }
+
+    const error = new Error("You can only modify your own memories.");
+    error.status = 403;
+    throw error;
 }
 
 export async function createMemory(memoryData) {
     const {
-        id,
         userId,
+        clientRequestId,
         cycleId,
         spotifyTrackId,
         songTitle,
@@ -89,11 +188,14 @@ export async function createMemory(memoryData) {
         imagePublicId
     } = memoryData;
 
-    await pool.query(
+    // The database assigns the memory ID. clientRequestId only makes
+    // repeated saves of the same form idempotent: the unique key on
+    // (user_id, client_request_id) rejects the duplicate insert.
+    const [result] = await pool.query(
         `
         INSERT INTO memories (
-            id,
             user_id,
+            client_request_id,
             cycle_id,
             spotify_track_id,
             song_title,
@@ -108,8 +210,8 @@ export async function createMemory(memoryData) {
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
         [
-            id,
             userId,
+            normalizeClientRequestId(clientRequestId),
             cycleId,
             spotifyTrackId || null,
             songTitle || null,
@@ -123,34 +225,7 @@ export async function createMemory(memoryData) {
         ]
     );
 
-    const [rows] = await pool.query(
-        `
-        SELECT
-            m.id,
-            m.user_id,
-            m.cycle_id,
-            m.spotify_track_id,
-            m.song_title,
-            m.song_artist,
-            m.song_album_art_url,
-            m.mood,
-            m.caption,
-            m.location,
-            m.image_url,
-            m.image_public_id,
-            m.created_at,
-            u.name AS user_name,
-            u.username AS user_username,
-            u.avatar AS user_avatar
-        FROM memories m
-        INNER JOIN users u
-            ON m.user_id = u.id
-        WHERE m.id = ?
-        `,
-        [id]
-    );
-
-    return rows[0];
+    return getVisibleMemory(result.insertId, userId);
 }
 
 export async function updateMemory({
@@ -170,6 +245,7 @@ export async function updateMemory({
         SELECT
             id,
             user_id,
+            cycle_id,
             image_public_id
         FROM memories
         WHERE id = ?
@@ -177,17 +253,7 @@ export async function updateMemory({
         [memoryId]
     );
 
-    if (memoryRows.length === 0) {
-        const error = new Error("Memory not found.");
-        error.status = 404;
-        throw error;
-    }
-
-    if (memoryRows[0].user_id !== userId) {
-        const error = new Error("You can only modify your own memories.");
-        error.status = 403;
-        throw error;
-    }
+    await requireOwnMemory(memoryRows[0], userId);
 
     let updateQuery = `
         UPDATE memories
@@ -229,35 +295,10 @@ export async function updateMemory({
 
     await pool.query(updateQuery, updateValues);
 
-    const [rows] = await pool.query(
-        `
-        SELECT
-            m.id,
-            m.user_id,
-            m.cycle_id,
-            m.spotify_track_id,
-            m.song_title,
-            m.song_artist,
-            m.song_album_art_url,
-            m.mood,
-            m.caption,
-            m.location,
-            m.image_url,
-            m.image_public_id,
-            m.created_at,
-            u.name AS user_name,
-            u.username AS user_username,
-            u.avatar AS user_avatar
-        FROM memories m
-        INNER JOIN users u
-            ON m.user_id = u.id
-        WHERE m.id = ?
-        `,
-        [memoryId]
-    );
+    const memory = await getVisibleMemory(memoryId, userId);
 
     return {
-        memory: rows[0],
+        memory,
         previousImagePublicId: imageUrl !== undefined
             ? memoryRows[0].image_public_id
             : null
@@ -270,6 +311,7 @@ export async function deleteMemory({ memoryId, userId }) {
         SELECT
             id,
             user_id,
+            cycle_id,
             image_public_id
         FROM memories
         WHERE id = ?
@@ -277,17 +319,7 @@ export async function deleteMemory({ memoryId, userId }) {
         [memoryId]
     );
 
-    if (memoryRows.length === 0) {
-        const error = new Error("Memory not found.");
-        error.status = 404;
-        throw error;
-    }
-
-    if (memoryRows[0].user_id !== userId) {
-        const error = new Error("You can only modify your own memories.");
-        error.status = 403;
-        throw error;
-    }
+    await requireOwnMemory(memoryRows[0], userId);
 
     await pool.query(
         `
@@ -303,20 +335,7 @@ export async function deleteMemory({ memoryId, userId }) {
 }
 
 export async function likeMemory(memoryId, userId) {
-    const [memoryRows] = await pool.query(
-        `
-            SELECT id
-            FROM memories
-            WHERE id = ?
-        `,
-        [memoryId]
-    );
-
-    if (memoryRows.length === 0) {
-        const error = new Error("Memory not found.");
-        error.status = 404;
-        throw error;
-    }
+    await requireInteractableMemory(memoryId, userId);
 
     try {
         await pool.query(
@@ -344,6 +363,8 @@ export async function likeMemory(memoryId, userId) {
 }
 
 export async function unlikeMemory(memoryId, userId) {
+    await requireInteractableMemory(memoryId, userId);
+
     const [result] = await pool.query(
         `
             DELETE FROM memory_likes
@@ -363,21 +384,8 @@ export async function unlikeMemory(memoryId, userId) {
     }
 }
 
-export async function getMemoryComments(memoryId) {
-    const [memoryRows] = await pool.query(
-        `
-        SELECT id
-        FROM memories
-        WHERE id = ?
-        `,
-        [memoryId]
-    );
-
-    if (memoryRows.length === 0) {
-        const error = new Error("Memory not found.");
-        error.status = 404;
-        throw error;
-    }
+export async function getMemoryComments(memoryId, viewerId) {
+    await requireInteractableMemory(memoryId, viewerId);
 
     const [rows] = await pool.query(        
         `
@@ -407,20 +415,7 @@ export async function createMemoryComment({
     userId, 
     content
 }) {
-    const [memoryRows] = await pool.query(
-        `
-            SELECT id
-            FROM memories
-            WHERE id = ?
-        `,
-        [memoryId]
-    );
-
-    if (memoryRows.length === 0) {
-        const error = new Error("Memory not found.");
-        error.status = 404;
-        throw error;
-    }
+    await requireInteractableMemory(memoryId, userId);
 
     if (!content || !content.trim()) {
         const error = new Error("Comment content is required.");
@@ -428,8 +423,7 @@ export async function createMemoryComment({
         throw error;
     }
 
-
-    const [result] =await pool.query(
+    const [result] = await pool.query(
         `
         INSERT INTO memory_comments (
             memory_id,
@@ -478,6 +472,8 @@ export async function updateMemoryComment({
         error.status = 400;
         throw error;
     }
+
+    await requireInteractableMemory(memoryId, userId);
 
     const [commentRows] = await pool.query(
         `
@@ -545,6 +541,8 @@ export async function deleteMemoryComment({
     commentId,
     userId
 }) {
+    await requireInteractableMemory(memoryId, userId);
+
     const [commentRows] = await pool.query(
         `
         SELECT 

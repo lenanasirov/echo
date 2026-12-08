@@ -31,11 +31,15 @@ function mapMemoryFromApi(memory) {
 
         image: memory.image_url || null,
 
+        // Set by the backend for other users' current-cycle memories until
+        // the viewer posts. Locked memories carry only author, mood and time.
+        locked: Boolean(memory.locked),
+
         createdAt: memory.created_at,
 
-        likes: memory.like_count,
+        likes: Number(memory.like_count ?? 0),
         likedByCurrentUser: Boolean(memory.liked_by_current_user),
-        commentCount: memory.comment_count,
+        commentCount: Number(memory.comment_count ?? 0),
         comments: []
     };
 }
@@ -143,7 +147,7 @@ export async function deleteMemoryComment(
 
 export async function createMemory(memoryData) {
     const formData = new FormData();
-    formData.append("id", memoryData.id);
+    formData.append("clientRequestId", memoryData.clientRequestId);
     formData.append("cycleId", memoryData.cycleId);
 
     if (memoryData.song?.id != null) {

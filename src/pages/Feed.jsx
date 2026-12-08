@@ -32,10 +32,6 @@ function Feed() {
         (memory) => memory.cycleId === cycle?.id
     );
 
-    const hasCurrentUserPosted = currentCycleMemories.some(
-        (memory) => memory.user.id === user?.id
-    );
-
     const hasAnyCurrentCycleMemories = currentCycleMemories.length > 0;
 
     const showEmptyState = !hasAnyCurrentCycleMemories;
@@ -231,7 +227,7 @@ function Feed() {
                                     }}>
                                     <MemoryCard  
                                         memory={memory} 
-                                        isLocked={!hasCurrentUserPosted} 
+                                        isLocked={memory.locked}
                                     />
                                 </motion.div>    
                             ))}

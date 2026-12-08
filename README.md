@@ -117,11 +117,17 @@ For a new database, run the full schema:
 mysql -u root -p < server/src/db/schema.sql
 ```
 
-For a database created **before** the Spotify integration, run the migration instead of recreating the schema:
+For an existing database, run the migrations it doesn't have yet, in order, instead of recreating the schema:
 
 ```bash
+# Databases created before the Spotify integration
 mysql -u root -p < server/src/db/migrations/001_spotify_user_connections.sql
+
+# Databases created before server-generated memory IDs
+mysql -u root -p < server/src/db/migrations/002_server_memory_ids.sql
 ```
+
+Migration `002` is required: without it, creating a memory fails because the `client_request_id` column is missing.
 
 ## 3. Configure environment variables
 
@@ -183,6 +189,8 @@ Tests focus on the logic where mistakes are most costly:
 * Pause verification so only Echo's own player is paused
 * Song search: result normalization, app-token caching, and error, timeout, and rate-limit handling
 * Spotify routes: login required on every endpoint, and the `spotify_not_configured` mode
+* Memory visibility: own, past-cycle, locked, and unlocked memories, locked previews, and like/comment access
+* Memory routes: login required on every endpoint
 
 ---
 
@@ -676,6 +684,8 @@ Currently protected routes include:
 GET   /api/auth/me
 PATCH /api/users/me
 
+GET    /api/memories
+GET    /api/memories/:memoryId
 POST   /api/memories
 PATCH  /api/memories/:memoryId
 DELETE /api/memories/:memoryId
@@ -683,6 +693,7 @@ DELETE /api/memories/:memoryId
 POST   /api/memories/:memoryId/like
 DELETE /api/memories/:memoryId/like
 
+GET    /api/memories/:memoryId/comments
 POST   /api/memories/:memoryId/comments
 PATCH  /api/memories/:memoryId/comments/:commentId
 DELETE /api/memories/:memoryId/comments/:commentId
@@ -936,7 +947,8 @@ server/
 │   │   ├── connection.js
 │   │   ├── schema.sql
 │   │   └── migrations/
-│   │       └── 001_spotify_user_connections.sql
+│   │       ├── 001_spotify_user_connections.sql
+│   │       └── 002_server_memory_ids.sql
 │   │
 │   ├── middleware/
 │   │   ├── authMiddleware.js
@@ -954,6 +966,7 @@ server/
 │   │   ├── authService.js
 │   │   ├── userService.js
 │   │   ├── memoryService.js
+│   │   ├── memoryVisibility.js           # who may see which memory
 │   │   ├── echoCycleService.js
 │   │   ├── cloudinaryService.js
 │   │   ├── spotifyService.js             # song search
@@ -1008,13 +1021,15 @@ Reading memories:
 ```text
 GET /api/memories
         ↓
-memoryRoutes.js
+memoryRoutes.js (authenticate)
         ↓
 memoryController.js
         ↓
 memoryService.js
         ↓
 MySQL
+        ↓
+memoryVisibility.js (drop hidden memories, reduce locked ones to previews)
 ```
 
 Updating a memory:
@@ -1177,8 +1192,9 @@ Stores the Echoes created by users.
 
 | Column              | Description                                                                       |
 | ------------------- | --------------------------------------------------------------------------------- |
-| `id`                | Unique memory identifier                                                          |
+| `id`                | Unique memory identifier, assigned by MySQL (`AUTO_INCREMENT`)                    |
 | `user_id`           | User who created the memory                                                       |
+| `client_request_id` | ID the client sends once per Create Memory visit, so a repeated save is rejected  |
 | `cycle_id`          | Echo cycle associated with the memory                                             |
 | `spotify_track_id`  | Optional Spotify track ID, used for playback                                      |
 | `song_title`        | Song title                                                                        |
@@ -1192,6 +1208,8 @@ Stores the Echoes created by users.
 | `created_at`        | Memory creation timestamp                                                         |
 
 Each memory belongs to one user and one Echo cycle.
+
+`(user_id, client_request_id)` is unique, so the same form saved twice creates only one memory. Memories created before migration `002` have `NULL` here.
 
 Memory creation, retrieval, update, and deletion are all handled through the backend API.
 
@@ -1320,6 +1338,7 @@ Indexes are defined on fields used for lookups, filtering, relationships, and so
 * Memory user and cycle relationships
 * Memory creation timestamps
 * Combined `user_id` and `cycle_id` lookups
+* Unique `user_id` and `client_request_id` pairs for duplicate-save protection
 * Like and comment relationships
 * Unique Spotify OAuth state values and their expiry times
 
@@ -1369,6 +1388,8 @@ Errors follow the API's error response structure:
   "message": "Error message"
 }
 ```
+
+Some errors also include a machine-readable `code`, such as `memory_locked`, `memory_already_saved`, or `spotify_not_configured`, so the frontend can react without parsing the message.
 
 ---
 
@@ -1521,34 +1542,58 @@ Memory CRUD operations are fully backend-backed. MySQL is the persistent source 
 
 ### `GET /api/memories`
 
-Retrieves all memories.
+Retrieves the memories the current user may see.
 
-**Authentication:** Optional
+**Authentication:** Required
 
-The frontend requests memories through the Redux async thunk and centralized API service.
+The backend decides visibility; see [Memory Visibility](#memory-visibility). The response contains:
 
-The backend retrieves the memories from MySQL and returns them through the API. Redux then stores the resulting memory data for the React UI.
+* The viewer's own memories from every cycle
+* Other users' memories from the current cycle only
 
-Memories are returned in descending order by `created_at`.
+Other users' current-cycle memories are **locked** until the viewer has posted in the current cycle. A locked memory is returned as a minimal preview:
 
-Each memory includes:
+```json
+{
+  "id": 123,
+  "user_id": 456,
+  "cycle_id": "cycle-1796656332903",
+  "mood": "calm",
+  "created_at": "2026-12-08T10:00:00.000Z",
+  "user_name": "Lena",
+  "user_username": "lena",
+  "user_avatar": null,
+  "locked": true
+}
+```
+
+Locked previews never include the image, caption, song, location, or counts.
+
+Unlocked memories include `"locked": false` and:
 
 * Associated user's basic information
 * Like count
 * Comment count
-* Whether the currently authenticated user has liked the memory
-
-The `liked_by_current_user` field is calculated using the authenticated user when available. Public requests receive `false` for this user-specific field.
-
-Example interaction data:
+* Whether the current user has liked the memory
 
 ```json
 {
   "like_count": 12,
   "comment_count": 4,
-  "liked_by_current_user": true
+  "liked_by_current_user": true,
+  "locked": false
 }
 ```
+
+Memories are returned in descending order by `created_at`.
+
+### `GET /api/memories/:memoryId`
+
+Retrieves one memory with the same rules and response shape as `GET /api/memories`.
+
+**Authentication:** Required
+
+A memory the viewer may not see returns `404 Not Found`, the same as a memory that doesn't exist, so the response doesn't reveal that it exists.
 
 ---
 
@@ -1558,11 +1603,25 @@ Creates a new memory.
 
 **Authentication:** Required
 
-The authenticated user's ID is used as the memory owner.
+The authenticated user's ID is used as the memory owner, and MySQL assigns the memory ID. The client does not choose either.
 
 The endpoint accepts `multipart/form-data`, including the memory metadata and an image file in the `image` field. Uploaded images are validated by the backend and stored in Cloudinary. The resulting image URL and public ID are saved in MySQL.
 
 After creation, the API retrieves the newly created memory together with its associated user information and interaction data.
+
+The form also sends `clientRequestId`, a random ID generated once per visit to Create Memory (8–64 letters, digits, `-` or `_`). If the same form is saved twice, for example after a double click or a retry whose first response was lost, the second request returns:
+
+```text
+409 Conflict
+```
+
+```json
+{
+  "success": false,
+  "code": "memory_already_saved",
+  "message": "This memory was already saved. Check your feed."
+}
+```
 
 ---
 
@@ -1700,6 +1759,8 @@ This prevents frontend-only memory mutations from becoming inconsistent with the
 
 Likes are persistent backend interactions associated with both a memory and an authenticated user.
 
+Liking and unliking follow the [memory visibility rules](#memory-visibility): a memory the viewer may not see returns `404 Not Found`, and a locked memory returns `403 Forbidden` with `"code": "memory_locked"`.
+
 ### `POST /api/memories/:memoryId/like`
 
 Likes a memory for the currently authenticated user.
@@ -1772,11 +1833,13 @@ If the memory does not exist:
 
 Comments are persistent interactions associated with a memory and the authenticated user who created them.
 
+Reading, creating, editing, and deleting comments follow the [memory visibility rules](#memory-visibility): a memory the viewer may not see returns `404 Not Found`, and a locked memory returns `403 Forbidden` with `"code": "memory_locked"`.
+
 ### `GET /api/memories/:memoryId/comments`
 
 Retrieves all comments for a memory.
 
-**Authentication:** Public
+**Authentication:** Required
 
 Comments are returned in chronological order and include the author's basic information.
 
@@ -2094,6 +2157,23 @@ Disconnects Spotify by deleting the user's saved connection and cached access to
 
 # 🔒 Authorization
 
+## Memory Visibility
+
+The backend decides which memories each user may see. The rules live in `server/src/services/memoryVisibility.js` and apply to every memory read, like, and comment:
+
+| Memory                                         | Viewer has posted this cycle | Viewer has not posted |
+| ---------------------------------------------- | ---------------------------- | --------------------- |
+| The viewer's own memory, any cycle             | Visible                      | Visible               |
+| Another user's memory, current cycle           | Visible                      | Locked preview        |
+| Another user's memory, past cycle              | Hidden                       | Hidden                |
+
+* The current cycle is the most recent Echo cycle by start time.
+* Hidden memories are left out of lists and return `404 Not Found` everywhere, so their existence is not revealed.
+* Locked memories appear only as a minimal preview (author, mood, created time). Liking or commenting on them returns `403 Forbidden` with `"code": "memory_locked"`.
+* The frontend renders the `locked` flag it receives. `src/utils/memoryAccess.js` only controls UI behavior, such as whether the Edit button is shown.
+
+## Ownership
+
 Echo enforces ownership at the backend service layer for memory mutations.
 
 For memory update and deletion:
@@ -2132,9 +2212,11 @@ The backend returns:
 403 Forbidden
 ```
 
+If the memory is also hidden from them, the backend returns `404 Not Found` instead.
+
 ### Unauthenticated User
 
-An unauthenticated user cannot perform protected memory mutations.
+An unauthenticated user cannot read memories or comments, or perform memory mutations.
 
 The backend returns:
 
@@ -2283,6 +2365,7 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] Comment ownership and authorization
 * [x] Like and comment counts
 * [x] Loading and error states for social interactions
+* [x] Backend-enforced memory visibility and locked previews
 * [ ] Friends
 * [ ] Social/OAuth authentication
 
@@ -2350,11 +2433,12 @@ The application uses **React, Redux Toolkit, Node.js, Express, and MySQL**, with
 * Complete memory CRUD with MySQL persistence
 * Cloudinary image uploads, replacements, and deletion cleanup
 * Backend-enforced memory ownership and authorization
+* Backend-enforced memory visibility, with locked previews until the viewer posts
 * Persistent likes, comments, and interaction counts
 * Redux-based state management and loading/error handling
 * Spotify song search, account connection, and in-browser playback
 * Encrypted, persistent Spotify connections that are restored after login
-* Automated tests for authentication, Spotify sessions, and playback
+* Automated tests for authentication, memory visibility, Spotify sessions, and playback
 
 MySQL is the source of truth for persistent application data, while Redux manages frontend state. Uploaded images are stored in Cloudinary, with their URLs and public IDs saved in MySQL. Spotify refresh tokens are stored encrypted in MySQL, and access tokens are kept only in memory. Browser storage is limited to frontend-specific state and non-secret cross-tab signals.
 

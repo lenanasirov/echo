@@ -1,5 +1,6 @@
 import { 
-    getAllMemories, 
+    getVisibleMemories,
+    getVisibleMemory,
     createMemory, 
     updateMemory,
     deleteMemory,
@@ -18,11 +19,27 @@ import {
 
 export async function getMemories(req, res, next) {
     try {
-        const memories = await getAllMemories(req.user?.id);
+        const memories = await getVisibleMemories(req.user.id);
 
         res.status(200).json({
             success: true,
             data: memories
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+export async function getMemory(req, res, next) {
+    try {
+        const memory = await getVisibleMemory(
+            req.params.memoryId,
+            req.user.id
+        );
+
+        res.status(200).json({
+            success: true,
+            data: memory
         });
     } catch (error) {
         next(error);
@@ -46,7 +63,15 @@ export async function postMemory(req, res, next) {
         }
 
         const memory = await createMemory({
-            ...req.body, 
+            clientRequestId: req.body.clientRequestId,
+            cycleId: req.body.cycleId,
+            spotifyTrackId: req.body.spotifyTrackId,
+            songTitle: req.body.songTitle,
+            songArtist: req.body.songArtist,
+            songAlbumArtUrl: req.body.songAlbumArtUrl,
+            mood: req.body.mood,
+            caption: req.body.caption,
+            location: req.body.location,
             imageUrl,
             imagePublicId,
             userId: req.user.id
@@ -68,8 +93,9 @@ export async function postMemory(req, res, next) {
             }
         }
 
-        // The client sends the same memory ID for every save attempt from
-        // one visit to Create Memory, so a repeated request is a duplicate.
+        // The client sends the same clientRequestId for every save attempt
+        // from one visit to Create Memory, so the unique key on
+        // (user_id, client_request_id) rejects a repeated request.
         // Report it safely instead of leaking the MySQL error message.
         if (error?.code === "ER_DUP_ENTRY") {
             return res.status(409).json({
@@ -229,7 +255,10 @@ export async function deleteLike(req, res, next) {
 
 export async function getComments(req, res, next) {
     try {
-        const comments = await getMemoryComments(req.params.memoryId);
+        const comments = await getMemoryComments(
+            req.params.memoryId,
+            req.user.id
+        );
 
         res.status(200).json({
             success: true,
