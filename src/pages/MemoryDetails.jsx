@@ -352,7 +352,12 @@ function MemoryDetails() {
 
                     <div>
                         <h2 className="text-xl font-semibold">
-                            {memory.user.name}
+                            <Link
+                                to={`/u/${encodeURIComponent(memory.user.username)}`}
+                                className="transition hover:text-purple-300"
+                            >
+                                {memory.user.name}
+                            </Link>
                         </h2>
 
                         <p className="text-sm text-zinc-500">

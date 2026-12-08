@@ -7,6 +7,7 @@ import MemoryGrid from "../components/memory/MemoryGrid";
 import { useAuth } from "../hooks/useAuth";
 import { isMemoryOwner } from "../utils/memoryUtils";
 import { fetchMemories } from "../store/slices/memoriesSlice";
+import { fetchFriends } from "../store/slices/friendsSlice";
 import SpotifyPlayerContext from "../components/spotify/SpotifyPlayerContext";
 
 function SpotifyIcon() {
@@ -74,6 +75,12 @@ function Profile() {
           dispatch(fetchMemories());
       }
   }, [status, dispatch]);
+
+  const { friends, friendsStatus } = useSelector((state) => state.friends);
+
+  useEffect(() => {
+      dispatch(fetchFriends());
+  }, [dispatch]);
 
   // The profile should only display the current user's memories
   const userMemories = memories.filter(
@@ -325,7 +332,7 @@ function Profile() {
                   className="
                     mt-8
                     grid
-                    grid-cols-2
+                    grid-cols-3
                     border-t
                     border-white/10
                     pt-6
@@ -352,6 +359,19 @@ function Profile() {
 
                       <span className="text-zinc-400 text-sm">
                           Likes
+                      </span>
+                  </div>
+
+                  {/* Friends */}
+                  <div>
+                      <p className="font-bold text-xl">
+                          {friendsStatus === "succeeded" || friends.length > 0
+                              ? friends.length
+                              : "–"}
+                      </p>
+
+                      <span className="text-zinc-400 text-sm">
+                          Friends
                       </span>
                   </div>
 

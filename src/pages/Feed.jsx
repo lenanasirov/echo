@@ -1,11 +1,12 @@
 import { Link } from "react-router-dom";
-import { FiPlus } from "react-icons/fi";
+import { FiPlus, FiUsers } from "react-icons/fi";
 import { motion } from "framer-motion";
 import { useSelector, useDispatch } from "react-redux";
 import { useEffect } from "react";
 
 import { useAuth } from "../hooks/useAuth";
 import { fetchMemories } from "../store/slices/memoriesSlice";
+import { fetchFriends } from "../store/slices/friendsSlice";
 import MemoryCard from "../components/memory/MemoryCard";
 import EmptyState from "../components/common/EmptyState";
 
@@ -25,8 +26,11 @@ function Feed() {
             return;
         }
         dispatch(fetchMemories());
+        dispatch(fetchFriends());
 
     }, [user?.id, dispatch]);
+
+    const { friends, friendsStatus } = useSelector((state) => state.friends);
 
     const currentCycleMemories = memories.filter(
         (memory) => memory.cycleId === cycle?.id
@@ -35,6 +39,14 @@ function Feed() {
     const hasAnyCurrentCycleMemories = currentCycleMemories.length > 0;
 
     const showEmptyState = !hasAnyCurrentCycleMemories;
+
+    // The Feed shows only the user's own and friends' memories. When no
+    // friend has shared this cycle, point the user to friends instead.
+    const hasFriendMemories = currentCycleMemories.some(
+        (memory) => memory.user.id !== user?.id
+    );
+    const hasNoFriends = friendsStatus === "succeeded" && friends.length === 0;
+    const showFriendsHint = status === "succeeded" && !hasFriendMemories;
 
     return (
         <section
@@ -234,6 +246,59 @@ function Feed() {
 
                         </div>
                     )
+                )}
+
+                {showFriendsHint && (
+                    <div
+                        className="
+                            mt-10
+                            flex
+                            flex-col
+                            items-center
+                            gap-4
+                            rounded-3xl
+                            border
+                            border-white/10
+                            bg-[#15151D]
+                            px-6
+                            py-8
+                            text-center
+                        "
+                    >
+                        <FiUsers className="text-2xl text-purple-300" aria-hidden="true" />
+
+                        <div>
+                            <p className="font-semibold text-white">
+                                {hasNoFriends
+                                    ? "Echo is better with friends."
+                                    : "Your friends haven't shared this cycle yet."}
+                            </p>
+                            <p className="mt-1 text-sm text-zinc-400">
+                                {hasNoFriends
+                                    ? "Add friends to see their Echoes here."
+                                    : "Their Echoes will appear here once they post."}
+                            </p>
+                        </div>
+
+                        <Link
+                            to={hasNoFriends ? "/friends?tab=find" : "/friends"}
+                            className="
+                                rounded-full
+                                border
+                                border-white/10
+                                bg-white/5
+                                px-5
+                                py-2
+                                text-sm
+                                text-zinc-300
+                                transition
+                                hover:border-purple-500
+                                hover:text-white
+                            "
+                        >
+                            {hasNoFriends ? "Find friends" : "See your friends"}
+                        </Link>
+                    </div>
                 )}
 
 
