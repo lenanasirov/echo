@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { useSelector, useDispatch } from "react-redux";
 
@@ -14,7 +14,7 @@ import { useAuth } from "./useAuth";
  * Keeps the current Echo cycle in sync with the server. The server
  * creates every cycle; this hook only asks for the current one when the
  * app starts, when the known cycle ends, and when the user returns to a
- * tab whose cycle has ended.
+ * tab whose cycle has ended. Streaks are calculated by the server.
  */
 function useEchoCycle() {
     const dispatch = useDispatch();
@@ -23,7 +23,7 @@ function useEchoCycle() {
         (state) => state.echoCycle.cycle
     );
 
-    const { user, updateProfile } = useAuth();
+    const { user, refreshUser } = useAuth();
     const userId = user?.id ?? null;
 
     // Load the current cycle once signed in (the endpoint needs a session).
@@ -63,25 +63,19 @@ function useEchoCycle() {
         };
     }, [cycle, userId, dispatch]);
 
-    // A streak continues only from the current or the previous cycle.
-    // (The server takes this over in #32 Batch 2.)
+    // A new cycle can end a streak (a missed cycle reads as 0), so ask the
+    // server for the user's current streak whenever the cycle changes.
+    const cycleId = cycle?.id ?? null;
+    const lastCycleIdRef = useRef(cycleId);
+
     useEffect(() => {
-        if (!cycle || !user || !(user.streak > 0)) {
-            return;
-        }
+        const previous = lastCycleIdRef.current;
+        lastCycleIdRef.current = cycleId;
 
-        const lastCycleId = user.lastStreakCycleId ?? null;
-
-        if (
-            lastCycleId !== cycle.id &&
-            lastCycleId !== cycle.previousCycleId
-        ) {
-            updateProfile({
-                streak: 0,
-                lastStreakCycleId: null
-            });
+        if (previous !== null && cycleId !== null && previous !== cycleId) {
+            refreshUser();
         }
-    }, [cycle, user, updateProfile]);
+    }, [cycleId, refreshUser]);
 
     return cycle;
 }

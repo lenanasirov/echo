@@ -27,7 +27,7 @@ function CreateMemory() {
     // and the server rejects it as a duplicate instead of saving it twice.
     const [clientRequestId] = useState(createClientRequestId);
 
-    const { user, updateStreak } = useAuth();
+    const { user, applyStreak } = useAuth();
 
     const { cycle } = useSelector(
         (state) => state.echoCycle
@@ -70,7 +70,8 @@ function CreateMemory() {
         };
 
         try {
-            await dispatch(createMemory(newMemory)).unwrap();
+            const result = await dispatch(createMemory(newMemory)).unwrap();
+            applyStreak(result.streak);
         } catch (createError) {
             console.error("Failed to create memory:", createError);
             setError(
@@ -87,7 +88,6 @@ function CreateMemory() {
             console.error("Failed to pause Spotify playback:", error);
         }
         
-        updateStreak(cycle);
         navigate("/feed");
     };
 

@@ -2,6 +2,7 @@ import pool from "../db/connection.js";
 
 import friendshipService from "./friendships.js";
 import echoCycleService from "./echoCycles.js";
+import { applyPostToStreak } from "./streakRules.js";
 
 import {
     MEMORY_ACCESS,
@@ -205,44 +206,93 @@ export async function createMemory(memoryData) {
     // the client names is ignored.
     const currentCycle = await echoCycleService.getCurrentCycle();
 
-    // The database assigns the memory ID. clientRequestId only makes
-    // repeated saves of the same form idempotent: the unique key on
-    // (user_id, client_request_id) rejects the duplicate insert.
-    const [result] = await pool.query(
-        `
-        INSERT INTO memories (
-            user_id,
-            client_request_id,
-            cycle_id,
-            spotify_track_id,
-            song_title,
-            song_artist,
-            song_album_art_url,
-            mood,
-            caption,
-            location,
-            image_url,
-            image_public_id
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `,
-        [
-            userId,
-            normalizeClientRequestId(clientRequestId),
-            currentCycle.id,
-            spotifyTrackId || null,
-            songTitle || null,
-            songArtist || null,
-            songAlbumArtUrl || null,
-            mood || null,
-            caption || null,
-            location || null,
-            imageUrl || null,
-            imagePublicId || null
-        ]
-    );
+    // The memory and the streak update are saved together, or not at all.
+    const connection = await pool.getConnection();
+    let memoryId;
+    let streak;
 
-    return getVisibleMemory(result.insertId, userId);
+    try {
+        await connection.beginTransaction();
+
+        // Lock the user's row first: two posts at once then run one after
+        // the other, so they can't both count or deadlock on the row.
+        const [userRows] = await connection.query(
+            `
+            SELECT
+                streak,
+                last_streak_cycle_id
+            FROM users
+            WHERE id = ?
+            FOR UPDATE
+            `,
+            [userId]
+        );
+
+        // The database assigns the memory ID. clientRequestId only makes
+        // repeated saves of the same form idempotent: the unique key on
+        // (user_id, client_request_id) rejects the duplicate insert, and
+        // the rollback leaves the streak unchanged.
+        const [result] = await connection.query(
+            `
+            INSERT INTO memories (
+                user_id,
+                client_request_id,
+                cycle_id,
+                spotify_track_id,
+                song_title,
+                song_artist,
+                song_album_art_url,
+                mood,
+                caption,
+                location,
+                image_url,
+                image_public_id
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `,
+            [
+                userId,
+                normalizeClientRequestId(clientRequestId),
+                currentCycle.id,
+                spotifyTrackId || null,
+                songTitle || null,
+                songArtist || null,
+                songAlbumArtUrl || null,
+                mood || null,
+                caption || null,
+                location || null,
+                imageUrl || null,
+                imagePublicId || null
+            ]
+        );
+
+        memoryId = result.insertId;
+
+        streak = applyPostToStreak(userRows[0], currentCycle);
+
+        await connection.query(
+            `
+            UPDATE users
+            SET
+                streak = ?,
+                last_streak_cycle_id = ?
+            WHERE id = ?
+            `,
+            [streak.streak, streak.last_streak_cycle_id, userId]
+        );
+
+        await connection.commit();
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
+
+    return {
+        memory: await getVisibleMemory(memoryId, userId),
+        streak
+    };
 }
 
 export async function updateMemory({

@@ -62,7 +62,7 @@ export async function postMemory(req, res, next) {
             imagePublicId = uploadedImage.publicId;
         }
 
-        const memory = await createMemory({
+        const { memory, streak } = await createMemory({
             clientRequestId: req.body.clientRequestId,
             spotifyTrackId: req.body.spotifyTrackId,
             songTitle: req.body.songTitle,
@@ -78,7 +78,9 @@ export async function postMemory(req, res, next) {
 
         res.status(201).json({
             success: true,
-            data: memory
+            data: memory,
+            // The user's streak after this post, calculated by the server.
+            streak
         });
     } catch (error) {
         if (uploadedImage?.publicId) {

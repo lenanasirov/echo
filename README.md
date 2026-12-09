@@ -202,6 +202,7 @@ Tests focus on the logic where mistakes are most costly:
 * Memory visibility: own, friends', non-friends', past-cycle, locked, and unlocked memories, locked previews, and like/comment access
 * Memory routes: login required on every endpoint
 * Echo cycles: end-time window, lazy rotation, one successor under concurrent requests, past-cycle edits rejected, and login required on the cycle endpoint
+* Streaks: consecutive cycles, a second post in the same cycle, restarting after a missed cycle, the effective streak, and that clients can't set streak fields
 * Friendships: requests, crossed and concurrent requests, who may accept, decline, or cancel, removal, search, and profiles
 * Friend and user routes: login required, error codes, and no email addresses in responses
 
@@ -1209,11 +1210,13 @@ Stores user account, profile, authentication, and Echo streak data.
 | `password_hash`        | Bcrypt password hash                                          |
 | `avatar`               | Optional avatar                                               |
 | `bio`                  | Optional user biography                                       |
-| `streak`               | Current consecutive Echo cycle streak                         |
-| `last_streak_cycle_id` | ID of the most recent cycle associated with the user's streak |
+| `streak`               | Consecutive Echo cycle streak, as of the user's last post     |
+| `last_streak_cycle_id` | ID of the most recent cycle counted in the user's streak      |
 | `created_at`           | User creation timestamp                                       |
 
 Usernames and email addresses are unique and indexed for efficient lookups.
+
+`streak` and `last_streak_cycle_id` are written only by the server, when a memory is created; see [Streaks](#streaks).
 
 Plain-text passwords are never stored in the database.
 
@@ -1557,6 +1560,8 @@ Returns the currently authenticated user.
 
 The JWT is read automatically from the `token` HttpOnly cookie.
 
+The returned `streak` is the user's current streak: `0` once they have missed a cycle, even before they post again. `POST /api/auth/login` returns it the same way.
+
 **Response — `200 OK`**
 
 ```json
@@ -1601,6 +1606,8 @@ Updates the currently authenticated user's profile and supported user fields.
 The authenticated user's ID is obtained from the JWT rather than from a user ID supplied by the client.
 
 The endpoint is intended for profile updates. Account registration is handled exclusively through `POST /api/auth/register`, which includes password hashing and authentication.
+
+Accepted fields: `name`, `username`, `email`, `avatar`, and `bio`. Any other field, including `streak` and `lastStreakCycleId`, is ignored.
 
 **Possible errors:**
 
@@ -1793,6 +1800,16 @@ The authenticated user's ID is used as the memory owner, and MySQL assigns the m
 The endpoint accepts `multipart/form-data`, including the memory metadata and an image file in the `image` field. Uploaded images are validated by the backend and stored in Cloudinary. The resulting image URL and public ID are saved in MySQL.
 
 After creation, the API retrieves the newly created memory together with its associated user information and interaction data.
+
+The memory and the user's streak are saved in one transaction, and the response includes the updated streak:
+
+```json
+{
+  "success": true,
+  "data": { "id": 123, "cycle_id": "cycle-1796833830357", "locked": false },
+  "streak": { "streak": 6, "last_streak_cycle_id": "cycle-1796833830357" }
+}
+```
 
 The form also sends `clientRequestId`, a random ID generated once per visit to Create Memory (8–64 letters, digits, `-` or `_`). If the same form is saved twice, for example after a double click or a retry whose first response was lost, the second request returns:
 
@@ -2164,6 +2181,21 @@ Returns the current cycle, creating the first or the next cycle when needed.
 The frontend asks for the current cycle when the app starts, when the known cycle ends, and when the user returns to a tab whose cycle has ended. Reminders and new-cycle notifications stay in the browser (`echo-cycle-ui`).
 
 There is no endpoint to create or list cycles.
+
+## Streaks
+
+The server calculates streaks, in `server/src/services/streakRules.js`:
+
+* Creating a memory updates the streak in the same transaction as the memory:
+  * The cycle already counts for the streak → no change.
+  * The user's last streak cycle is this cycle's previous cycle → `+1`.
+  * Otherwise → `1`.
+* The user's row is locked during the update, so two posts at once count once.
+* A streak whose last cycle is neither the current nor the previous cycle has been missed. It is returned as `0`, and nothing is stored until the user posts again.
+* Deleting a memory doesn't change the streak.
+* Clients can't set streaks: `PATCH /api/users/me` ignores streak fields.
+
+The frontend shows the streak returned after a post, and reloads the user when the cycle changes, so a missed cycle shows as `0` without a reload.
 
 ---
 
