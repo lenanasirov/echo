@@ -134,6 +134,9 @@ mysql -u root -p < server/src/db/migrations/004_server_owned_cycles.sql
 
 # Databases created before server-generated user IDs
 mysql -u root -p < server/src/db/migrations/005_server_user_ids.sql
+
+# Databases with cycles created before server-owned cycles
+mysql -u root -p < server/src/db/migrations/006_fix_shifted_cycle_times.sql
 ```
 
 Migrations `002` to `005` are required:
@@ -142,6 +145,8 @@ Migrations `002` to `005` are required:
 * Without `003`, every memory read fails because the `friendships` table is missing.
 * Without `004`, two requests starting the next cycle at the same moment could split it in two. The migration file includes a query to check existing data first.
 * Without `005`, registration fails with "Field 'id' doesn't have a default value", because the server no longer sends a user ID.
+
+Migration `006` corrects data and is safe to run more than once. Cycles created before server-owned cycles were saved with start times that are 2 or 3 hours early (the UTC offset); it restores each start time from the cycle's ID. The migration file includes a query to preview the cycles it changes. A database created from `schema.sql` after that change has nothing to fix.
 
 ## 3. Configure environment variables
 
@@ -998,7 +1003,8 @@ server/
 │   │       ├── 002_server_memory_ids.sql
 │   │       ├── 003_friendships.sql
 │   │       ├── 004_server_owned_cycles.sql
-│   │       └── 005_server_user_ids.sql
+│   │       ├── 005_server_user_ids.sql
+│   │       └── 006_fix_shifted_cycle_times.sql
 │   │
 │   ├── middleware/
 │   │   ├── authMiddleware.js
@@ -1245,6 +1251,8 @@ Represents the recurring Echo cycles during which users can create memories.
 Each cycle can reference its previous cycle through `previous_cycle_id`, allowing the application to maintain cycle continuity and calculate streaks. `previous_cycle_id` is unique, so a cycle has at most one successor.
 
 Cycles are created only by the server; see [Echo Cycles](#-echo-cycles).
+
+A cycle's ID is `cycle-<milliseconds of its start>`, so `started_at` always matches it. Cycles created before server-owned cycles were saved with shifted times; migration `006` corrects their `started_at` and keeps their `ends_at`, which is when the app actually ended them.
 
 ---
 
