@@ -1,6 +1,7 @@
 import pool from "../db/connection.js";
 
 import friendshipService from "./friendships.js";
+import echoCycleService from "./echoCycles.js";
 
 import {
     MEMORY_ACCESS,
@@ -8,6 +9,7 @@ import {
     presentMemory,
     presentMemories,
     assertCanInteract,
+    assertEditableCycle,
     memoryNotFoundError,
     normalizeClientRequestId
 } from "./memoryVisibility.js";
@@ -60,33 +62,31 @@ const MEMORY_SELECT = `
 
 /**
  * The facts the visibility rules need about the viewer: their accepted
- * friends, the current cycle (the latest one, as the frontend also
- * decides), and whether the viewer has posted in it.
+ * friends, the server's current cycle, and whether the viewer has posted
+ * in it.
  */
 export async function getVisibilityContext(viewerId) {
-    const friendIds = await friendshipService.getFriendIds(viewerId);
+    const [friendIds, currentCycle] = await Promise.all([
+        friendshipService.getFriendIds(viewerId),
+        echoCycleService.getCurrentCycle()
+    ]);
 
     const [rows] = await pool.query(
         `
-        SELECT
-            c.id AS current_cycle_id,
-            EXISTS (
-                SELECT 1
-                FROM memories own
-                WHERE own.user_id = ?
-                  AND own.cycle_id = c.id
-            ) AS viewer_has_posted
-        FROM echo_cycles c
-        ORDER BY c.started_at DESC, c.created_at DESC
-        LIMIT 1
+        SELECT EXISTS (
+            SELECT 1
+            FROM memories
+            WHERE user_id = ?
+              AND cycle_id = ?
+        ) AS viewer_has_posted
         `,
-        [viewerId]
+        [viewerId, currentCycle.id]
     );
 
     return {
         viewerId,
         friendIds,
-        currentCycleId: rows[0]?.current_cycle_id ?? null,
+        currentCycleId: currentCycle.id,
         viewerHasPosted: Boolean(rows[0]?.viewer_has_posted)
     };
 }
@@ -190,7 +190,6 @@ export async function createMemory(memoryData) {
     const {
         userId,
         clientRequestId,
-        cycleId,
         spotifyTrackId,
         songTitle,
         songArtist,
@@ -201,6 +200,10 @@ export async function createMemory(memoryData) {
         imageUrl,
         imagePublicId
     } = memoryData;
+
+    // A memory always belongs to the server's current cycle; any cycle
+    // the client names is ignored.
+    const currentCycle = await echoCycleService.getCurrentCycle();
 
     // The database assigns the memory ID. clientRequestId only makes
     // repeated saves of the same form idempotent: the unique key on
@@ -226,7 +229,7 @@ export async function createMemory(memoryData) {
         [
             userId,
             normalizeClientRequestId(clientRequestId),
-            cycleId,
+            currentCycle.id,
             spotifyTrackId || null,
             songTitle || null,
             songArtist || null,
@@ -268,6 +271,9 @@ export async function updateMemory({
     );
 
     await requireOwnMemory(memoryRows[0], userId);
+
+    const currentCycle = await echoCycleService.getCurrentCycle();
+    assertEditableCycle(memoryRows[0], currentCycle.id);
 
     let updateQuery = `
         UPDATE memories

@@ -62,8 +62,8 @@ function useEchoNotification() {
          * ------------------------------------------------
          *
          * This notification is triggered when a new cycle
-         * starts. It is already marked as pending by
-         * getCurrentEchoCycle().
+         * starts. getCycleUIState() marks it as pending when this
+         * browser knew an earlier cycle.
          */
         if (
             cycleUI.notificationPending &&

@@ -52,7 +52,6 @@ function CreateMemory() {
 
         const newMemory = {
             clientRequestId,
-            cycleId: cycle.id,
             user: {
                 id: user.id,
                 name: user.name,

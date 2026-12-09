@@ -86,6 +86,9 @@ CREATE TABLE echo_cycles (
     INDEX idx_echo_cycles_started_at (started_at),
     INDEX idx_echo_cycles_ends_at (ends_at),
 
+    -- At most one successor per cycle, so concurrent rotation can't split it.
+    UNIQUE KEY uq_echo_cycles_previous_cycle (previous_cycle_id),
+
     CONSTRAINT fk_echo_cycles_previous_cycle
         FOREIGN KEY (previous_cycle_id)
         REFERENCES echo_cycles(id)

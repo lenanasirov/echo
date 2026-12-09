@@ -46,7 +46,7 @@ function Feed() {
         (memory) => memory.user.id !== user?.id
     );
     const hasNoFriends = friendsStatus === "succeeded" && friends.length === 0;
-    const showFriendsHint = status === "succeeded" && !hasFriendMemories;
+    const showFriendsHint = status === "success" && !hasFriendMemories;
 
     return (
         <section

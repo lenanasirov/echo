@@ -1,10 +1,17 @@
 import { Router } from "express";
-import { getEchoCycles, postEchoCycle } from "../controllers/echoCycleController.js";
-import { authenticate } from "../middleware/authMiddleware.js";
 
-const router = Router();
+import { createEchoCycleController } from "../controllers/echoCycleController.js";
+import { authenticate as defaultAuthenticate } from "../middleware/authMiddleware.js";
 
-router.get("/", getEchoCycles);
-router.post("/", authenticate, postEchoCycle);
+// Cycles are created only by the server, so there is no POST endpoint.
+export function createEchoCycleRouter({
+    echoCycleService,
+    authenticate = defaultAuthenticate
+}) {
+    const router = Router();
+    const controller = createEchoCycleController(echoCycleService);
 
-export default router;
+    router.get("/current", authenticate, controller.getCurrentCycle);
+
+    return router;
+}

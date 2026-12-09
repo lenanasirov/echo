@@ -148,7 +148,6 @@ export async function deleteMemoryComment(
 export async function createMemory(memoryData) {
     const formData = new FormData();
     formData.append("clientRequestId", memoryData.clientRequestId);
-    formData.append("cycleId", memoryData.cycleId);
 
     if (memoryData.song?.id != null) {
         formData.append("spotifyTrackId", memoryData.song.id);

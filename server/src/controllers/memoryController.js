@@ -64,7 +64,6 @@ export async function postMemory(req, res, next) {
 
         const memory = await createMemory({
             clientRequestId: req.body.clientRequestId,
-            cycleId: req.body.cycleId,
             spotifyTrackId: req.body.spotifyTrackId,
             songTitle: req.body.songTitle,
             songArtist: req.body.songArtist,
