@@ -5,6 +5,14 @@ import {
     verifyPassword,
     generateToken
 } from "../services/authService.js";
+import echoCycleService from "../services/echoCycles.js";
+import { withEffectiveStreak } from "../services/streakRules.js";
+
+// Users are returned with the streak they currently have: 0 once they
+// missed a cycle, even before they post again.
+async function presentUser(user) {
+    return withEffectiveStreak(user, await echoCycleService.getCurrentCycle());
+}
 
 function setAuthCookie(res, token) {
     res.cookie("token", token, {
@@ -100,7 +108,7 @@ export async function login(req, res, next) {
 
         res.status(200).json({
             success: true,
-            data: safeUser
+            data: await presentUser(safeUser)
         });
     } catch (error) {
         next(error);
@@ -120,7 +128,7 @@ export async function getCurrentUser(req, res, next) {
 
         res.status(200).json({
             success: true,
-            data: user
+            data: await presentUser(user)
         });
     } catch (error) {
         next(error);

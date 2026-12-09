@@ -53,7 +53,10 @@ export const createMemory = createAsyncThunk(
         try {
             const response = await createMemoryRequest(memoryData);
 
-            return response.data;
+            return {
+                memory: response.data,
+                streak: response.streak
+            };
         } catch (error) {
             return rejectWithValue(
                 error.response?.data?.message ||
@@ -321,7 +324,7 @@ const memoriesSlice = createSlice({
                 state.error = null;
 
                 state.memories = [
-                    action.payload,
+                    action.payload.memory,
                     ...state.memories
                 ];
             })

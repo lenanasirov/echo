@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 
 import { AuthContext } from "./AuthContext";
 
@@ -179,29 +179,34 @@ export function AuthProvider({ children }) {
         }
     };
 
-    const updateStreak = async (cycle) => {
-        if (!user || !cycle) {
+    // Streaks are calculated by the server. These only show the value it
+    // returned, after a post or when the cycle changes.
+    const applyStreak = useCallback((streak) => {
+        if (!streak) {
             return;
         }
-    
-        // Only count one Echo per cycle.
-        if (user.lastStreakCycleId === cycle.id) {
-            return;
-        }
-    
-        const currentStreak = user.streak || 0;
-        const lastCycleId = user.lastStreakCycleId || null;
-    
-        const newStreak =
-            lastCycleId === cycle.previousCycleId
-                ? currentStreak + 1
-                : 1;
-    
-        await updateProfile({
-            streak: newStreak,
-            lastStreakCycleId: cycle.id
+
+        setUser((current) => current && {
+            ...current,
+            streak: streak.streak,
+            lastStreakCycleId: streak.last_streak_cycle_id
         });
-    };
+    }, []);
+
+    const refreshUser = useCallback(async () => {
+        try {
+            const response = await getCurrentUser();
+
+            setUser((current) =>
+                current && current.id === response.data.id
+                    ? response.data
+                    : current
+            );
+        } catch (error) {
+            // Keep the current user; the session checks handle sign-outs.
+            console.error("Failed to refresh user:", error);
+        }
+    }, []);
 
 
     const logout = async () => {
@@ -240,7 +245,8 @@ export function AuthProvider({ children }) {
                 login,
                 register, 
                 updateProfile,
-                updateStreak,
+                applyStreak,
+                refreshUser,
                 logout
             }}
         >

@@ -168,7 +168,8 @@ export async function createMemory(memoryData) {
     const response = await api.post("/memories", formData);
     const mappedMemory = mapMemoryFromApi(response.data.data);
 
-    return {...response, data: mappedMemory};
+    // The server also returns the user's streak after this post.
+    return {...response, data: mappedMemory, streak: response.data.streak ?? null};
 }
 
 export async function updateMemory(memoryId, memoryData) {
