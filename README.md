@@ -131,13 +131,17 @@ mysql -u root -p < server/src/db/migrations/003_friendships.sql
 
 # Databases created before server-owned cycles
 mysql -u root -p < server/src/db/migrations/004_server_owned_cycles.sql
+
+# Databases created before server-generated user IDs
+mysql -u root -p < server/src/db/migrations/005_server_user_ids.sql
 ```
 
-Migrations `002`, `003`, and `004` are required:
+Migrations `002` to `005` are required:
 
 * Without `002`, creating a memory fails because the `client_request_id` column is missing.
 * Without `003`, every memory read fails because the `friendships` table is missing.
 * Without `004`, two requests starting the next cycle at the same moment could split it in two. The migration file includes a query to check existing data first.
+* Without `005`, registration fails with "Field 'id' doesn't have a default value", because the server no longer sends a user ID.
 
 ## 3. Configure environment variables
 
@@ -992,7 +996,8 @@ server/
 │   │       ├── 001_spotify_user_connections.sql
 │   │       ├── 002_server_memory_ids.sql
 │   │       ├── 003_friendships.sql
-│   │       └── 004_server_owned_cycles.sql
+│   │       ├── 004_server_owned_cycles.sql
+│   │       └── 005_server_user_ids.sql
 │   │
 │   ├── middleware/
 │   │   ├── authMiddleware.js
@@ -1203,7 +1208,7 @@ Stores user account, profile, authentication, and Echo streak data.
 
 | Column                 | Description                                                   |
 | ---------------------- | ------------------------------------------------------------- |
-| `id`                   | Unique user identifier                                        |
+| `id`                   | Unique user identifier, assigned by the database              |
 | `name`                 | User's display name                                           |
 | `username`             | Unique username                                               |
 | `email`                | Unique email address                                          |
@@ -1219,6 +1224,8 @@ Usernames and email addresses are unique and indexed for efficient lookups.
 `streak` and `last_streak_cycle_id` are written only by the server, when a memory is created; see [Streaks](#streaks).
 
 Plain-text passwords are never stored in the database.
+
+User IDs are assigned by MySQL (`AUTO_INCREMENT`). Accounts created before migration `005` keep their original IDs, and new IDs continue after the largest one.
 
 ---
 

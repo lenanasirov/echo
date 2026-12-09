@@ -2,7 +2,11 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import pool from "../db/connection.js";
 
-export async function registerUser(userData) {
+// The database assigns the ID (AUTO_INCREMENT), so registrations made in the
+// same millisecond can't collide. `query` is injectable for tests.
+export async function registerUser(userData, {
+    query = (sql, params) => pool.query(sql, params)
+} = {}) {
     const {
         name,
         username,
@@ -12,19 +16,15 @@ export async function registerUser(userData) {
 
     const passwordHash = await bcrypt.hash(password, 12);
 
-    const userId = Date.now();
-
-    await pool.query(`
+    const [result] = await query(`
         INSERT INTO users (
-            id,
             name,
             username,
             email,
             password_hash
         )
-        VALUES (?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?)
     `, [
-        userId,
         name,
         username,
         email,
@@ -32,7 +32,7 @@ export async function registerUser(userData) {
     ]);
 
     return {
-        id: userId,
+        id: result.insertId,
         name,
         username,
         email
