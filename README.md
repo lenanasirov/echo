@@ -209,6 +209,7 @@ Tests focus on the logic where mistakes are most costly:
 * Streaks: consecutive cycles, a second post in the same cycle, restarting after a missed cycle, the effective streak, and that clients can't set streak fields
 * Friendships: requests, crossed and concurrent requests, who may accept, decline, or cancel, removal, search, and profiles
 * Friend and user routes: login required, error codes, and no email addresses in responses
+* Registration: the database assigns the user ID, concurrent registrations get different IDs, and only the password hash is stored
 
 ---
 
@@ -2584,8 +2585,10 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] Mood selection
 * [x] Photo upload
 * [x] Echo cycles
+* [x] Server-owned cycle rotation
 * [x] Echo cycle notifications and reminders
 * [x] Echo streak tracking
+* [x] Server-calculated streaks
 * [x] Backend persistence
 * [x] MySQL database
 * [x] Redux-based application state
@@ -2631,6 +2634,7 @@ The API is designed to maintain consistent response and error formats as additio
 ## Quality
 
 * [x] Automated tests for authentication, Spotify sessions, and playback recovery
+* [x] Automated tests for Echo cycles, streaks, and registration
 
 ---
 
@@ -2675,7 +2679,10 @@ The application uses **React, Redux Toolkit, Node.js, Express, and MySQL**, with
 ### Implemented Features
 
 * User registration, login, and JWT authentication using HttpOnly cookies
-* User profiles and persistent Echo cycles and streaks
+* User profiles
+* Server-owned Echo cycles, rotated by the server for every user at once
+* Server-calculated streaks that clients can't set
+* Database-assigned IDs for users and memories
 * Complete memory CRUD with MySQL persistence
 * Cloudinary image uploads, replacements, and deletion cleanup
 * Backend-enforced memory ownership and authorization
@@ -2685,7 +2692,7 @@ The application uses **React, Redux Toolkit, Node.js, Express, and MySQL**, with
 * Redux-based state management and loading/error handling
 * Spotify song search, account connection, and in-browser playback
 * Encrypted, persistent Spotify connections that are restored after login
-* Automated tests for authentication, memory visibility, friendships, Spotify sessions, and playback
+* Automated tests for authentication, registration, Echo cycles, streaks, memory visibility, friendships, Spotify sessions, and playback
 
 MySQL is the source of truth for persistent application data, while Redux manages frontend state. Uploaded images are stored in Cloudinary, with their URLs and public IDs saved in MySQL. Spotify refresh tokens are stored encrypted in MySQL, and access tokens are kept only in memory. Browser storage is limited to frontend-specific state and non-secret cross-tab signals.
 
