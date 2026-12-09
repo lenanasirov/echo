@@ -214,6 +214,7 @@ Tests focus on the logic where mistakes are most costly:
 * Streaks: consecutive cycles, a second post in the same cycle, restarting after a missed cycle, the effective streak, and that clients can't set streak fields
 * Friendships: requests, crossed and concurrent requests, who may accept, decline, or cancel, removal, search, and profiles
 * Friend and user routes: login required, error codes, and no email addresses in responses
+* Statistics: matching songs and artists, moods, totals, longest streak, monthly and hourly activity, time to first post, year filtering in any time zone, and that only the signed-in user's memories count
 * Registration: the database assigns the user ID, concurrent registrations get different IDs, and only the password hash is stored
 
 ---
@@ -725,6 +726,7 @@ Currently protected routes include:
 ```text
 GET   /api/auth/me
 PATCH /api/users/me
+GET   /api/users/me/stats
 GET   /api/users/search
 GET   /api/users/:username
 
@@ -988,6 +990,7 @@ server/
 │   ├── controllers/
 │   │   ├── authController.js
 │   │   ├── userController.js
+│   │   ├── userStatsController.js      # the signed-in user's statistics
 │   │   ├── friendController.js         # friends, user search, profiles
 │   │   ├── memoryController.js
 │   │   ├── echoCycleController.js
@@ -1022,6 +1025,10 @@ server/
 │   ├── services/
 │   │   ├── authService.js
 │   │   ├── userService.js
+│   │   ├── userStatsRules.js             # how each statistic is calculated
+│   │   ├── userStatsService.js           # year handling and current streak
+│   │   ├── userStatsRepository.js        # MySQL queries for statistics
+│   │   ├── userStats.js                  # the app's statistics service
 │   │   ├── memoryService.js
 │   │   ├── memoryVisibility.js           # who may see which memory
 │   │   ├── friendshipService.js          # friendship rules
@@ -1630,6 +1637,56 @@ Accepted fields: `name`, `username`, `email`, `avatar`, and `bio`. Any other fie
 * `401 Unauthorized` — Authentication is missing or invalid.
 * `500 Internal Server Error` — An unexpected server or database error occurs.
 
+### `GET /api/users/me/stats`
+
+Returns the signed-in user's own statistics. Stats are private: there is no endpoint for another user's stats, and any user ID in the request is ignored.
+
+**Authentication:** Required
+
+**Query parameters:**
+
+* `year` (optional) — a four-digit year. Every statistic then covers only memories created in that year. Without it, stats cover all time.
+
+```json
+{
+  "success": true,
+  "data": {
+    "year": null,
+    "availableYears": [2026],
+    "totals": {
+      "memories": 13,
+      "likesReceived": 2,
+      "commentsReceived": 2,
+      "cyclesPosted": 7
+    },
+    "streaks": { "current": 1, "longest": 6 },
+    "topSongs": [
+      {
+        "title": "Karma Police",
+        "artist": "Radiohead",
+        "albumArtUrl": "https://i.scdn.co/image/...",
+        "spotifyTrackId": "63OQupATfueTdZMWTxW03A",
+        "count": 3
+      }
+    ],
+    "topArtists": [{ "artist": "Radiohead", "count": 3 }],
+    "moods": [{ "mood": "😊 Happy", "count": 6 }],
+    "activity": {
+      "byMonth": [{ "month": "2026-12", "count": 7 }],
+      "byHour": [{ "hour": 0, "count": 0 }]
+    },
+    "averageMinutesToFirstPost": 194
+  }
+}
+```
+
+`byHour` always has 24 entries (hours 0–23). See [Statistics](#-statistics) for how each value is calculated.
+
+**Possible errors:**
+
+* `400 Bad Request` with `"code": "invalid_year"` — `year` is not a four-digit year.
+* `401 Unauthorized` — Authentication is missing or invalid.
+
 ### `GET /api/users/search?q=:query`
 
 Searches other users by username or name.
@@ -2212,6 +2269,24 @@ The server calculates streaks, in `server/src/services/streakRules.js`:
 * Clients can't set streaks: `PATCH /api/users/me` ignores streak fields.
 
 The frontend shows the streak returned after a post, and reloads the user when the cycle changes, so a missed cycle shows as `0` without a reload.
+
+---
+
+# 📊 Statistics
+
+`GET /api/users/me/stats` calculates each user's statistics from their own memories when it is requested, in `server/src/services/userStatsRules.js`. Nothing is stored or cached.
+
+* **Private.** Only the signed-in user's own memories count, and only they can see them. Friends' past-cycle memories are hidden even from friends, so sharing stats would reveal them.
+* **Year.** With `year`, every statistic covers memories created in that year. `availableYears` lists the years that have memories, newest first.
+* **Time zone.** Years, months and hours use the server's time zone, the same as cycle end times.
+* **Totals.** Memories, likes and comments received on them, and the number of distinct cycles posted in. Memories without a song or mood still count here.
+* **Same song.** The same Spotify track, or, for songs typed by hand, the same title and artist ignoring case and surrounding spaces. Each entry shows the details of its most recent memory.
+* **Artists.** The artist text as saved, ignoring case. Songs with several artists (`"A, B"`) count as one artist entry.
+* **Top songs and artists.** The top 5 by number of memories; ties go to the one posted most recently.
+* **Moods.** Every mood used, with its count, most used first.
+* **Streaks.** `current` is the streak as of now (see [Streaks](#streaks)), whichever year is shown. `longest` is the longest run of consecutive cycles with a post, following `previous_cycle_id`, within the chosen year.
+* **Activity.** `byMonth` lists every month of the chosen year, or every month from the first to the last memory, including months with none. `byHour` counts memories by hour of the day.
+* **Time to first post.** `averageMinutesToFirstPost` averages, over the cycles posted in, the time from the cycle's start to the user's first memory in it. It is `null` without memories.
 
 ---
 
