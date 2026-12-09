@@ -159,6 +159,20 @@ export function assertCanInteract(memory, context) {
     }
 }
 
+/**
+ * Throw unless the memory belongs to the current cycle. Memories from
+ * past cycles are kept as they were posted.
+ */
+export function assertEditableCycle(memory, currentCycleId) {
+    if (!memory || !sameId(memory.cycle_id, currentCycleId)) {
+        throw createStatusError(
+            "Memories from past cycles can't be edited.",
+            403,
+            "memory_cycle_closed"
+        );
+    }
+}
+
 const CLIENT_REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 
 /**

@@ -1,33 +1,13 @@
-function getRandomCycleEndTime(startDate = new Date()) {
-    const endDate = new Date(startDate);
+// Echo cycles are created by the server. These helpers only decide the
+// browser's reminder and notification state for the cycle it received.
 
-    // Move to the next calendar day
-    endDate.setDate(
-        endDate.getDate() + 1
-    );
+const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
 
-    const startHour = 10;
-    const endHour = 20;
+// A short pause after a cycle ends before asking the server for the next
+// one, so the request doesn't arrive just before the end time.
+const ROTATION_GRACE_MS = 2000;
 
-    const randomHour =
-        Math.floor(
-            Math.random() * (endHour - startHour)
-        ) + startHour;
-
-    const randomMinute =
-        Math.floor(Math.random() * 60);
-
-    endDate.setHours(
-        randomHour,
-        randomMinute,
-        0,
-        0
-    );
-
-    return endDate;
-}
-
-function getRandomReminderTime(startDate = new Date()) {
+function getRandomReminderTime(startDate = new Date(), random = Math.random) {
     const reminderDate = new Date(startDate);
 
     // Remind the user a few hours after the cycle starts.
@@ -36,7 +16,7 @@ function getRandomReminderTime(startDate = new Date()) {
 
     const randomHours =
         Math.floor(
-            Math.random() * (maxHours - minHours + 1)
+            random() * (maxHours - minHours + 1)
         ) + minHours;
 
     reminderDate.setHours(
@@ -46,46 +26,43 @@ function getRandomReminderTime(startDate = new Date()) {
     return reminderDate;
 }
 
-function createEchoCycle(startDate = new Date(), notificationPending = false, previousCycleId = null) { 
-    const endDate =
-        getRandomCycleEndTime(startDate);
-
-    const reminderDate =
-        getRandomReminderTime(startDate);
+/**
+ * The browser-only notification state for a cycle from the server.
+ * Keeps the stored state when it belongs to the same cycle. When the
+ * browser knew an older cycle, the new one is announced.
+ */
+function getCycleUIState(storedState, cycle, random = Math.random) {
+    if (storedState?.cycleId === cycle.id) {
+        return storedState;
+    }
 
     return {
-        id: `cycle-${startDate.getTime()}`,
-        startedAt: startDate.toISOString(),
-        endsAt: endDate.toISOString(),
-        previousCycleId,
-
+        cycleId: cycle.id,
         notificationSent: false,
-        notificationPending,
-
-        reminderAt: 
-            reminderDate.toISOString(),
+        notificationPending: Boolean(storedState?.cycleId),
+        reminderAt: getRandomReminderTime(
+            new Date(cycle.startedAt),
+            random
+        ).toISOString(),
         reminderSent: false
     };
 }
 
-function getCurrentEchoCycle(existingCycle, now = new Date()) {
-    if (!existingCycle) {
-        return createEchoCycle(now);
-    }
+/** How long to wait before asking the server for the next cycle. */
+function getDelayUntilCycleEnds(cycle, now = Date.now()) {
+    const delay =
+        new Date(cycle.endsAt).getTime() - now + ROTATION_GRACE_MS;
 
-    const endsAt =
-        new Date(existingCycle.endsAt);
+    return Math.min(Math.max(delay, ROTATION_GRACE_MS), MAX_TIMER_DELAY_MS);
+}
 
-    if (now >= endsAt) {
-        return createEchoCycle(now, true, existingCycle.id);
-    }
-
-    return existingCycle;
+function hasCycleEnded(cycle, now = Date.now()) {
+    return Boolean(cycle) && now >= new Date(cycle.endsAt).getTime();
 }
 
 export {
-    getRandomCycleEndTime,
     getRandomReminderTime,
-    createEchoCycle,
-    getCurrentEchoCycle
+    getCycleUIState,
+    getDelayUntilCycleEnds,
+    hasCycleEnded
 };

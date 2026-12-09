@@ -11,7 +11,8 @@ import friendshipService from "./services/friendships.js";
 import { createUserRouter } from "./routes/userRoutes.js";
 import { createFriendRouter } from "./routes/friendRoutes.js";
 import memoryRoutes from "./routes/memoryRoutes.js";
-import echoCycleRoutes from "./routes/echoCycleRoutes.js";
+import echoCycleService from "./services/echoCycles.js";
+import { createEchoCycleRouter } from "./routes/echoCycleRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 
 import { errorHandler } from "./middleware/errorHandler.js";
@@ -80,7 +81,7 @@ if (env.spotify.configured) {
 app.use("/api/users", createUserRouter({ friendshipService }));
 app.use("/api/friends", createFriendRouter({ friendshipService }));
 app.use("/api/memories", memoryRoutes);
-app.use("/api/echo-cycles", echoCycleRoutes);
+app.use("/api/echo-cycles", createEchoCycleRouter({ echoCycleService }));
 app.use("/api/auth", authRoutes);
 app.use("/api/spotify", createSpotifyRouter({
     config: env.spotify,

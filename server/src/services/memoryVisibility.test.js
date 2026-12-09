@@ -7,6 +7,7 @@ import {
     presentMemory,
     presentMemories,
     assertCanInteract,
+    assertEditableCycle,
     normalizeClientRequestId
 } from "./memoryVisibility.js";
 
@@ -220,5 +221,19 @@ describe("normalizeClientRequestId", () => {
                 { status: 400, code: "invalid_client_request_id" }
             );
         }
+    });
+});
+
+describe("assertEditableCycle", () => {
+    it("allows editing a memory in the current cycle", () => {
+        assert.doesNotThrow(() => assertEditableCycle(memory({ user_id: VIEWER }), CURRENT));
+    });
+
+    it("rejects editing a past-cycle memory with 403 memory_cycle_closed", () => {
+        assert.throws(
+            () => assertEditableCycle(memory({ user_id: VIEWER, cycle_id: PAST }), CURRENT),
+            { status: 403, code: "memory_cycle_closed" }
+        );
+        assert.throws(() => assertEditableCycle(undefined, CURRENT), { status: 403 });
     });
 });

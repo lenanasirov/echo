@@ -1,7 +1,7 @@
 import api from "./api";
 
-/** 
- * Convert a backend cycle object into the frontend cycle format. 
+/**
+ * Convert a backend cycle object into the frontend cycle format.
  */
 function mapCycleFromApi(cycle) {
     return {
@@ -12,27 +12,12 @@ function mapCycleFromApi(cycle) {
     };
 }
 
-export async function getEchoCycles() {
-    const response = await api.get("/echo-cycles");
+/**
+ * The current Echo cycle. The server creates and rotates cycles; the
+ * browser only reads them.
+ */
+export async function getCurrentEchoCycle() {
+    const response = await api.get("/echo-cycles/current");
 
-    return {
-        ...response,
-        data: response.data.data.map(mapCycleFromApi)
-    };
-}
-
-export async function createEchoCycle(cycleData) {
-    const payload = {
-        id: cycleData.id,
-        startedAt: cycleData.startedAt,
-        endsAt: cycleData.endsAt,
-        previousCycleId: cycleData.previousCycleId ?? null
-    };
-
-    const response = await api.post("/echo-cycles", payload);
-
-    return {
-        ...response,        
-        data: response.data.data
-    }
+    return mapCycleFromApi(response.data.data);
 }

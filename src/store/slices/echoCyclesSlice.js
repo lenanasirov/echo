@@ -1,74 +1,52 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 
 import { saveToStorage, getFromStorage } from "../../utils/storage";
+import { getCycleUIState } from "../../utils/echoCycle";
+import { getCurrentEchoCycle } from "../../services/echoCycleService";
 
-import {
-    getEchoCycles,
-    createEchoCycle
-} from "../../services/echoCycleService";
-
-import { getRandomReminderTime } from "../../utils/echoCycle";
-
-function getInitialCycleUIState() {
-    return (
-        getFromStorage("echo-cycle-ui") || {
-            cycleId: null,
-            notificationSent: false,
-            notificationPending: false,
-            reminderAt: null,
-            reminderSent: false
-        }
-    );
-}
+const CYCLE_UI_STORAGE_KEY = "echo-cycle-ui";
 
 const initialState = {
-    // The Echo Cycle itself is owned by the backend.
+    // The Echo cycle itself is owned by the backend.
     cycle: null,
 
     // Frontend-only notification/reminder state.
-    ui: getInitialCycleUIState(),
+    ui: getFromStorage(CYCLE_UI_STORAGE_KEY) || {
+        cycleId: null,
+        notificationSent: false,
+        notificationPending: false,
+        reminderAt: null,
+        reminderSent: false
+    },
 
     status: "idle",
 
     error: null
 };
 
-export const fetchEchoCycles = createAsyncThunk(
-    "echoCycle/fetchEchoCycles",
+export const fetchCurrentCycle = createAsyncThunk(
+    "echoCycle/fetchCurrentCycle",
     async (_, { rejectWithValue }) => {
         try {
-            const response = await getEchoCycles();
-
-            return response.data;
+            return await getCurrentEchoCycle();
         } catch (error) {
             return rejectWithValue(
                 error.response?.data?.message ||
                 error.message ||
-                "Failed to fetch echo cycles"
+                "Failed to load the current Echo cycle"
             );
         }
+    },
+    {
+        // One request at a time; timers, focus and mounts may all ask.
+        condition: (_, { getState }) =>
+            getState().echoCycle.status !== "loading"
     }
 );
 
-export const postEchoCycle = createAsyncThunk(
-    "echoCycle/postEchoCycle",
-    async (cycleData, { rejectWithValue }) => {
-        try {
-            const response = await createEchoCycle(cycleData);
-
-            return {
-                backendCycle: response.data,
-                frontendCycle: cycleData
-            };
-        } catch (error) {
-            return rejectWithValue(
-                error.response?.data?.message ||
-                error.message ||
-                "Failed to create echo cycle"
-            );
-        }
-    }
-);
+function saveUI(state) {
+    saveToStorage(CYCLE_UI_STORAGE_KEY, { ...state.ui });
+}
 
 const echoCyclesSlice = createSlice({
     name: "echoCycle",
@@ -76,22 +54,6 @@ const echoCyclesSlice = createSlice({
     initialState,
 
     reducers: {
-        startCycle: (state, action) => {
-            state.cycle = action.payload;
-
-            saveToStorage("echo-cycle-ui", {
-                cycleId: state.cycle.id,
-                notificationSent:
-                    state.ui.notificationSent,
-                notificationPending:
-                    state.ui.notificationPending,
-                reminderAt:
-                    state.ui.reminderAt,
-                reminderSent:
-                    state.ui.reminderSent
-            });
-        },
-
         markNotificationSent: (state) => {
             if (!state.cycle) {
                 return;
@@ -99,18 +61,7 @@ const echoCyclesSlice = createSlice({
 
             state.ui.notificationSent = true;
             state.ui.notificationPending = false;
-
-            saveToStorage("echo-cycle-ui", {
-                cycleId: state.cycle.id,
-                notificationSent:
-                    state.ui.notificationSent,
-                notificationPending:
-                    state.ui.notificationPending,
-                reminderAt:
-                    state.ui.reminderAt,
-                reminderSent:
-                    state.ui.reminderSent
-            });
+            saveUI(state);
         },
 
         markReminderSent: (state) => {
@@ -119,174 +70,33 @@ const echoCyclesSlice = createSlice({
             }
 
             state.ui.reminderSent = true;
-
-            saveToStorage("echo-cycle-ui", {
-                cycleId: state.cycle.id,
-                notificationSent:
-                    state.ui.notificationSent,
-                notificationPending:
-                    state.ui.notificationPending,
-                reminderAt:
-                    state.ui.reminderAt,
-                reminderSent:
-                    state.ui.reminderSent
-            });
+            saveUI(state);
         }
     },
 
     extraReducers: (builder) => {
         builder
-
-            // --------------------------------------------------
-            // Fetch cycles
-            // --------------------------------------------------
-
-            .addCase(fetchEchoCycles.pending, (state) => {
+            .addCase(fetchCurrentCycle.pending, (state) => {
                 state.status = "loading";
                 state.error = null;
             })
 
-            .addCase(fetchEchoCycles.fulfilled, (state, action) => {
+            .addCase(fetchCurrentCycle.fulfilled, (state, action) => {
                 state.status = "success";
                 state.error = null;
+                state.cycle = action.payload;
 
-                const latestCycle = action.payload[0];
+                const nextUI = getCycleUIState(
+                    getFromStorage(CYCLE_UI_STORAGE_KEY),
+                    action.payload
+                );
 
-                // No cycles exist in the backend.
-                // useEchoCycle will create the first one.
-                if (!latestCycle) {
-                    state.cycle = null;
-                    return;
-                }
-
-                const storedUIState =
-                    getFromStorage("echo-cycle-ui");
-
-                /*
-                 * The stored UI state belongs to the same
-                 * backend cycle.
-                 */
-                if (
-                    storedUIState &&
-                    storedUIState.cycleId === latestCycle.id
-                ) {
-                    state.ui = {
-                        cycleId: storedUIState.cycleId,
-
-                        notificationSent:
-                            storedUIState.notificationSent,
-
-                        notificationPending:
-                            storedUIState.notificationPending,
-
-                        reminderAt:
-                            storedUIState.reminderAt,
-
-                        reminderSent:
-                            storedUIState.reminderSent
-                    };
-                } else {
-                    /*
-                     * The backend has a cycle, but this browser
-                     * has no UI state for that cycle yet.
-                     */
-                    const reminderAt =
-                        getRandomReminderTime(
-                            new Date(
-                                latestCycle.startedAt
-                            )
-                        ).toISOString();
-
-                    state.ui = {
-                        cycleId: latestCycle.id,
-
-                        notificationSent: false,
-
-                        notificationPending: false,
-
-                        reminderAt,
-
-                        reminderSent: false
-                    };
-
-                    saveToStorage("echo-cycle-ui", {
-                        cycleId: latestCycle.id,
-
-                        notificationSent: false,
-
-                        notificationPending: false,
-
-                        reminderAt,
-
-                        reminderSent: false
-                    });
-                }
-
-                // The cycle itself comes only from the backend.
-                state.cycle = latestCycle;
+                state.ui = nextUI;
+                saveUI(state);
             })
 
-            .addCase(fetchEchoCycles.rejected, (state, action) => {
-                state.status = "failed";
-                state.error = action.payload;
-            })
-
-            // --------------------------------------------------
-            // Create cycle
-            // --------------------------------------------------
-
-            .addCase(postEchoCycle.pending, (state) => {
-                state.status = "loading";
-                state.error = null;
-            })
-
-            .addCase(postEchoCycle.fulfilled, (state, action) => {
-                state.status = "success";
-                state.error = null;
-
-                /*
-                 * The actual cycle comes from the backend.
-                 */
-                state.cycle = action.payload.backendCycle;
-
-                /*
-                 * Notification/reminder state remains
-                 * frontend-only.
-                 */
-                state.ui = {
-                    cycleId: state.cycle.id,
-
-                    notificationSent:
-                        action.payload.frontendCycle.notificationSent,
-
-                    notificationPending:
-                        action.payload.frontendCycle.notificationPending,
-
-                    reminderAt:
-                        action.payload.frontendCycle.reminderAt,
-
-                    reminderSent:
-                        action.payload.frontendCycle.reminderSent
-                };
-
-                saveToStorage("echo-cycle-ui", {
-                    cycleId: state.ui.cycleId,
-
-                    notificationSent:
-                        state.ui.notificationSent,
-
-                    notificationPending:
-                        state.ui.notificationPending,
-
-                    reminderAt:
-                        state.ui.reminderAt,
-
-                    reminderSent:
-                        state.ui.reminderSent
-                });
-            })
-
-            .addCase(postEchoCycle.rejected, (state, action) => {
+            .addCase(fetchCurrentCycle.rejected, (state, action) => {
+                // Keep the last known cycle so the app keeps working offline.
                 state.status = "failed";
                 state.error = action.payload;
             });
@@ -294,10 +104,8 @@ const echoCyclesSlice = createSlice({
 });
 
 export const {
-    startCycle,
     markNotificationSent,
     markReminderSent
 } = echoCyclesSlice.actions;
 
 export const echoCyclesReducer = echoCyclesSlice.reducer;
-

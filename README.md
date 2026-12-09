@@ -128,12 +128,16 @@ mysql -u root -p < server/src/db/migrations/002_server_memory_ids.sql
 
 # Databases created before friendships
 mysql -u root -p < server/src/db/migrations/003_friendships.sql
+
+# Databases created before server-owned cycles
+mysql -u root -p < server/src/db/migrations/004_server_owned_cycles.sql
 ```
 
-Migrations `002` and `003` are required:
+Migrations `002`, `003`, and `004` are required:
 
 * Without `002`, creating a memory fails because the `client_request_id` column is missing.
 * Without `003`, every memory read fails because the `friendships` table is missing.
+* Without `004`, two requests starting the next cycle at the same moment could split it in two. The migration file includes a query to check existing data first.
 
 ## 3. Configure environment variables
 
@@ -197,6 +201,7 @@ Tests focus on the logic where mistakes are most costly:
 * Spotify routes: login required on every endpoint, and the `spotify_not_configured` mode
 * Memory visibility: own, friends', non-friends', past-cycle, locked, and unlocked memories, locked previews, and like/comment access
 * Memory routes: login required on every endpoint
+* Echo cycles: end-time window, lazy rotation, one successor under concurrent requests, past-cycle edits rejected, and login required on the cycle endpoint
 * Friendships: requests, crossed and concurrent requests, who may accept, decline, or cancel, removal, search, and profiles
 * Friend and user routes: login required, error codes, and no email addresses in responses
 
@@ -458,7 +463,7 @@ Stores frontend-only Echo cycle state such as:
 * Reminder timing
 * Notification/reminder status
 
-The actual Echo cycle itself is stored in MySQL.
+The actual Echo cycle itself is created by the server and stored in MySQL.
 
 ### `echo:auth-session-changed` and `echo:spotify-connection-changed`
 
@@ -985,7 +990,8 @@ server/
 │   │   └── migrations/
 │   │       ├── 001_spotify_user_connections.sql
 │   │       ├── 002_server_memory_ids.sql
-│   │       └── 003_friendships.sql
+│   │       ├── 003_friendships.sql
+│   │       └── 004_server_owned_cycles.sql
 │   │
 │   ├── middleware/
 │   │   ├── authMiddleware.js
@@ -1008,7 +1014,9 @@ server/
 │   │   ├── friendshipService.js          # friendship rules
 │   │   ├── friendshipRepository.js       # MySQL queries for friendships
 │   │   ├── friendships.js                # the app's friendship service
-│   │   ├── echoCycleService.js
+│   │   ├── echoCycleService.js           # cycle rotation rules
+│   │   ├── echoCycleRepository.js        # MySQL queries and rotation lock
+│   │   ├── echoCycles.js                 # the app's cycle service
 │   │   ├── cloudinaryService.js
 │   │   ├── spotifyService.js             # song search
 │   │   ├── spotifyOAuthService.js        # connect + PKCE
@@ -1223,7 +1231,9 @@ Represents the recurring Echo cycles during which users can create memories.
 | `previous_cycle_id` | Reference to the previous Echo cycle |
 | `created_at`        | Cycle creation timestamp             |
 
-Each cycle can reference its previous cycle through `previous_cycle_id`, allowing the application to maintain cycle continuity and calculate streaks.
+Each cycle can reference its previous cycle through `previous_cycle_id`, allowing the application to maintain cycle continuity and calculate streaks. `previous_cycle_id` is unique, so a cycle has at most one successor.
+
+Cycles are created only by the server; see [Echo Cycles](#-echo-cycles).
 
 ---
 
@@ -1806,7 +1816,7 @@ Updates an existing memory.
 
 **Authentication:** Required
 
-The authenticated user must own the memory.
+The authenticated user must own the memory, and it must belong to the current cycle. Editing a past-cycle memory returns `403` with `"code": "memory_cycle_closed"`.
 
 Memory updates accept `multipart/form-data`, allowing memory metadata and an optional image file to be submitted together.
 
@@ -2125,19 +2135,35 @@ The memory owner does not automatically receive permission to edit or delete com
 
 # 🔄 Echo Cycles
 
-### `GET /api/echo-cycles`
+Echo cycles are created and rotated only by the server, in `server/src/services/echoCycleService.js`.
 
-Retrieves all Echo cycles.
+* **Lazy rotation.** The first request after the current cycle ends creates the next one. No scheduled job is needed.
+* **Timing.** A new cycle starts when it is created and ends at a random time between 10:00 and 20:00 (server time) on the next day.
+* **One successor per cycle.** Rotation runs under a MySQL named lock (`GET_LOCK`), and `previous_cycle_id` is unique, so requests arriving at the same moment share one new cycle.
+* **Memories follow the server.** New memories are always saved in the current cycle; any `cycleId` sent by the client is ignored. Memories from past cycles can't be edited (`403` with `"code": "memory_cycle_closed"`).
+* **Memory visibility** uses the same current cycle.
 
-Cycles are returned in descending order by `started_at`.
+### `GET /api/echo-cycles/current`
 
-### `POST /api/echo-cycles`
+Returns the current cycle, creating the first or the next cycle when needed.
 
-Creates a new Echo cycle.
+**Authentication:** Required
 
-`previousCycleId` is optional and is stored as `NULL` when not provided.
+```json
+{
+  "success": true,
+  "data": {
+    "id": "cycle-1796830324538",
+    "started_at": "2026-12-09T15:32:04.538Z",
+    "ends_at": "2026-12-10T10:34:00.000Z",
+    "previous_cycle_id": "cycle-1796741631266"
+  }
+}
+```
 
-The service converts supplied timestamps into MySQL-compatible timestamp values before storing them.
+The frontend asks for the current cycle when the app starts, when the known cycle ends, and when the user returns to a tab whose cycle has ended. Reminders and new-cycle notifications stay in the browser (`echo-cycle-ui`).
+
+There is no endpoint to create or list cycles.
 
 ---
 
@@ -2345,7 +2371,7 @@ The backend decides which memories each user may see. The rules live in `server/
 
 * Friends are users with an accepted friendship. Pending requests don't share memories.
 * Removing a friend hides that friend's memories from both users immediately.
-* The current cycle is the most recent Echo cycle by start time.
+* The current cycle is the server's current cycle; see [Echo Cycles](#-echo-cycles).
 * Hidden memories are left out of lists and return `404 Not Found` everywhere, so their existence is not revealed.
 * Locked memories appear only as a minimal preview (author, mood, created time). Liking or commenting on them returns `403 Forbidden` with `"code": "memory_locked"`.
 * The frontend renders the `locked` flag it receives. `src/utils/memoryAccess.js` only controls UI behavior, such as whether the Edit button is shown.
