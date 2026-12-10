@@ -1,6 +1,6 @@
 import { useSelector, useDispatch } from "react-redux";
 import { FiEdit2 } from "react-icons/fi";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useEffect, useContext, useState } from "react";
 
 import MemoryGrid from "../components/memory/MemoryGrid";
@@ -9,6 +9,9 @@ import { isMemoryOwner } from "../utils/memoryUtils";
 import { fetchMemories } from "../store/slices/memoriesSlice";
 import { fetchFriends } from "../store/slices/friendsSlice";
 import SpotifyPlayerContext from "../components/spotify/SpotifyPlayerContext";
+import StatsSection from "../components/stats/StatsSection";
+import ProfileTabs from "../components/profile/ProfileTabs";
+import { useMyStats } from "../hooks/useMyStats";
 
 function SpotifyIcon() {
   return (
@@ -87,11 +90,18 @@ function Profile() {
     (memory) => isMemoryOwner(memory, user)
   );
 
-  // Calculate the total number of likes received
-  const totalLikes = userMemories.reduce(
-      (total, memory) => total + (memory.likes || 0),
-      0
-  );
+  // The counts come from the server, so they cover every memory, not
+  // only the ones loaded on this page.
+  const statsState = useMyStats();
+  const allTimeTotals = statsState.allTime?.totals;
+
+  // Echoes is the default tab; ?tab=stats opens Stats, so a reload or
+  // the back button keeps it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get("tab") === "stats" ? "stats" : "echoes";
+  const handleTabChange = (tab) => {
+      setSearchParams(tab === "stats" ? { tab: "stats" } : {}, { replace: true });
+  };
 
   if (!user) {
     return null;
@@ -343,7 +353,7 @@ function Profile() {
                   {/* Memories */}
                   <div>
                       <p className="font-bold text-xl">
-                          {userMemories.length}
+                          {allTimeTotals ? allTimeTotals.memories : "–"}
                       </p>
 
                       <span className="text-zinc-400 text-sm">
@@ -354,7 +364,7 @@ function Profile() {
                   {/* Likes */}
                   <div>
                       <p className="font-bold text-xl">
-                          {totalLikes}
+                          {allTimeTotals ? allTimeTotals.likesReceived : "–"}
                       </p>
 
                       <span className="text-zinc-400 text-sm">
@@ -379,28 +389,29 @@ function Profile() {
 
           </div>
 
-          {/* Memories */}
-          <div
-            className="
-              mt-12
-            "
-          >
+          {/* Echoes and Stats */}
+          <div className="mt-10">
+              <ProfileTabs
+                  tabs={[
+                      { id: "echoes", label: "Echoes" },
+                      { id: "stats", label: "Stats" }
+                  ]}
+                  activeTab={activeTab}
+                  onChange={handleTabChange}
+              />
 
-            <h2
-              className="
-                mb-6
-                text-2xl
-                font-bold
-              "
-            >
-              Echoes
-            </h2>
-
-
-            <MemoryGrid
-                memories={userMemories}
-            />
-
+              <div
+                  id={`profile-panel-${activeTab}`}
+                  role="tabpanel"
+                  aria-labelledby={`profile-tab-${activeTab}`}
+                  className="mt-6"
+              >
+                  {activeTab === "stats" ? (
+                      <StatsSection statsState={statsState} />
+                  ) : (
+                      <MemoryGrid memories={userMemories} />
+                  )}
+              </div>
           </div>
 
         </div>

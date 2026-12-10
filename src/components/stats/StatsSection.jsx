@@ -1,0 +1,263 @@
+import { useState } from "react";
+import { FiMusic } from "react-icons/fi";
+
+import ColumnChart from "./ColumnChart";
+import MeterList from "./MeterList";
+import {
+    formatDuration,
+    formatHour,
+    formatHourRange,
+    formatMonth,
+    spansSeveralYears
+} from "../../utils/stats";
+
+const cardClass = "rounded-3xl border border-white/10 bg-[#15151D] p-6";
+
+function Card({ title, subtitle, children, className = "" }) {
+    return (
+        <section className={`${cardClass} ${className}`}>
+            <h3 className="text-base font-semibold text-white">{title}</h3>
+            {subtitle && <p className="mt-0.5 text-xs text-zinc-500">{subtitle}</p>}
+            <div className="mt-5">{children}</div>
+        </section>
+    );
+}
+
+function StatTile({ label, value, hint }) {
+    return (
+        <div className="rounded-2xl border border-white/10 bg-[#15151D] p-4">
+            <p className="text-xs text-zinc-400">{label}</p>
+            <p className="mt-1 text-2xl font-semibold text-white">{value}</p>
+            {hint && <p className="mt-0.5 text-xs text-zinc-500">{hint}</p>}
+        </div>
+    );
+}
+
+function AlbumArt({ url }) {
+    if (!url) {
+        return (
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/5 text-zinc-500" aria-hidden="true">
+                <FiMusic />
+            </div>
+        );
+    }
+
+    return <img src={url} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" loading="lazy" />;
+}
+
+function StatsSkeleton() {
+    return (
+        <div className="animate-pulse space-y-4" aria-hidden="true">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {Array.from({ length: 6 }, (_, index) => (
+                    <div key={index} className="h-24 rounded-2xl bg-white/5" />
+                ))}
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+                <div className="h-64 rounded-3xl bg-white/5" />
+                <div className="h-64 rounded-3xl bg-white/5" />
+            </div>
+        </div>
+    );
+}
+
+function ViewSwitch({ showTable, onChange }) {
+    const option = (label, value) => (
+        <button
+            type="button"
+            onClick={() => onChange(value)}
+            aria-pressed={showTable === value}
+            className={`rounded-full px-3 py-1 text-sm transition ${
+                showTable === value ? "bg-white/10 text-white" : "text-zinc-400 hover:text-white"
+            }`}
+        >
+            {label}
+        </button>
+    );
+
+    return (
+        <div className="flex rounded-full border border-white/10 bg-white/5 p-0.5" role="group" aria-label="Show stats as">
+            {option("Charts", false)}
+            {option("Table", true)}
+        </div>
+    );
+}
+
+/**
+ * The signed-in user's statistics, shown in Profile's Stats tab (issue
+ * #37). Everything is calculated by the server; see useMyStats.
+ */
+function StatsSection({ statsState }) {
+    const [showTable, setShowTable] = useState(false);
+    const { year, setYear, retry, allTime, stats, isRefreshing, status, error } = statsState;
+
+    let content;
+
+    if (allTime && allTime.totals.memories === 0) {
+        content = (
+            // Echoes below already offers to create one, so this only explains.
+            <div className={`${cardClass} py-10 text-center`}>
+                <p className="text-lg font-semibold text-white">No stats yet</p>
+                <p className="mx-auto mt-2 max-w-sm text-sm text-zinc-400">
+                    Your top songs, moods and streaks will appear here after your first Echo.
+                </p>
+            </div>
+        );
+    } else if (status === "error" && !stats) {
+        content = (
+            <div className={`${cardClass} py-10 text-center`} role="alert">
+                <p className="text-sm text-red-400">{error}</p>
+                <button
+                    type="button"
+                    onClick={retry}
+                    className="mt-4 rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm text-zinc-300 transition hover:border-purple-500 hover:text-white"
+                >
+                    Try again
+                </button>
+            </div>
+        );
+    } else if (!stats) {
+        content = <StatsSkeleton />;
+    } else {
+        const severalYears = spansSeveralYears(stats.activity.byMonth);
+        const monthColumns = stats.activity.byMonth.map(({ month, count }, index, months) => ({
+            key: month,
+            label: formatMonth(month, { withYear: true }),
+            // Every month fits up to 12; past that, label every third.
+            axisLabel: months.length <= 12 || index % 3 === 0
+                ? formatMonth(month) + (severalYears && month.endsWith("-01") ? ` '${month.slice(2, 4)}` : "")
+                : null,
+            count
+        }));
+        const hourColumns = stats.activity.byHour.map(({ hour, count }) => ({
+            key: hour,
+            label: formatHourRange(hour),
+            axisLabel: hour % 6 === 0 ? formatHour(hour) : null,
+            count
+        }));
+        const period = stats.year === null ? "All time" : String(stats.year);
+
+        content = (
+            <div
+                className={`space-y-4 transition-opacity ${isRefreshing ? "opacity-50" : ""}`}
+                aria-busy={isRefreshing}
+            >
+                {status === "error" && (
+                    <p className="text-sm text-red-400" role="alert">
+                        {error}{" "}
+                        <button type="button" onClick={retry} className="underline hover:text-red-300">
+                            Try again
+                        </button>
+                    </p>
+                )}
+
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    <StatTile label="Memories" value={stats.totals.memories} />
+                    <StatTile label="Cycles posted in" value={stats.totals.cyclesPosted} />
+                    <StatTile label="Likes received" value={stats.totals.likesReceived} />
+                    <StatTile label="Comments received" value={stats.totals.commentsReceived} />
+                    <StatTile
+                        label="Longest streak"
+                        value={stats.streaks.longest}
+                        hint={`Current: ${stats.streaks.current}`}
+                    />
+                    <StatTile
+                        label="Time to first post"
+                        value={formatDuration(stats.averageMinutesToFirstPost)}
+                        hint="Average, after a cycle opens"
+                    />
+                </div>
+
+                <div className="grid gap-4 md:grid-cols-2">
+                    <Card title="Top songs" subtitle={period}>
+                        <MeterList
+                            title="Top songs"
+                            emptyText="No songs yet."
+                            items={stats.topSongs.map((song) => ({
+                                key: song.spotifyTrackId ?? `${song.title}\n${song.artist}`,
+                                name: song.title,
+                                detail: song.artist,
+                                leading: <AlbumArt url={song.albumArtUrl} />,
+                                count: song.count
+                            }))}
+                        />
+                    </Card>
+
+                    <Card title="Top artists" subtitle={period}>
+                        <MeterList
+                            title="Top artists"
+                            emptyText="No artists yet."
+                            items={stats.topArtists.map((artist) => ({
+                                key: artist.artist.toLowerCase(),
+                                name: artist.artist,
+                                count: artist.count
+                            }))}
+                        />
+                    </Card>
+                </div>
+
+                <Card title="Moods" subtitle={period}>
+                    <MeterList
+                        title="Moods"
+                        emptyText="No moods yet."
+                        items={stats.moods.map((mood) => ({
+                            key: mood.mood,
+                            name: mood.mood,
+                            count: mood.count
+                        }))}
+                    />
+                </Card>
+
+                <div className="grid gap-4 md:grid-cols-2">
+                    <Card title="Memories per month" subtitle={period}>
+                        <ColumnChart
+                            title="Memories per month"
+                            labelHeading="Month"
+                            columns={monthColumns}
+                            showTable={showTable}
+                        />
+                    </Card>
+
+                    <Card title="Memories by time of day" subtitle={`${period} · server time`}>
+                        <ColumnChart
+                            title="Memories by time of day"
+                            labelHeading="Hour"
+                            columns={hourColumns}
+                            showTable={showTable}
+                        />
+                    </Card>
+                </div>
+            </div>
+        );
+    }
+
+    const years = allTime?.availableYears ?? [];
+    const hasStats = !(allTime && allTime.totals.memories === 0);
+
+    return (
+        <div>
+            {hasStats && (
+                <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
+                    <label className="sr-only" htmlFor="stats-year">Period</label>
+                    <select
+                        id="stats-year"
+                        value={year === null ? "" : String(year)}
+                        onChange={(event) => setYear(event.target.value === "" ? null : Number(event.target.value))}
+                        className="rounded-full border border-white/10 bg-[#15151D] px-4 py-1.5 text-sm text-white outline-none transition focus:border-purple-500"
+                    >
+                        <option value="">All time</option>
+                        {years.map((option) => (
+                            <option key={option} value={option}>{option}</option>
+                        ))}
+                    </select>
+
+                    <ViewSwitch showTable={showTable} onChange={setShowTable} />
+                </div>
+            )}
+
+            {content}
+        </div>
+    );
+}
+
+export default StatsSection;

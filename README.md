@@ -2288,6 +2288,17 @@ The frontend shows the streak returned after a post, and reloads the user when t
 * **Activity.** `byMonth` lists every month of the chosen year, or every month from the first to the last memory, including months with none. `byHour` counts memories by hour of the day.
 * **Time to first post.** `averageMinutesToFirstPost` averages, over the cycles posted in, the time from the cycle's start to the user's first memory in it. It is `null` without memories.
 
+## On Profile
+
+Profile has two tabs under the profile card: **Echoes** (the default) and **Stats** (`/profile?tab=stats`, so a reload or the back button keeps it). The Stats tab is built from `src/components/stats/` and loaded by `src/hooks/useMyStats.js`.
+
+* **Profile counts.** The Memories and Likes counts in the profile card come from the all-time statistics, so they cover every memory, not only the ones loaded on the page.
+* **Year selector.** "All time" or a year that has memories. Each year is loaded once per visit; while a new year loads, the previous one stays shown, faded.
+* **Tiles.** Memories, cycles posted in, likes and comments received, longest streak (with the current one), and the average time to first post.
+* **Lists.** Top songs (with album art), top artists, and moods, each with a bar and its count.
+* **Charts.** Memories per month and by hour of the day, in Echo's purple. Each column shows its value on hover or keyboard focus, and the **Table** switch shows every chart as a table.
+* **States.** A loading placeholder, an error with **Try again**, and a short note for users with no memories yet.
+
 ---
 
 # 🎵 Spotify
@@ -2699,6 +2710,7 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] User search by name or username
 * [x] Public profiles with friend status and friend count
 * [x] Friends-only Feed
+* [x] Personal music statistics on Profile
 * [ ] Social/OAuth authentication
 
 ## Spotify Integration
@@ -2718,13 +2730,13 @@ The API is designed to maintain consistent response and error formats as additio
 
 * [x] Automated tests for authentication, Spotify sessions, and playback recovery
 * [x] Automated tests for Echo cycles, streaks, and registration
+* [x] Automated tests for statistics
 
 ---
 
 # 🔮 Planned Features
 
 * [ ] Advanced friend interactions
-* [ ] Personal music statistics
 * [ ] Yearly "Sound Journey" recap
 * [ ] React Native mobile application
 
@@ -2771,18 +2783,18 @@ The application uses **React, Redux Toolkit, Node.js, Express, and MySQL**, with
 * Backend-enforced memory ownership and authorization
 * Backend-enforced memory visibility, with locked previews until the viewer posts
 * Friends: requests, user search, public profiles, and a friends-only Feed
+* Personal music statistics on Profile: top songs, artists and moods, streaks, and activity by month and hour
 * Persistent likes, comments, and interaction counts
 * Redux-based state management and loading/error handling
 * Spotify song search, account connection, and in-browser playback
 * Encrypted, persistent Spotify connections that are restored after login
-* Automated tests for authentication, registration, Echo cycles, streaks, memory visibility, friendships, Spotify sessions, and playback
+* Automated tests for authentication, registration, Echo cycles, streaks, statistics, memory visibility, friendships, Spotify sessions, and playback
 
 MySQL is the source of truth for persistent application data, while Redux manages frontend state. Uploaded images are stored in Cloudinary, with their URLs and public IDs saved in MySQL. Spotify refresh tokens are stored encrypted in MySQL, and access tokens are kept only in memory. Browser storage is limited to frontend-specific state and non-secret cross-tab signals.
 
 ### Planned Features
 
 * Advanced friend interactions
-* Personal music statistics
 * Yearly *Sound Journey* recap
 * React Native mobile application
 
