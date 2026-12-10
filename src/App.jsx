@@ -20,6 +20,7 @@ import EchoNotification from "./components/echo/EchoNotification";
 import SpotifyCallback from "./pages/SpotifyCallback";
 import Friends from "./pages/Friends";
 import PublicProfile from "./pages/PublicProfile";
+import SoundJourney from "./pages/SoundJourney";
 
 function App() {
   useEchoCycle();
@@ -56,6 +57,9 @@ function App() {
                 <Route path="/friends" element={<Friends />} />
                 <Route path="/u/:username" element={<PublicProfile />} />
               </Route>
+
+              {/* Full screen, without the app's navigation */}
+              <Route path="/recap/:year" element={<SoundJourney />} />
             </Route>
 
 
