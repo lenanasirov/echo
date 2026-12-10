@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { createUserStatsService, parseYear } from "./userStatsService.js";
+import { createUserStatsService, parseRequiredYear, parseYear } from "./userStatsService.js";
 
 const currentCycle = { id: "cycle-3", previous_cycle_id: "cycle-2" };
 
@@ -48,7 +48,8 @@ function createService({ streaks = {} } = {}) {
         },
         echoCycleService: {
             getCurrentCycle: async () => currentCycle
-        }
+        },
+        now: () => new Date(2026, 11, 10)
     });
 
     return { service, requestedUsers };
@@ -67,6 +68,16 @@ describe("parseYear", () => {
     it("rejects anything else with 400 invalid_year", () => {
         for (const value of ["26", "20266", "2026.5", "abc", " 2026", ["2026", "2025"]]) {
             assert.throws(() => parseYear(value), { status: 400, code: "invalid_year" }, String(value));
+        }
+    });
+});
+
+describe("parseRequiredYear", () => {
+    it("requires a four-digit year", () => {
+        assert.equal(parseRequiredYear("2026"), 2026);
+
+        for (const value of [undefined, "", "26", "abc"]) {
+            assert.throws(() => parseRequiredYear(value), { status: 400, code: "invalid_year" }, String(value));
         }
     });
 });
@@ -114,6 +125,29 @@ describe("createUserStatsService", () => {
         const { service, requestedUsers } = createService();
 
         await assert.rejects(service.getStats(1, { year: "last" }), { status: 400, code: "invalid_year" });
+        assert.deepEqual(requestedUsers, []);
+    });
+});
+
+describe("getRecap", () => {
+    it("returns only the signed-in user's recap for the year", async () => {
+        const { service, requestedUsers } = createService();
+
+        const recap = await service.getRecap(1, { year: "2026" });
+
+        assert.deepEqual(requestedUsers, [1]);
+        assert.equal(recap.year, 2026);
+        assert.equal(recap.totals.memories, 1);
+        assert.equal(recap.firstMemory.title, "Mine");
+        // The service's clock says December 2026, so 2026 isn't over.
+        assert.equal(recap.isComplete, false);
+    });
+
+    it("rejects a missing or invalid year before reading anything", async () => {
+        const { service, requestedUsers } = createService();
+
+        await assert.rejects(service.getRecap(1, {}), { status: 400, code: "invalid_year" });
+        await assert.rejects(service.getRecap(1, { year: "last" }), { status: 400, code: "invalid_year" });
         assert.deepEqual(requestedUsers, []);
     });
 });

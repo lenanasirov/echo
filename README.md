@@ -215,6 +215,7 @@ Tests focus on the logic where mistakes are most costly:
 * Friendships: requests, crossed and concurrent requests, who may accept, decline, or cancel, removal, search, and profiles
 * Friend and user routes: login required, error codes, and no email addresses in responses
 * Statistics: matching songs and artists, moods, totals, longest streak, monthly and hourly activity, time to first post, year filtering in any time zone, and that only the signed-in user's memories count
+* Sound Journey recap: first and last memory, each month's mood, parts of the day, the most-liked memory, whether the year has ended, and a required `year`
 * Registration: the database assigns the user ID, concurrent registrations get different IDs, and only the password hash is stored
 
 ---
@@ -727,6 +728,7 @@ Currently protected routes include:
 GET   /api/auth/me
 PATCH /api/users/me
 GET   /api/users/me/stats
+GET   /api/users/me/recap
 GET   /api/users/search
 GET   /api/users/:username
 
@@ -990,7 +992,7 @@ server/
 │   ├── controllers/
 │   │   ├── authController.js
 │   │   ├── userController.js
-│   │   ├── userStatsController.js      # the signed-in user's statistics
+│   │   ├── userStatsController.js      # the signed-in user's stats and recap
 │   │   ├── friendController.js         # friends, user search, profiles
 │   │   ├── memoryController.js
 │   │   ├── echoCycleController.js
@@ -1026,7 +1028,8 @@ server/
 │   │   ├── authService.js
 │   │   ├── userService.js
 │   │   ├── userStatsRules.js             # how each statistic is calculated
-│   │   ├── userStatsService.js           # year handling and current streak
+│   │   ├── recapRules.js                 # the yearly Sound Journey recap
+│   │   ├── userStatsService.js           # stats and recap, year handling
 │   │   ├── userStatsRepository.js        # MySQL queries for statistics
 │   │   ├── userStats.js                  # the app's statistics service
 │   │   ├── memoryService.js
@@ -1685,6 +1688,48 @@ Returns the signed-in user's own statistics. Stats are private: there is no endp
 **Possible errors:**
 
 * `400 Bad Request` with `"code": "invalid_year"` — `year` is not a four-digit year.
+* `401 Unauthorized` — Authentication is missing or invalid.
+
+### `GET /api/users/me/recap?year=:year`
+
+Returns the signed-in user's Sound Journey for one calendar year: the highlights of their year in Echo. Like stats, it is private and built from the same rules (see [Statistics](#-statistics)).
+
+**Authentication:** Required
+
+**Query parameters:**
+
+* `year` (required) — a four-digit year.
+
+```json
+{
+  "success": true,
+  "data": {
+    "year": 2026,
+    "isComplete": false,
+    "totals": { "memories": 14, "likesReceived": 3, "commentsReceived": 2, "cyclesPosted": 8 },
+    "longestStreak": 6,
+    "topSong": { "title": "Great Expectation", "artist": "SIENNA SPIRO", "albumArtUrl": "https://...", "spotifyTrackId": "7ujApz6iFP3PmKIDGcaGbe", "count": 3 },
+    "topArtist": { "artist": "SIENNA SPIRO", "count": 3 },
+    "firstMemory": { "id": 1, "createdAt": "2026-10-23T10:41:41.242Z", "title": "...", "artist": "...", "albumArtUrl": "...", "spotifyTrackId": "...", "mood": "🌙 Nostalgic", "imageUrl": "...", "likes": 0 },
+    "lastMemory": { "id": 2, "createdAt": "2026-12-10T12:18:10.785Z", "...": "same fields as firstMemory" },
+    "moodByMonth": [{ "month": "2026-01", "mood": null, "count": 0 }],
+    "partsOfDay": [{ "part": "morning", "count": 0 }],
+    "topPartOfDay": { "part": "evening", "count": 9 },
+    "mostLikedMemory": { "id": 2, "likes": 1, "...": "same fields as firstMemory" }
+  }
+}
+```
+
+* `isComplete` is `false` until the year has ended, so the current year reads as "so far".
+* `firstMemory` and `lastMemory` are the year's first and last memories, with or without a song.
+* `moodByMonth` has all 12 months; each month's most common mood, ties going to the mood used most recently, or `null`.
+* `partsOfDay` counts memories by part of the day in the server's time zone: morning 05–12, afternoon 12–17, evening 17–22, night 22–05. `topPartOfDay` has the most, ties going to the part of the most recent memory.
+* `mostLikedMemory` has the most likes, ties going to the most recent. It is `null` when no memory that year has a like.
+* `topSong`, `topArtist`, `firstMemory`, `lastMemory` and `topPartOfDay` are `null` for a year without memories.
+
+**Possible errors:**
+
+* `400 Bad Request` with `"code": "invalid_year"` — `year` is missing or not a four-digit year.
 * `401 Unauthorized` — Authentication is missing or invalid.
 
 ### `GET /api/users/search?q=:query`

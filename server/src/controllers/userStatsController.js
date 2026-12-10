@@ -1,11 +1,27 @@
-// Handler for the signed-in user's statistics. The user always comes from
-// req.user.id, set by authenticate, never from the request.
+// Handlers for the signed-in user's statistics and yearly recap. The
+// user always comes from req.user.id, set by authenticate, never from
+// the request.
 
 export function createUserStatsController(userStatsService) {
     return {
         async getMyStats(req, res, next) {
             try {
                 const data = await userStatsService.getStats(req.user.id, {
+                    year: req.query.year
+                });
+
+                res.json({
+                    success: true,
+                    data
+                });
+            } catch (error) {
+                next(error);
+            }
+        },
+
+        async getMyRecap(req, res, next) {
+            try {
+                const data = await userStatsService.getRecap(req.user.id, {
                     year: req.query.year
                 });
 

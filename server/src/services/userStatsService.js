@@ -1,4 +1,5 @@
 import { calculateStats } from "./userStatsRules.js";
+import { calculateRecap } from "./recapRules.js";
 import { getEffectiveStreak } from "./streakRules.js";
 
 function createStatusError(message, status, code) {
@@ -24,7 +25,18 @@ export function parseYear(value) {
     return Number(value);
 }
 
-export function createUserStatsService({ repository, echoCycleService }) {
+/** Reads a `year` query value that must be given: a four-digit year. */
+export function parseRequiredYear(value) {
+    const year = parseYear(value);
+
+    if (year === null) {
+        throw createStatusError("Year is required.", 400, "invalid_year");
+    }
+
+    return year;
+}
+
+export function createUserStatsService({ repository, echoCycleService, now = () => new Date() }) {
     if (!repository || !echoCycleService) {
         throw new Error("A stats repository and an echo cycle service are required.");
     }
@@ -50,6 +62,14 @@ export function createUserStatsService({ repository, echoCycleService }) {
                     longest: longestStreak
                 }
             };
+        },
+
+        /** The signed-in user's Sound Journey for one calendar year (#41). */
+        async getRecap(userId, { year: yearValue } = {}) {
+            const year = parseRequiredYear(yearValue);
+            const memories = await repository.findMemories(userId);
+
+            return calculateRecap(memories, { year, now: now() });
         }
     };
 }
