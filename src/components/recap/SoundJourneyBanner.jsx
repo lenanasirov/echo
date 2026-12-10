@@ -6,6 +6,7 @@ import { FiX } from "react-icons/fi";
 import { getFromStorage, saveToStorage } from "../../utils/storage";
 import { useRecaps } from "../../hooks/useRecaps";
 import { getFeedBannerKey, getFeedBannerState } from "../../utils/recap";
+import RecordDisc from "./RecordDisc";
 
 // The banner's record. On the reveal it spins and pulses on four beats,
 // and each beat sends musical notes flying out of it in a wave. Times in
@@ -55,31 +56,20 @@ const NOTES = BEATS.flatMap((beat, beatIndex) => Array.from({ length: NOTES_PER_
 
 function Record({ animate }) {
     return (
-        <motion.span
-            className="absolute inset-0 rounded-full shadow-lg shadow-black/50 ring-1 ring-white/15"
-            style={{ background: "repeating-radial-gradient(circle, #121218 0 1.5px, #23232d 1.5px 3px)" }}
+        <RecordDisc
             animate={animate ? { rotate: [0, 1080], scale: PULSE.values } : undefined}
             transition={{
                 rotate: { duration: REVEAL, ease: [0.3, 0, 0.3, 1] },
                 scale: { duration: REVEAL, times: PULSE.times, ease: "easeOut" }
             }}
-        >
-            {/* A glint turns with the record, so the spin is visible (the
-                grooves look the same at every angle). */}
-            <span
-                className="absolute inset-0 rounded-full"
-                style={{ background: "conic-gradient(transparent 0 15%, rgba(255,255,255,0.18) 22%, transparent 30% 65%, rgba(255,255,255,0.12) 72%, transparent 80%)" }}
-            />
-            <span className="absolute inset-[32%] rounded-full bg-linear-to-br from-purple-500 to-pink-500" />
-            <span className="absolute left-1/2 top-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#0B0B10]" />
-        </motion.span>
+        />
     );
 }
 
 // A strip from the record's centre to the right edge of the banner's
 // content (100cqw is the content's width; the record's centre is 32px
-// in on phones, 36px wider). Each note rides a full-width track across it, so a track's x in %
-// is how far along the banner the note is, whatever the banner's width.
+// in on phones, 36px wider). Each note rides a full-width track across
+// it, so a track's x in % is how far along the banner the note is, whatever the banner's width.
 // The tracks themselves would stick out past the banner, so the strip
 // clips sideways.
 function FlyingNotes() {

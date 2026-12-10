@@ -5,6 +5,7 @@ import { FiChevronRight, FiMusic } from "react-icons/fi";
 import { useAuth } from "../../hooks/useAuth";
 import { useRecaps } from "../../hooks/useRecaps";
 import { getRecapYear } from "../../utils/recap";
+import RecordDisc from "../recap/RecordDisc";
 import ColumnChart from "./ColumnChart";
 import MeterList from "./MeterList";
 import {
@@ -49,11 +50,14 @@ function AlbumArt({ url }) {
     return <img src={url} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" loading="lazy" />;
 }
 
-const journeyIcon = (
-    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-purple-500 to-pink-500 text-2xl" aria-hidden="true">
-        🎧
-    </span>
-);
+// The same record as the Feed banner. On the link, it turns on hover.
+function JourneyRecord({ spinOnHover = false }) {
+    return (
+        <span className="relative h-12 w-12 shrink-0">
+            <RecordDisc className={spinOnHover ? "transition-transform duration-700 group-hover:rotate-180" : ""} />
+        </span>
+    );
+}
 
 // Opens the yearly Sound Journey (/recap/:year, issue #41) once it is
 // released on December 1; before that, says when it unlocks.
@@ -61,10 +65,10 @@ function SoundJourneyCard({ recap }) {
     if (!recap.released) {
         return (
             <div className="flex items-center gap-4 rounded-3xl border border-white/10 bg-[#15151D] p-5">
-                <span className="opacity-60">{journeyIcon}</span>
+                <span className="opacity-60"><JourneyRecord /></span>
                 <span className="min-w-0 flex-1">
                     <span className="block font-semibold text-white">
-                        Your {recap.year} Sound Journey unlocks on December 1
+                        Your {recap.year} Sound Journey unlocks on December 1, {recap.year}
                     </span>
                     <span className="block text-sm text-zinc-400">
                         Keep posting: every Echo this year will be part of it
@@ -79,7 +83,7 @@ function SoundJourneyCard({ recap }) {
             to={`/recap/${recap.year}`}
             className="group flex items-center gap-4 rounded-3xl border border-purple-500/30 bg-linear-to-r from-purple-500/15 via-pink-500/10 to-transparent p-5 transition hover:border-purple-400"
         >
-            {journeyIcon}
+            <JourneyRecord spinOnHover />
             <span className="min-w-0 flex-1">
                 <span className="block font-semibold text-white">
                     Your {recap.year} Sound Journey{recap.isComplete ? "" : " so far"}

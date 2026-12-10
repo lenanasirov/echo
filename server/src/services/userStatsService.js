@@ -74,7 +74,7 @@ export function createUserStatsService({ repository, echoCycleService, now = () 
 
             if (!getRecapRelease(year, currentTime).released) {
                 throw createStatusError(
-                    `Your ${year} Sound Journey unlocks on December 1.`,
+                    `Your ${year} Sound Journey unlocks on December 1, ${year}.`,
                     403,
                     "recap_not_ready"
                 );

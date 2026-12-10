@@ -2367,7 +2367,7 @@ Profile has two tabs under the profile card: **Echoes** (the default) and **Stat
 * **Tiles.** Memories, cycles posted in, likes and comments received, longest streak (with the current one), and the average time to first post.
 * **Lists.** Top songs (with album art), top artists, and moods, each with a bar and its count.
 * **Charts.** Memories per month and by hour of the day, in Echo's purple. Each column shows its value on hover or keyboard focus, and the **Table** switch shows every chart as a table.
-* **Sound Journey.** A card at the top opens the yearly recap for the year shown, or for "All time" the latest year with memories. Before December 1 it only says when the recap unlocks. See [Sound Journey](#-sound-journey).
+* **Sound Journey.** A card at the top, with the same record as the Feed banner, opens the yearly recap for the year shown, or for "All time" the latest year with memories. Before December 1 it only says when the recap unlocks, such as "December 1, 2027". See [Sound Journey](#-sound-journey).
 * **States.** A loading placeholder, an error with **Try again**, and a short note for users with no memories yet.
 
 ---

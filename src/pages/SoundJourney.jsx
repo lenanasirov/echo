@@ -101,7 +101,7 @@ function SoundJourney() {
 
     if (current.error === "recap_not_ready") {
         return (
-            <FullScreenMessage title={`Your ${year} Sound Journey unlocks on December 1`} onClose={close}>
+            <FullScreenMessage title={`Your ${year} Sound Journey will be available on December 1, ${year}`} onClose={close}>
                 Keep posting: every Echo you share in {year} will be part of it.
             </FullScreenMessage>
         );
