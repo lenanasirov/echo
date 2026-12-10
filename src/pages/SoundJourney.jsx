@@ -56,8 +56,8 @@ function SoundJourney() {
                     setResult({
                         year,
                         attempt,
-                        error: error.response?.data?.code === "invalid_year"
-                            ? "invalid_year"
+                        error: ["invalid_year", "recap_not_ready"].includes(error.response?.data?.code)
+                            ? error.response.data.code
                             : error.response?.data?.message || "Couldn't load your Sound Journey."
                     });
                 }
@@ -95,6 +95,14 @@ function SoundJourney() {
         return (
             <FullScreenMessage title="That isn't a year" onClose={close}>
                 Sound Journeys are made for calendar years, such as /recap/2026.
+            </FullScreenMessage>
+        );
+    }
+
+    if (current.error === "recap_not_ready") {
+        return (
+            <FullScreenMessage title={`Your ${year} Sound Journey unlocks on December 1`} onClose={close}>
+                Keep posting: every Echo you share in {year} will be part of it.
             </FullScreenMessage>
         );
     }

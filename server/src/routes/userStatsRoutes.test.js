@@ -96,7 +96,20 @@ describe("GET /api/users/me/recap", () => {
             userStatsService: {
                 async getRecap(userId, { year }) {
                     calls.push({ userId, year });
-                    return { year: parseRequiredYear(year), userId };
+                    const parsed = parseRequiredYear(year);
+
+                    if (parsed > 2026) {
+                        const error = new Error("Not yet.");
+                        error.status = 403;
+                        error.code = "recap_not_ready";
+                        throw error;
+                    }
+
+                    return { year: parsed, userId };
+                },
+                async listRecaps(userId) {
+                    calls.push({ list: true, userId });
+                    return [{ year: 2026, userId }];
                 }
             },
             authenticate: fakeAuthenticate
@@ -132,6 +145,22 @@ describe("GET /api/users/me/recap", () => {
             assert.equal(response.status, 400, query);
             assert.equal(body.code, "invalid_year", query);
         }
+    });
+
+    it("returns 403 recap_not_ready before the recap is released", async () => {
+        const response = await fetch(`${baseUrl}?year=2027`, { headers: { "x-test-user": "7" } });
+        const body = await response.json();
+
+        assert.equal(response.status, 403);
+        assert.equal(body.code, "recap_not_ready");
+    });
+
+    it("lists the signed-in user's recaps at /me/recaps", async () => {
+        const response = await fetch(`${baseUrl}s`, { headers: { "x-test-user": "7" } });
+
+        assert.equal(response.status, 200);
+        assert.deepEqual(await response.json(), { success: true, data: [{ year: 2026, userId: 7 }] });
+        assert.equal((await fetch(`${baseUrl}s`)).status, 401);
     });
 
     it("requires a session", async () => {

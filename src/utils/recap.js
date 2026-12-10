@@ -57,6 +57,79 @@ export function percentOf(count, total) {
     return total > 0 ? Math.round((count / total) * 100) : 0;
 }
 
+/**
+ * The year whose Sound Journey the Stats tab offers: the year shown, or
+ * for "All time" the latest year with memories. Null without memories.
+ */
+export function getRecapYear(statsYear, availableYears = []) {
+    if (statsYear !== null && statsYear !== undefined) {
+        return statsYear;
+    }
+
+    return availableYears.length > 0 ? Math.max(...availableYears) : null;
+}
+
+/** The browser storage key for one user's Feed banner of one year. */
+export function getFeedBannerKey(userId, year) {
+    return `echo-sound-journey:${userId}:${year}`;
+}
+
+/**
+ * For now, the Feed banner's reveal plays again after every sign-in: this
+ * forgets that this user has seen it, for every year. A closed banner
+ * stays closed.
+ */
+export function resetFeedBannerReveal(userId, storage = globalThis.localStorage) {
+    if (!storage) {
+        return;
+    }
+
+    const prefix = getFeedBannerKey(userId, "");
+    const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index))
+        .filter((key) => key?.startsWith(prefix));
+
+    keys.forEach((key) => {
+        try {
+            const { revealSeen, ...rest } = JSON.parse(storage.getItem(key)) ?? {};
+
+            if (revealSeen) {
+                storage.setItem(key, JSON.stringify(rest));
+            }
+        } catch {
+            storage.removeItem(key);
+        }
+    });
+}
+
+/**
+ * Whether the Feed shows a year's Sound Journey banner, and how. `recap`
+ * is an entry of GET /api/users/me/recaps; `stored` is what this browser
+ * remembers: { revealSeen, dismissed }, where dismissed is "so-far" or
+ * "complete".
+ *
+ * - Only while the server says it is in the Feed (December 1–January 31).
+ * - Closing it hides it for that phase. A banner closed while the recap
+ *   was "so far" returns once when the year is complete.
+ * - The reveal animation plays the first time only.
+ */
+export function getFeedBannerState(recap, stored) {
+    if (!recap?.inFeed) {
+        return null;
+    }
+
+    const phase = recap.isComplete ? "complete" : "so-far";
+
+    if (stored?.dismissed === phase || stored?.dismissed === "complete") {
+        return null;
+    }
+
+    return {
+        year: recap.year,
+        phase,
+        reveal: !stored?.revealSeen
+    };
+}
+
 /** The pictures the cards show, so they can load before their card. */
 export function getRecapImageUrls(cards) {
     const urls = cards.flatMap((card) => [

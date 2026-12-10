@@ -1,6 +1,10 @@
 import { useState } from "react";
-import { FiMusic } from "react-icons/fi";
+import { Link } from "react-router-dom";
+import { FiChevronRight, FiMusic } from "react-icons/fi";
 
+import { useAuth } from "../../hooks/useAuth";
+import { useRecaps } from "../../hooks/useRecaps";
+import { getRecapYear } from "../../utils/recap";
 import ColumnChart from "./ColumnChart";
 import MeterList from "./MeterList";
 import {
@@ -43,6 +47,50 @@ function AlbumArt({ url }) {
     }
 
     return <img src={url} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" loading="lazy" />;
+}
+
+const journeyIcon = (
+    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-linear-to-br from-purple-500 to-pink-500 text-2xl" aria-hidden="true">
+        🎧
+    </span>
+);
+
+// Opens the yearly Sound Journey (/recap/:year, issue #41) once it is
+// released on December 1; before that, says when it unlocks.
+function SoundJourneyCard({ recap }) {
+    if (!recap.released) {
+        return (
+            <div className="flex items-center gap-4 rounded-3xl border border-white/10 bg-[#15151D] p-5">
+                <span className="opacity-60">{journeyIcon}</span>
+                <span className="min-w-0 flex-1">
+                    <span className="block font-semibold text-white">
+                        Your {recap.year} Sound Journey unlocks on December 1
+                    </span>
+                    <span className="block text-sm text-zinc-400">
+                        Keep posting: every Echo this year will be part of it
+                    </span>
+                </span>
+            </div>
+        );
+    }
+
+    return (
+        <Link
+            to={`/recap/${recap.year}`}
+            className="group flex items-center gap-4 rounded-3xl border border-purple-500/30 bg-linear-to-r from-purple-500/15 via-pink-500/10 to-transparent p-5 transition hover:border-purple-400"
+        >
+            {journeyIcon}
+            <span className="min-w-0 flex-1">
+                <span className="block font-semibold text-white">
+                    Your {recap.year} Sound Journey{recap.isComplete ? "" : " so far"}
+                </span>
+                <span className="block text-sm text-zinc-400">
+                    Your year in songs, moods and moments
+                </span>
+            </span>
+            <FiChevronRight className="h-5 w-5 shrink-0 text-zinc-400 transition group-hover:translate-x-0.5 group-hover:text-white" aria-hidden="true" />
+        </Link>
+    );
 }
 
 function StatsSkeleton() {
@@ -89,6 +137,8 @@ function ViewSwitch({ showTable, onChange }) {
  */
 function StatsSection({ statsState }) {
     const [showTable, setShowTable] = useState(false);
+    const { user } = useAuth();
+    const recaps = useRecaps(user?.id);
     const { year, setYear, retry, allTime, stats, isRefreshing, status, error } = statsState;
 
     let content;
@@ -136,6 +186,8 @@ function StatsSection({ statsState }) {
             count
         }));
         const period = stats.year === null ? "All time" : String(stats.year);
+        const recapYear = getRecapYear(stats.year, stats.availableYears);
+        const recap = recaps?.find((entry) => entry.year === recapYear);
 
         content = (
             <div
@@ -150,6 +202,8 @@ function StatsSection({ statsState }) {
                         </button>
                     </p>
                 )}
+
+                {recap && <SoundJourneyCard recap={recap} />}
 
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     <StatTile label="Memories" value={stats.totals.memories} />

@@ -4,7 +4,11 @@ import { describe, it } from "node:test";
 import {
     buildRecapCards,
     describePartOfDay,
+    getFeedBannerKey,
+    resetFeedBannerReveal,
+    getFeedBannerState,
     getRecapImageUrls,
+    getRecapYear,
     formatDayMonth,
     formatMonthName,
     percentOf,
@@ -88,6 +92,85 @@ describe("buildRecapCards", () => {
     it("has no cards for a year without memories", () => {
         assert.deepEqual(buildRecapCards(recap({ totals: { memories: 0 } })), []);
         assert.deepEqual(buildRecapCards(null), []);
+    });
+});
+
+describe("getFeedBannerState", () => {
+    const soFar = { year: 2026, released: true, isComplete: false, inFeed: true };
+    const complete = { ...soFar, isComplete: true };
+
+    it("shows the banner with the reveal the first time", () => {
+        assert.deepEqual(getFeedBannerState(soFar, null), { year: 2026, phase: "so-far", reveal: true });
+    });
+
+    it("shows a plain banner once the reveal was seen", () => {
+        assert.deepEqual(getFeedBannerState(soFar, { revealSeen: true }), { year: 2026, phase: "so-far", reveal: false });
+    });
+
+    it("stays hidden after closing, until the year is complete", () => {
+        assert.equal(getFeedBannerState(soFar, { revealSeen: true, dismissed: "so-far" }), null);
+        assert.deepEqual(
+            getFeedBannerState(complete, { revealSeen: true, dismissed: "so-far" }),
+            { year: 2026, phase: "complete", reveal: false }
+        );
+        assert.equal(getFeedBannerState(complete, { revealSeen: true, dismissed: "complete" }), null);
+    });
+
+    it("isn't shown outside the Feed window", () => {
+        assert.equal(getFeedBannerState({ ...soFar, inFeed: false }, null), null);
+        assert.equal(getFeedBannerState(undefined, null), null);
+    });
+
+    it("is remembered per user and year", () => {
+        assert.equal(getFeedBannerKey(7, 2026), "echo-sound-journey:7:2026");
+    });
+});
+
+describe("resetFeedBannerReveal", () => {
+    function memoryStorage(entries) {
+        const map = new Map(Object.entries(entries));
+        return {
+            get length() { return map.size; },
+            key: (index) => [...map.keys()][index] ?? null,
+            getItem: (key) => map.get(key) ?? null,
+            setItem: (key, value) => map.set(key, value),
+            removeItem: (key) => map.delete(key),
+            map
+        };
+    }
+
+    it("forgets the reveal for every year of that user only, keeping closed banners closed", () => {
+        const storage = memoryStorage({
+            "echo-sound-journey:7:2025": JSON.stringify({ revealSeen: true, dismissed: "complete" }),
+            "echo-sound-journey:7:2026": JSON.stringify({ revealSeen: true }),
+            "echo-sound-journey:70:2026": JSON.stringify({ revealSeen: true }),
+            "other": "x"
+        });
+
+        resetFeedBannerReveal(7, storage);
+
+        assert.deepEqual(JSON.parse(storage.map.get("echo-sound-journey:7:2025")), { dismissed: "complete" });
+        assert.deepEqual(JSON.parse(storage.map.get("echo-sound-journey:7:2026")), {});
+        assert.deepEqual(JSON.parse(storage.map.get("echo-sound-journey:70:2026")), { revealSeen: true });
+        assert.equal(storage.map.get("other"), "x");
+    });
+
+    it("removes an unreadable entry and does nothing without storage", () => {
+        const storage = memoryStorage({ "echo-sound-journey:7:2026": "{broken" });
+
+        resetFeedBannerReveal(7, storage);
+        resetFeedBannerReveal(7, undefined);
+
+        assert.equal(storage.map.size, 0);
+    });
+});
+
+describe("getRecapYear", () => {
+    it("uses the year shown, or the latest year with memories for all time", () => {
+        assert.equal(getRecapYear(2025, [2026, 2025]), 2025);
+        assert.equal(getRecapYear(null, [2025, 2026]), 2026);
+        assert.equal(getRecapYear(null, []), null);
+        assert.equal(getRecapYear(undefined), null);
     });
 });
 

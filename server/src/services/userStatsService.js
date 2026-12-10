@@ -1,5 +1,5 @@
 import { calculateStats } from "./userStatsRules.js";
-import { calculateRecap } from "./recapRules.js";
+import { calculateRecap, getRecapRelease, listRecaps } from "./recapRules.js";
 import { getEffectiveStreak } from "./streakRules.js";
 
 function createStatusError(message, status, code) {
@@ -64,12 +64,32 @@ export function createUserStatsService({ repository, echoCycleService, now = () 
             };
         },
 
-        /** The signed-in user's Sound Journey for one calendar year (#41). */
+        /**
+         * The signed-in user's Sound Journey for one calendar year (#41).
+         * Before December 1 of that year it isn't released yet: 403.
+         */
         async getRecap(userId, { year: yearValue } = {}) {
             const year = parseRequiredYear(yearValue);
+            const currentTime = now();
+
+            if (!getRecapRelease(year, currentTime).released) {
+                throw createStatusError(
+                    `Your ${year} Sound Journey unlocks on December 1.`,
+                    403,
+                    "recap_not_ready"
+                );
+            }
+
             const memories = await repository.findMemories(userId);
 
-            return calculateRecap(memories, { year, now: now() });
+            return calculateRecap(memories, { year, now: currentTime });
+        },
+
+        /** Every year with memories, and when its recap is available. */
+        async listRecaps(userId) {
+            const memories = await repository.findMemories(userId);
+
+            return listRecaps(memories, now());
         }
     };
 }
