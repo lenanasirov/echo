@@ -14,6 +14,7 @@ import {
 } from "../services/authService";
 
 import { disconnectSpotify } from "../services/spotifyAuthService";
+import { resetFeedBannerReveal } from "../utils/recap";
 import { disconnectSpotifyPlayer } from "../services/spotifyPlayerService";
 import {
     didEchoUserChange,
@@ -108,6 +109,8 @@ export function AuthProvider({ children }) {
             // A successful Echo sign-in changes the browser's auth cookie.
             // Invalidate old local Spotify state and notify other open tabs.
             clearLocalSpotifySession();
+            // For now, the Sound Journey reveal plays after every sign-in.
+            resetFeedBannerReveal(response.data.id);
             setUser(response.data);
             notifyAuthSessionChange();
 

@@ -143,6 +143,26 @@ describe("getRecap", () => {
         assert.equal(recap.isComplete, false);
     });
 
+    it("isn't released before December 1, and reads nothing", async () => {
+        const { service, requestedUsers } = createService();
+
+        // The service's clock says December 10, 2026.
+        await assert.rejects(service.getRecap(1, { year: "2027" }), { status: 403, code: "recap_not_ready" });
+        assert.deepEqual(requestedUsers, []);
+    });
+
+    it("lists the user's recap years with their release", async () => {
+        const { service, requestedUsers } = createService();
+
+        const recaps = await service.listRecaps(1);
+
+        assert.deepEqual(requestedUsers, [1]);
+        assert.equal(recaps.length, 1);
+        assert.equal(recaps[0].year, 2026);
+        assert.equal(recaps[0].released, true);
+        assert.equal(recaps[0].inFeed, true);
+    });
+
     it("rejects a missing or invalid year before reading anything", async () => {
         const { service, requestedUsers } = createService();
 

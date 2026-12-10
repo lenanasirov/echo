@@ -6,12 +6,38 @@
 
 import {
     filterByYear,
+    getAvailableYears,
     getLongestStreak,
     getMoods,
     getTopArtists,
     getTopSongs,
     getTotals
 } from "./userStatsRules.js";
+
+/**
+ * When a year's recap is available, in the server's time zone:
+ * - released from December 1 of that year, and available from then on;
+ * - complete once the year has ended (until then it is "so far");
+ * - shown in the Feed from December 1 to January 31 of the next year.
+ */
+export function getRecapRelease(year, now = new Date()) {
+    const releasesAt = new Date(year, 11, 1);
+    const leavesFeedAt = new Date(year + 1, 1, 1);
+    const released = now >= releasesAt;
+
+    return {
+        year,
+        releasesAt: releasesAt.toISOString(),
+        released,
+        isComplete: year < now.getFullYear(),
+        inFeed: released && now < leavesFeedAt
+    };
+}
+
+/** The release of every year that has memories, newest first. */
+export function listRecaps(memories, now = new Date()) {
+    return getAvailableYears(memories).map((year) => getRecapRelease(year, now));
+}
 
 /** Parts of the day, by starting hour, in the server's time zone. */
 export const PARTS_OF_DAY = [

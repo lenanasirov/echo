@@ -215,7 +215,7 @@ Tests focus on the logic where mistakes are most costly:
 * Friendships: requests, crossed and concurrent requests, who may accept, decline, or cancel, removal, search, and profiles
 * Friend and user routes: login required, error codes, and no email addresses in responses
 * Statistics: matching songs and artists, moods, totals, longest streak, monthly and hourly activity, time to first post, year filtering in any time zone, and that only the signed-in user's memories count
-* Sound Journey recap: first and last memory, each month's mood, parts of the day, the most-liked memory, whether the year has ended, and a required `year`
+* Sound Journey recap: first and last memory, each month's mood, parts of the day, the most-liked memory, whether the year has ended, a required `year`, the December 1 release and the Feed window, and which cards and Feed banner to show
 * Registration: the database assigns the user ID, concurrent registrations get different IDs, and only the password hash is stored
 
 ---
@@ -728,6 +728,7 @@ Currently protected routes include:
 GET   /api/auth/me
 PATCH /api/users/me
 GET   /api/users/me/stats
+GET   /api/users/me/recaps
 GET   /api/users/me/recap
 GET   /api/users/search
 GET   /api/users/:username
@@ -1731,6 +1732,30 @@ Returns the signed-in user's Sound Journey for one calendar year: the highlights
 
 * `400 Bad Request` with `"code": "invalid_year"` — `year` is missing or not a four-digit year.
 * `401 Unauthorized` — Authentication is missing or invalid.
+* `403 Forbidden` with `"code": "recap_not_ready"` — the year's Sound Journey is not released yet (see [When it is available](#when-it-is-available)).
+
+### `GET /api/users/me/recaps`
+
+Lists the years the signed-in user has memories in, newest first, and when each year's Sound Journey is available. The Stats tab and the Feed use it to decide what to show.
+
+**Authentication:** Required
+
+```json
+{
+  "success": true,
+  "data": [
+    { "year": 2026, "releasesAt": "2026-11-30T22:00:00.000Z", "released": true, "isComplete": false, "inFeed": true }
+  ]
+}
+```
+
+* `releasesAt` is December 1 of that year, midnight server time.
+* `released` is `true` from then on; `isComplete` is `true` once the year has ended.
+* `inFeed` is `true` from December 1 to January 31, while the Feed shows the banner.
+
+**Possible errors:**
+
+* `401 Unauthorized` — Authentication is missing or invalid.
 
 ### `GET /api/users/search?q=:query`
 
@@ -2342,7 +2367,53 @@ Profile has two tabs under the profile card: **Echoes** (the default) and **Stat
 * **Tiles.** Memories, cycles posted in, likes and comments received, longest streak (with the current one), and the average time to first post.
 * **Lists.** Top songs (with album art), top artists, and moods, each with a bar and its count.
 * **Charts.** Memories per month and by hour of the day, in Echo's purple. Each column shows its value on hover or keyboard focus, and the **Table** switch shows every chart as a table.
+* **Sound Journey.** A card at the top, with the same record as the Feed banner, opens the yearly recap for the year shown, or for "All time" the latest year with memories. Before December 1 it only says when the recap unlocks, such as "December 1, 2027". See [Sound Journey](#-sound-journey).
 * **States.** A loading placeholder, an error with **Try again**, and a short note for users with no memories yet.
+
+---
+
+# 🎶 Sound Journey
+
+The Sound Journey is a yearly recap of a user's Echoes, shown full screen at `/recap/:year` as cards the user moves through. It is opened from the Feed banner or the card at the top of Profile's Stats tab, and is private like the statistics. The values come from [`GET /api/users/me/recap`](#get-apiusersmerecapyearyear); `src/utils/recap.js` decides which cards have something to show.
+
+## When it is available
+
+* Each year's Sound Journey unlocks on **December 1** (server time) and stays available in the Stats tab for good. Before that, the Stats card and `/recap/:year` say when it unlocks.
+* Until December 31 it reads "so far"; from January 1 it covers the complete year. It is calculated when opened, so December's Echoes count.
+
+## In the Feed
+
+* From December 1 to January 31, users with memories that year see a banner at the top of the Feed with **Watch now**.
+* Inside the banner, soft colour blobs drift around the gradient.
+* The first time, its record spins and pulses on four beats, and each beat sends a stream of musical notes out of it at an angle to just above the banner's top edge, clear of the text, and then along that edge in a small wave, almost to the banner's far end. After that the record stays still. For now, the reveal plays again after every sign-in. With reduced motion, it only fades in and the colours stay still.
+* The ✕ hides it. Hidden while it read "so far", it comes back once on January 1, as "Your complete 2026 Sound Journey".
+* Whether the reveal was seen and the banner was hidden is remembered in the browser (localStorage, per user and year), so another browser or device shows the reveal again.
+
+## Cards
+
+In this order, each left out when it has nothing to show:
+
+| Card | Shows | Left out when |
+| --- | --- | --- |
+| Intro | "Your 2026 Sound Journey", or "so far" until the year has ended | never |
+| Your year in numbers | Memories, cycles posted in, and the year's longest streak | never |
+| It started with | The song of the year's first memory, with its date and mood | the first memory has no song |
+| Your top artist | The artist in the most memories | no memory has an artist |
+| Your song of the year | The song in the most memories, with album art | no memory has a song |
+| How your year felt | Each month's most common mood, as twelve months | no memory has a mood |
+| When you post | The part of the day with the most memories, and its share | never, with memories |
+| Your most-loved memory | The memory with the most likes, its photo (or album art), and a link to it | no memory that year has a like |
+| Closing | The latest song, a summary, **Watch again** and **Back to Profile** | never |
+
+A year without memories shows "No memories in <year>" instead of cards, a year not released yet shows when it unlocks, and a path that isn't a year shows "That isn't a year".
+
+## Moving through it
+
+* **Tap** the right two-thirds of the screen to go forward and the left third to go back, or **swipe**, or use the **arrow keys**. Previous and next buttons at the bottom serve keyboard and screen-reader users. Cards never advance on a timer.
+* A progress bar at the top shows one segment per card, and an "N of 9" counter is announced to screen readers.
+* **Escape**, the close button, and the browser's **Back** leave the recap: back to where it was opened from, or to `/profile?tab=stats` when it was opened directly. A reload starts again on the first card.
+* Cards slide with framer-motion. When the user prefers reduced motion (an operating-system setting), they only fade.
+* Every picture starts loading with the recap, so each is ready when its card appears.
 
 ---
 
@@ -2756,6 +2827,7 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] Public profiles with friend status and friend count
 * [x] Friends-only Feed
 * [x] Personal music statistics on Profile
+* [x] Yearly Sound Journey recap, released every December 1 with a Feed banner
 * [ ] Social/OAuth authentication
 
 ## Spotify Integration
@@ -2775,14 +2847,13 @@ The API is designed to maintain consistent response and error formats as additio
 
 * [x] Automated tests for authentication, Spotify sessions, and playback recovery
 * [x] Automated tests for Echo cycles, streaks, and registration
-* [x] Automated tests for statistics
+* [x] Automated tests for statistics and the Sound Journey recap
 
 ---
 
 # 🔮 Planned Features
 
 * [ ] Advanced friend interactions
-* [ ] Yearly "Sound Journey" recap
 * [ ] React Native mobile application
 
 ---
@@ -2829,18 +2900,18 @@ The application uses **React, Redux Toolkit, Node.js, Express, and MySQL**, with
 * Backend-enforced memory visibility, with locked previews until the viewer posts
 * Friends: requests, user search, public profiles, and a friends-only Feed
 * Personal music statistics on Profile: top songs, artists and moods, streaks, and activity by month and hour
+* A yearly *Sound Journey* recap: a full-screen sequence of cards about the user's year, released on December 1 and announced in the Feed
 * Persistent likes, comments, and interaction counts
 * Redux-based state management and loading/error handling
 * Spotify song search, account connection, and in-browser playback
 * Encrypted, persistent Spotify connections that are restored after login
-* Automated tests for authentication, registration, Echo cycles, streaks, statistics, memory visibility, friendships, Spotify sessions, and playback
+* Automated tests for authentication, registration, Echo cycles, streaks, statistics, the Sound Journey recap, memory visibility, friendships, Spotify sessions, and playback
 
 MySQL is the source of truth for persistent application data, while Redux manages frontend state. Uploaded images are stored in Cloudinary, with their URLs and public IDs saved in MySQL. Spotify refresh tokens are stored encrypted in MySQL, and access tokens are kept only in memory. Browser storage is limited to frontend-specific state and non-secret cross-tab signals.
 
 ### Planned Features
 
 * Advanced friend interactions
-* Yearly *Sound Journey* recap
 * React Native mobile application
 
 ---

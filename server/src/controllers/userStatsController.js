@@ -19,6 +19,19 @@ export function createUserStatsController(userStatsService) {
             }
         },
 
+        async listMyRecaps(req, res, next) {
+            try {
+                const data = await userStatsService.listRecaps(req.user.id);
+
+                res.json({
+                    success: true,
+                    data
+                });
+            } catch (error) {
+                next(error);
+            }
+        },
+
         async getMyRecap(req, res, next) {
             try {
                 const data = await userStatsService.getRecap(req.user.id, {

@@ -9,6 +9,7 @@ import { fetchMemories } from "../store/slices/memoriesSlice";
 import { fetchFriends } from "../store/slices/friendsSlice";
 import MemoryCard from "../components/memory/MemoryCard";
 import EmptyState from "../components/common/EmptyState";
+import SoundJourneyBanner from "../components/recap/SoundJourneyBanner";
 
 function Feed() {
     const dispatch = useDispatch();
@@ -157,6 +158,8 @@ function Feed() {
                         New Memory
                     </Link>
                 </div>
+
+                <SoundJourneyBanner userId={user?.id} />
 
                 {/* Loading state */}
                 {status === "loading" && (

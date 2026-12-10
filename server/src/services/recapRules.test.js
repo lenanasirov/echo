@@ -7,6 +7,8 @@ import {
     getMostLikedMemory,
     getPartOfDay,
     getPartsOfDay,
+    getRecapRelease,
+    listRecaps,
     presentRecapMemory
 } from "./recapRules.js";
 
@@ -35,6 +37,47 @@ function memory(fields = {}) {
 function at(month, day, hour = 12, minute = 0) {
     return new Date(2026, month, day, hour, minute);
 }
+
+describe("getRecapRelease", () => {
+    it("releases a year's recap on December 1 at midnight", () => {
+        assert.equal(getRecapRelease(2026, new Date(2026, 10, 30, 23, 59, 59, 999)).released, false);
+        assert.equal(getRecapRelease(2026, new Date(2026, 11, 1, 0, 0)).released, true);
+        assert.equal(getRecapRelease(2026, new Date(2026, 11, 1)).releasesAt, new Date(2026, 11, 1).toISOString());
+    });
+
+    it("keeps past years released and future years locked", () => {
+        assert.equal(getRecapRelease(2025, new Date(2026, 5, 1)).released, true);
+        assert.equal(getRecapRelease(2027, new Date(2026, 11, 31)).released, false);
+    });
+
+    it("is 'so far' until the year has ended", () => {
+        assert.equal(getRecapRelease(2026, new Date(2026, 11, 31, 23, 59)).isComplete, false);
+        assert.equal(getRecapRelease(2026, new Date(2027, 0, 1)).isComplete, true);
+    });
+
+    it("shows in the Feed from December 1 to January 31", () => {
+        assert.equal(getRecapRelease(2026, new Date(2026, 10, 30)).inFeed, false);
+        assert.equal(getRecapRelease(2026, new Date(2026, 11, 1)).inFeed, true);
+        assert.equal(getRecapRelease(2026, new Date(2027, 0, 31, 23, 59, 59, 999)).inFeed, true);
+        assert.equal(getRecapRelease(2026, new Date(2027, 1, 1)).inFeed, false);
+    });
+});
+
+describe("listRecaps", () => {
+    it("lists each year with memories, newest first", () => {
+        const recaps = listRecaps([
+            memory({ created_at: new Date(2025, 3, 1) }),
+            memory({ created_at: new Date(2026, 3, 1) }),
+            memory({ created_at: new Date(2026, 4, 1) })
+        ], new Date(2026, 11, 10));
+
+        assert.deepEqual(recaps.map(({ year, released, isComplete, inFeed }) => ({ year, released, isComplete, inFeed })), [
+            { year: 2026, released: true, isComplete: false, inFeed: true },
+            { year: 2025, released: true, isComplete: true, inFeed: false }
+        ]);
+        assert.deepEqual(listRecaps([], new Date()), []);
+    });
+});
 
 describe("getPartOfDay", () => {
     it("splits the day at 05:00, 12:00, 17:00 and 22:00", () => {
