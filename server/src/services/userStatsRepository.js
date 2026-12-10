@@ -2,7 +2,10 @@
 
 export function createUserStatsRepository({ query }) {
     return {
-        /** The user's memories, oldest first, with their cycle and counts. */
+        /**
+         * The user's memories, oldest first, with their cycle and counts.
+         * Used by both the statistics and the recap.
+         */
         async findMemories(userId) {
             const [rows] = await query(
                 `
@@ -15,6 +18,7 @@ export function createUserStatsRepository({ query }) {
                     m.song_artist,
                     m.song_album_art_url,
                     m.mood,
+                    m.image_url,
                     c.started_at AS cycle_started_at,
                     c.previous_cycle_id AS cycle_previous_cycle_id,
                     (

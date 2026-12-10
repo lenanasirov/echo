@@ -1,0 +1,148 @@
+// The yearly Sound Journey recap (issue #41).
+//
+// Built on the statistics rules from #37, so "same song", artists, streaks
+// and the time zone mean the same thing in both. Takes memory rows as
+// returned by userStatsRepository, oldest first.
+
+import {
+    filterByYear,
+    getLongestStreak,
+    getMoods,
+    getTopArtists,
+    getTopSongs,
+    getTotals
+} from "./userStatsRules.js";
+
+/** Parts of the day, by starting hour, in the server's time zone. */
+export const PARTS_OF_DAY = [
+    { part: "morning", from: 5, to: 12 },
+    { part: "afternoon", from: 12, to: 17 },
+    { part: "evening", from: 17, to: 22 },
+    { part: "night", from: 22, to: 5 }
+];
+
+function clean(value) {
+    return typeof value === "string" ? value.trim() : "";
+}
+
+/** The part of the day an hour (0–23) belongs to. */
+export function getPartOfDay(hour) {
+    if (hour >= 5 && hour < 12) {
+        return "morning";
+    }
+
+    if (hour >= 12 && hour < 17) {
+        return "afternoon";
+    }
+
+    if (hour >= 17 && hour < 22) {
+        return "evening";
+    }
+
+    return "night";
+}
+
+/**
+ * Memories in each part of the day, in PARTS_OF_DAY order, and the part
+ * with the most. Ties go to the part of the most recent memory among them.
+ */
+export function getPartsOfDay(memories) {
+    const counts = new Map(PARTS_OF_DAY.map(({ part }) => [part, { count: 0, latestIndex: -1 }]));
+
+    memories.forEach((memory, index) => {
+        const entry = counts.get(getPartOfDay(new Date(memory.created_at).getHours()));
+
+        entry.count += 1;
+        entry.latestIndex = index;
+    });
+
+    const parts = PARTS_OF_DAY.map(({ part }) => ({ part, count: counts.get(part).count }));
+    const top = [...counts.entries()]
+        .filter(([, entry]) => entry.count > 0)
+        .sort(([, a], [, b]) => b.count - a.count || b.latestIndex - a.latestIndex)[0];
+
+    return {
+        parts,
+        top: top ? { part: top[0], count: top[1].count } : null
+    };
+}
+
+/**
+ * Each month of `year` with its most common mood. Ties go to the mood
+ * used most recently; months without a mood have mood null.
+ */
+export function getMoodByMonth(memories, year) {
+    return Array.from({ length: 12 }, (_, monthIndex) => {
+        const inMonth = memories.filter((memory) => {
+            const date = new Date(memory.created_at);
+            return date.getFullYear() === year && date.getMonth() === monthIndex;
+        });
+        const [top] = getMoods(inMonth);
+
+        return {
+            month: `${year}-${String(monthIndex + 1).padStart(2, "0")}`,
+            mood: top?.mood ?? null,
+            count: top?.count ?? 0
+        };
+    });
+}
+
+/** The fields of one memory that the recap shows. */
+export function presentRecapMemory(memory) {
+    if (!memory) {
+        return null;
+    }
+
+    return {
+        id: memory.id,
+        createdAt: new Date(memory.created_at).toISOString(),
+        title: clean(memory.song_title) || null,
+        artist: clean(memory.song_artist) || null,
+        albumArtUrl: memory.song_album_art_url || null,
+        spotifyTrackId: clean(memory.spotify_track_id) || null,
+        mood: clean(memory.mood) || null,
+        imageUrl: memory.image_url || null,
+        likes: Number(memory.like_count) || 0
+    };
+}
+
+/**
+ * The memory with the most likes; ties go to the most recent. Null when
+ * no memory has a like.
+ */
+export function getMostLikedMemory(memories) {
+    let best = null;
+
+    memories.forEach((memory) => {
+        const likes = Number(memory.like_count) || 0;
+
+        if (likes > 0 && (!best || likes >= (Number(best.like_count) || 0))) {
+            best = memory;
+        }
+    });
+
+    return presentRecapMemory(best);
+}
+
+/** The recap of one calendar year. `now` decides whether the year has ended. */
+export function calculateRecap(allMemories, { year, now = new Date() }) {
+    const memories = filterByYear(allMemories, year);
+    const [topSong = null] = getTopSongs(memories, 1);
+    const [topArtist = null] = getTopArtists(memories, 1);
+    const partsOfDay = getPartsOfDay(memories);
+
+    return {
+        year,
+        isComplete: year < now.getFullYear(),
+        totals: getTotals(memories),
+        longestStreak: getLongestStreak(memories),
+        topSong,
+        topArtist,
+        firstMemory: presentRecapMemory(memories[0]),
+        lastMemory: presentRecapMemory(memories.at(-1)),
+        moodByMonth: getMoodByMonth(memories, year),
+        partsOfDay: partsOfDay.parts,
+        topPartOfDay: partsOfDay.top,
+        mostLikedMemory: getMostLikedMemory(memories)
+    };
+}

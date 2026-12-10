@@ -4,7 +4,7 @@ import express from "express";
 
 import { createUserRouter } from "./userRoutes.js";
 import { errorHandler } from "../middleware/errorHandler.js";
-import { parseYear } from "../services/userStatsService.js";
+import { parseRequiredYear, parseYear } from "../services/userStatsService.js";
 
 function fakeAuthenticate(req, res, next) {
     if (!req.get("x-test-user")) {
@@ -29,6 +29,10 @@ describe("GET /api/users/me/stats", () => {
                 async getStats(userId, { year }) {
                     calls.push({ userId, year });
                     return { year: parseYear(year), userId };
+                },
+                async getRecap(userId, { year }) {
+                    calls.push({ recap: true, userId, year });
+                    return { year: parseRequiredYear(year), userId };
                 }
             },
             authenticate: fakeAuthenticate
@@ -73,6 +77,66 @@ describe("GET /api/users/me/stats", () => {
     it("requires a session", async () => {
         const callsBefore = calls.length;
         const response = await fetch(baseUrl);
+
+        assert.equal(response.status, 401);
+        assert.equal(calls.length, callsBefore);
+    });
+});
+
+describe("GET /api/users/me/recap", () => {
+    let server;
+    let baseUrl;
+    const calls = [];
+
+    before(async () => {
+        const app = express();
+        app.use(express.json());
+        app.use("/api/users", createUserRouter({
+            friendshipService: {},
+            userStatsService: {
+                async getRecap(userId, { year }) {
+                    calls.push({ userId, year });
+                    return { year: parseRequiredYear(year), userId };
+                }
+            },
+            authenticate: fakeAuthenticate
+        }));
+        app.use((err, req, res, next) => {
+            errorHandler(err, req, res, next);
+        });
+
+        await new Promise((resolve) => {
+            server = app.listen(0, "127.0.0.1", resolve);
+        });
+
+        baseUrl = `http://127.0.0.1:${server.address().port}/api/users/me/recap`;
+    });
+
+    after(async () => {
+        await new Promise((resolve) => server.close(resolve));
+    });
+
+    it("returns the signed-in user's recap and ignores any user ID in the request", async () => {
+        const response = await fetch(`${baseUrl}?year=2026&userId=1`, { headers: { "x-test-user": "7" } });
+
+        assert.equal(response.status, 200);
+        assert.deepEqual(await response.json(), { success: true, data: { year: 2026, userId: 7 } });
+        assert.deepEqual(calls.at(-1), { userId: 7, year: "2026" });
+    });
+
+    it("rejects a missing or invalid year with 400", async () => {
+        for (const query of ["", "?year=", "?year=last"]) {
+            const response = await fetch(`${baseUrl}${query}`, { headers: { "x-test-user": "7" } });
+            const body = await response.json();
+
+            assert.equal(response.status, 400, query);
+            assert.equal(body.code, "invalid_year", query);
+        }
+    });
+
+    it("requires a session", async () => {
+        const callsBefore = calls.length;
+        const response = await fetch(`${baseUrl}?year=2026`);
 
         assert.equal(response.status, 401);
         assert.equal(calls.length, callsBefore);
