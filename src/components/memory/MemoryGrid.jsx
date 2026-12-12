@@ -133,7 +133,7 @@ function MemoryGrid({ memories }) {
                 action={
                     <Link to="/create">
                         <Button className="mt-6">
-                            Create Memory
+                            Create Echo
                         </Button>
                     </Link>
                 }

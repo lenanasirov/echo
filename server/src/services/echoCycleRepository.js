@@ -72,7 +72,7 @@ export function createEchoCycleRepository({ query, getConnection }) {
                 );
 
                 if (acquired !== 1) {
-                    const error = new Error("Echo is busy starting a new cycle. Please try again.");
+                    const error = new Error("Echo is busy starting a new day. Please try again.");
                     error.status = 503;
                     error.code = "cycle_rotation_busy";
                     throw error;

@@ -95,14 +95,14 @@ function describeAction(notification) {
 
         case "memory_like":
             return {
-                action: "liked your memory",
+                action: "liked your Echo",
                 detail: songLine(memory),
                 href: memoryHref(memory)
             };
 
         case "memory_comment":
             return {
-                action: "commented on your memory",
+                action: "commented on your Echo",
                 detail: notification.comment?.excerpt
                     ? `“${notification.comment.excerpt}”`
                     : songLine(memory),
@@ -113,7 +113,7 @@ function describeAction(notification) {
 
         case "friends_posted":
             return {
-                action: "posted this cycle",
+                action: notification.othersCount > 0 ? "posted Echoes" : "posted an Echo",
                 detail: null,
                 href: "/feed"
             };

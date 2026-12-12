@@ -75,7 +75,7 @@ function EchoNotification({ type, onClose }) {
             >
                 {isReminder
                     ? "🔥 Don't lose your streak"
-                    : "🎵 Your new Echo is here"
+                    : "🎵 Time to Echo"
                 }
             </h2>
             
@@ -89,7 +89,7 @@ function EchoNotification({ type, onClose }) {
                 "
             >
                 {isReminder
-                    ? "Your next Echo is waiting. Capture today's moment and keep it going."
+                    ? "Today's Echo is waiting. Capture the moment and keep your streak going."
                     : "Capture today's moment and give it a soundtrack."
                 }
             </p>

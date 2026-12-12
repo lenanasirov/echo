@@ -50,7 +50,7 @@ describe("describeNotification", () => {
 
     it("shows the song for a like and opens the memory", () => {
         const result = describeNotification({ type: "memory_like", actor, memory });
-        assert.equal(result.text, "Dana liked your memory");
+        assert.equal(result.text, "Dana liked your Echo");
         assert.equal(result.detail, "Holocene · Bon Iver");
         assert.equal(result.href, "/memory/7");
     });
@@ -62,7 +62,7 @@ describe("describeNotification", () => {
             memory,
             comment: { id: 3, excerpt: "Love this one" }
         });
-        assert.equal(result.text, "Dana commented on your memory");
+        assert.equal(result.text, "Dana commented on your Echo");
         assert.equal(result.detail, "“Love this one”");
         assert.equal(result.href, "/memory/7#comment-3");
     });
@@ -76,26 +76,40 @@ describe("describeNotification", () => {
     it("names both people when two liked, and counts the rest beyond two", () => {
         assert.equal(
             describeNotification({ type: "memory_like", actor, memory, othersCount: 1, secondActor: eli }).text,
-            "Dana and Eli liked your memory"
+            "Dana and Eli liked your Echo"
         );
         assert.equal(
             describeNotification({ type: "memory_like", actor, memory, othersCount: 2, secondActor: eli }).text,
-            "Dana, Eli and 1 other liked your memory"
+            "Dana, Eli and 1 other liked your Echo"
         );
         assert.equal(
             describeNotification({ type: "memory_like", actor, memory, othersCount: 4, secondActor: eli }).text,
-            "Dana, Eli and 3 others liked your memory"
+            "Dana, Eli and 3 others liked your Echo"
         );
     });
 
-    it("says which friends posted this cycle, and opens the Feed", () => {
+    it("says which friends posted an Echo, and opens the Feed", () => {
         const alone = describeNotification({ type: "friends_posted", actor, othersCount: 0 });
-        assert.equal(alone.text, "Dana posted this cycle");
+        assert.equal(alone.text, "Dana posted an Echo");
         assert.equal(alone.href, "/feed");
         assert.equal(
             describeNotification({ type: "friends_posted", actor, othersCount: 1, secondActor: eli }).text,
-            "Dana and Eli posted this cycle"
+            "Dana and Eli posted Echoes"
         );
+        assert.equal(
+            describeNotification({ type: "friends_posted", actor, othersCount: 3, secondActor: eli }).text,
+            "Dana, Eli and 2 others posted Echoes"
+        );
+    });
+
+    it("never says memory or cycle", () => {
+        const types = ["friend_request", "friend_accepted", "memory_like", "memory_comment", "friends_posted"];
+        for (const type of types) {
+            for (const othersCount of [0, 1, 3]) {
+                const { text } = describeNotification({ type, actor, memory, othersCount, secondActor: eli, comment: null });
+                assert.doesNotMatch(text, /memor|cycle/i, `${type}: ${text}`);
+            }
+        }
     });
 
     it("sends unknown types to the Feed", () => {
@@ -107,11 +121,11 @@ describe("describeNotification", () => {
     it("names the actor by username, then Someone", () => {
         assert.equal(
             describeNotification({ type: "memory_like", actor: { name: " ", username: "dana.k" }, memory }).text,
-            "dana.k liked your memory"
+            "dana.k liked your Echo"
         );
         assert.equal(
             describeNotification({ type: "memory_like", actor: null, memory: null }).text,
-            "Someone liked your memory"
+            "Someone liked your Echo"
         );
         assert.equal(describeNotification({ type: "memory_like", actor, memory: null }).href, "/feed");
     });

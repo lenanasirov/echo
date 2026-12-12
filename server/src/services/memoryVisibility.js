@@ -132,12 +132,12 @@ function createStatusError(message, status, code) {
 }
 
 export function memoryNotFoundError() {
-    return createStatusError("Memory not found.", 404, "memory_not_found");
+    return createStatusError("Echo not found.", 404, "memory_not_found");
 }
 
 export function memoryLockedError() {
     return createStatusError(
-        "Post your Echo for this cycle to interact with this memory.",
+        "Share your own Echo today to like or comment on this one.",
         403,
         "memory_locked"
     );
@@ -166,7 +166,7 @@ export function assertCanInteract(memory, context) {
 export function assertEditableCycle(memory, currentCycleId) {
     if (!memory || !sameId(memory.cycle_id, currentCycleId)) {
         throw createStatusError(
-            "Memories from past cycles can't be edited.",
+            "Echoes from earlier days can't be edited.",
             403,
             "memory_cycle_closed"
         );

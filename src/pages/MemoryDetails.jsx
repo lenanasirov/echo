@@ -229,7 +229,7 @@ function MemoryDetails() {
     if (status === "loading") {
         return (
             <div className="mx-auto max-w-4xl px-6 py-16 text-center text-zinc-400">
-                Loading memory...
+                Loading Echo...
             </div>
         );
     }
@@ -243,11 +243,11 @@ function MemoryDetails() {
             <div className="flex min-h-[70vh] items-center justify-center px-6 text-center">
                 <div>
                     <h1 className="text-3xl font-bold text-white">
-                        Memory not found
+                        Echo not found
                     </h1>
 
                     <p className="mt-4 text-zinc-400">
-                        The memory you're looking for doesn't exist or may have been removed.
+                        The Echo you're looking for doesn't exist or may have been removed.
                     </p>
 
                     <Link to="/feed">
@@ -267,7 +267,7 @@ function MemoryDetails() {
     ) {
         return (
             <div className="mx-auto max-w-4xl px-6 py-16 text-center text-zinc-400">
-                Loading memory...
+                Loading Echo...
             </div>
         );
     }
@@ -281,7 +281,7 @@ function MemoryDetails() {
                     </h1>
 
                     <p className="mt-4 text-zinc-400">
-                        Share your own Echo to unlock this memory.
+                        Share your own Echo to unlock this one.
                     </p>
 
                     <Link to="/create">
@@ -297,7 +297,7 @@ function MemoryDetails() {
     if (isLoading) {
         return (
             <div className="mx-auto max-w-4xl px-6 py-16 text-center text-zinc-400">
-                Loading memory...
+                Loading Echo...
             </div>
         );
     }
@@ -395,11 +395,11 @@ function MemoryDetails() {
             {showDeleteConfirmation && (
                 <div className="mt-6 rounded-2xl border border-red-500/20 bg-red-500/5 p-5">
                     <h3 className="font-semibold text-white">
-                        Delete this memory?
+                        Delete this Echo?
                     </h3>
 
                     <p className="mt-2 text-sm text-zinc-400">
-                        This action cannot be undone. The memory and its photo
+                        This action cannot be undone. The Echo and its photo
                         will be permanently removed.
                     </p>
 
@@ -417,7 +417,7 @@ function MemoryDetails() {
                             disabled={isDeleting}
                             className="rounded-full bg-red-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                            {isDeleting ? "Deleting..." : "Delete Memory"}
+                            {isDeleting ? "Deleting..." : "Delete Echo"}
                         </button>
                     </div>
                 </div>
@@ -528,7 +528,7 @@ function MemoryDetails() {
                     type="button"
                     disabled={isLikeLoading}
                     onClick={handleLike}
-                    aria-label={liked ? "Unlike memory" : "Like memory"}
+                    aria-label={liked ? "Unlike Echo" : "Like Echo"}
                     className="group flex items-center gap-2 rounded-full px-2 py-1.5 text-sm text-zinc-400 transition hover:bg-white/5 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50"
                 >
                     {isLikeLoading ? (

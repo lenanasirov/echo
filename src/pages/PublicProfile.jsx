@@ -14,7 +14,7 @@ const STATUS_NOTES = {
     [FRIENDSHIP_STATUS.NONE]: "Become friends to share your Echoes with each other.",
     [FRIENDSHIP_STATUS.PENDING_OUTGOING]: "Waiting for them to accept your request.",
     [FRIENDSHIP_STATUS.PENDING_INCOMING]: "Sent you a friend request.",
-    [FRIENDSHIP_STATUS.FRIENDS]: "Their Echoes from this cycle appear in your Feed."
+    [FRIENDSHIP_STATUS.FRIENDS]: "Their Echoes from today appear in your Feed."
 };
 
 async function fetchProfile(username) {

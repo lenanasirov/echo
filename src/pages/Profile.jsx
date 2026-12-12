@@ -1,5 +1,5 @@
 import { useSelector, useDispatch } from "react-redux";
-import { FiEdit2 } from "react-icons/fi";
+import { FiEdit2, FiLogOut } from "react-icons/fi";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useEffect, useContext, useState } from "react";
 
@@ -34,7 +34,18 @@ function Profile() {
     (state) => state.memories
   );
 
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
+  const [logoutError, setLogoutError] = useState("");
+
+  // Phones have no account menu, so Log out lives here.
+  const handleLogout = async () => {
+    setLogoutError("");
+    const result = await logout();
+
+    if (result && !result.success) {
+      setLogoutError(result.message);
+    }
+  };
 
   const {
     isConnected,
@@ -259,6 +270,34 @@ function Profile() {
                     Edit Profile
                   </button>
 
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="
+                        mt-3
+                        flex
+                        items-center
+                        gap-2
+                        rounded-full
+                        px-5
+                        py-2
+                        text-sm
+                        text-zinc-500
+                        transition
+                        hover:text-red-300
+                        md:hidden
+                    "
+                  >
+                    <FiLogOut aria-hidden="true" />
+                    Log out
+                  </button>
+
+                  {logoutError && (
+                    <p role="alert" className="mt-2 text-sm text-red-400 md:hidden">
+                      {logoutError}
+                    </p>
+                  )}
+
               </div>
 
               {/* Spotify */}
@@ -357,7 +396,7 @@ function Profile() {
                       </p>
 
                       <span className="text-zinc-400 text-sm">
-                          Memories
+                          Echoes
                       </span>
                   </div>
                   

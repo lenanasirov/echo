@@ -21,7 +21,7 @@ const moods = [
 function MemoryForm({
     initialMemory = null, 
     initialImagePreview = null, 
-    submitLabel="Save Memory", 
+    submitLabel="Share Echo", 
     onSubmit,
     error = ""
 }) {

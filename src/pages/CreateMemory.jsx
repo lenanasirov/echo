@@ -111,7 +111,7 @@ function CreateMemory() {
                         font-bold
                     "
                 >
-                    Create a Memory
+                    Create an Echo
                 </h1>
 
                 <p
@@ -134,7 +134,7 @@ function CreateMemory() {
                     "
                 >
                     <MemoryForm
-                        submitLabel="Save Memory"
+                        submitLabel="Share Echo"
                         onSubmit={handleCreate}
                         error={error}
                     />

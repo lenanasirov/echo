@@ -47,7 +47,7 @@ function EditMemory(){
     if (status === "loading") {
         return (
             <div className="px-8 py-12 text-center text-zinc-400">
-                Loading memory...
+                Loading Echo...
             </div>
         );
     }
@@ -66,11 +66,11 @@ function EditMemory(){
             >
                 <div>
                     <h1 className="text-3xl font-bold">
-                        Memory not found
+                        Echo not found
                     </h1>
 
                     <p className="mt-3 text-zinc-400">
-                        The memory you're trying to edit doesn't exist.
+                        The Echo you're trying to edit doesn't exist.
                     </p>
 
                     <Link to="/feed">
@@ -102,7 +102,7 @@ function EditMemory(){
                     </h1>
     
                     <p className="mt-3 text-zinc-400">
-                        You can only edit your own memories.
+                        You can only edit your own Echoes.
                     </p>
     
                     <Link to="/feed">
@@ -133,7 +133,7 @@ function EditMemory(){
                     </h1>
     
                     <p className="mt-3 text-zinc-400">
-                        Memories from previous moments can no longer be edited.
+                        Echoes from earlier days can no longer be edited.
                     </p>
     
                     <Link to="/feed">
@@ -149,7 +149,7 @@ function EditMemory(){
     if (isLoading) {
         return (
             <div className="px-8 py-12 text-center text-zinc-400">
-                Loading memory...
+                Loading Echo...
             </div>
         );
     }
@@ -206,7 +206,7 @@ function EditMemory(){
             <div className="mx-auto max-w-3xl">
 
                 <h1 className="text-4xl font-bold">
-                    Edit Memory
+                    Edit Echo
                 </h1>
 
                 <p className="mt-2 text-zinc-400">

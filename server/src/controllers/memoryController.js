@@ -102,7 +102,7 @@ export async function postMemory(req, res, next) {
             return res.status(409).json({
                 success: false,
                 code: "memory_already_saved",
-                message: "This memory was already saved. Check your feed."
+                message: "This Echo was already shared. Check your Feed."
             });
         }
 
@@ -223,7 +223,7 @@ export async function removeMemory(req, res, next) {
 
         res.status(200).json({
             success: true,
-            message: "Memory deleted successfully."
+            message: "Echo deleted."
         });
     } catch (error) {
         next(error);
