@@ -8,6 +8,7 @@ import {
     describePeople,
     describeUnreadCount,
     formatBadgeCount,
+    getAcceptOutcome,
     getCommentAnchor,
     getNewestId,
     isHighlighted,
@@ -135,6 +136,24 @@ describe("describePeople", () => {
 
     it("names only the actor without others", () => {
         assert.deepEqual(describePeople({ actor }), [{ type: "person", name: "Dana", href: "/u/dana.k" }]);
+    });
+});
+
+describe("getAcceptOutcome", () => {
+    it("is friends after accepting, or when already friends", () => {
+        assert.equal(getAcceptOutcome(null), "friends");
+        assert.equal(getAcceptOutcome({ status: 409, code: "already_friends" }), "friends");
+    });
+
+    it("is gone when the request was cancelled or answered elsewhere", () => {
+        assert.equal(getAcceptOutcome({ status: 404, code: "request_not_found" }), "gone");
+        assert.equal(getAcceptOutcome({ status: 404, code: "user_not_found" }), "gone");
+    });
+
+    it("offers another try for anything else", () => {
+        assert.equal(getAcceptOutcome({ status: 409, code: "friendship_changed" }), "error");
+        assert.equal(getAcceptOutcome({ status: 500, code: null }), "error");
+        assert.equal(getAcceptOutcome({ status: null, code: null }), "error");
     });
 });
 

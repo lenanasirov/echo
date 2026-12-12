@@ -301,6 +301,8 @@ A bell in the navigation shows how many notifications are unread (up to "9+"). I
 | `memory_comment`  | Dana commented on your memory, with an excerpt   | The memory, scrolled to that comment      |
 | `friends_posted`  | Dana and Eli posted this cycle                   | The Feed                                  |
 
+A friend request notification has an **Accept** button, so the request can be accepted without leaving the list. It uses the same action as the Friends page, so friends, requests and the Feed reload. Afterwards the row shows **Friends**; if the request was cancelled in the meantime, it says the request is no longer available.
+
 A comment notification links to `/memory/:id#comment-:commentId`. The memory page scrolls to that comment, focuses it, and tints it for a few seconds.
 
 The unread count lives in the `notifications` Redux slice (`src/store/slices/notificationsSlice.js`); the list is loaded fresh each time it opens. A count requested before the list was marked read is ignored, so the badge can't show the old number again.

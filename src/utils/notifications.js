@@ -149,6 +149,27 @@ export function describeNotification(notification) {
     };
 }
 
+/**
+ * What accepting a friend request from a notification ended in, given the
+ * thunk's rejection (or null when it succeeded): "friends", "gone" when
+ * the request no longer exists, or "error" to offer another try.
+ */
+export function getAcceptOutcome(rejection) {
+    if (!rejection) {
+        return "friends";
+    }
+
+    if (rejection.code === "already_friends") {
+        return "friends";
+    }
+
+    if (rejection.status === 404) {
+        return "gone";
+    }
+
+    return "error";
+}
+
 // The badge shows at most "9+"; nothing when there are none.
 export function formatBadgeCount(count) {
     if (!Number.isFinite(count) || count <= 0) {
