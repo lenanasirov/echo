@@ -6,7 +6,7 @@ function Notifications() {
             <div className="mx-auto max-w-3xl">
                 <h1 className="text-4xl font-bold">Notifications</h1>
                 <p className="mt-2 text-zinc-400">
-                    Friend requests, likes, comments and your friends' posts.
+                    Friend requests, likes, comments and your friends' new Echoes.
                 </p>
 
                 <div className="mt-8 rounded-3xl border border-white/10 bg-white/2 p-2">

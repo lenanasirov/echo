@@ -103,8 +103,8 @@ function RecapCard({ card, onClose, onRestart }) {
                 <>
                     <Eyebrow>Your year in numbers</Eyebrow>
                     <div className="mt-10 space-y-8">
-                        <BigNumber value={card.memories} label={card.memories === 1 ? "memory" : "memories"} />
-                        <BigNumber value={card.cyclesPosted} label={card.cyclesPosted === 1 ? "cycle posted in" : "cycles posted in"} />
+                        <BigNumber value={card.memories} label={card.memories === 1 ? "Echo" : "Echoes"} />
+                        <BigNumber value={card.cyclesPosted} label={card.cyclesPosted === 1 ? "day you posted" : "days you posted"} />
                         <BigNumber value={card.longestStreak} label="longest streak 🔥" />
                     </div>
                 </>
@@ -128,7 +128,7 @@ function RecapCard({ card, onClose, onRestart }) {
                     <Eyebrow>Your top artist</Eyebrow>
                     <Headline className="text-4xl sm:text-5xl">{card.artist.artist}</Headline>
                     <Supporting>
-                        In {card.artist.count} of your {pluralize(card.memories, "memory", "memories")}
+                        In {card.artist.count} of your {pluralize(card.memories, "Echo", "Echoes")}
                     </Supporting>
                 </>
             );
@@ -138,7 +138,7 @@ function RecapCard({ card, onClose, onRestart }) {
                 <>
                     <Eyebrow>Your song of the year</Eyebrow>
                     <SongBlock {...card.song} />
-                    <Supporting>{pluralize(card.song.count, "memory", "memories")}</Supporting>
+                    <Supporting>{pluralize(card.song.count, "Echo", "Echoes")}</Supporting>
                 </>
             );
 
@@ -196,11 +196,11 @@ function RecapCard({ card, onClose, onRestart }) {
 
             return (
                 <>
-                    <Eyebrow>Your most-loved memory</Eyebrow>
+                    <Eyebrow>Your most-loved Echo</Eyebrow>
                     <div className="mt-8 flex justify-center">
                         <Artwork
                             url={picture}
-                            label={memory.imageUrl ? "Your most-loved memory" : `Album art for ${memory.title ?? "the song"}`}
+                            label={memory.imageUrl ? "Your most-loved Echo" : `Album art for ${memory.title ?? "the song"}`}
                             size="h-64 w-64"
                         />
                     </div>
@@ -217,7 +217,7 @@ function RecapCard({ card, onClose, onRestart }) {
                         to={`/memory/${memory.id}`}
                         className="pointer-events-auto mt-6 inline-block rounded-full border border-white/15 bg-white/5 px-5 py-2 text-sm text-white transition hover:border-purple-400"
                     >
-                        Open memory
+                        Open Echo
                     </Link>
                 </>
             );
@@ -239,7 +239,7 @@ function RecapCard({ card, onClose, onRestart }) {
                         <Headline>Thanks for sharing your year</Headline>
                     )}
                     <p className="mt-8 text-sm text-zinc-400">
-                        {pluralize(card.totals.memories, "memory", "memories")} · {pluralize(card.totals.cyclesPosted, "cycle")} · longest streak {card.longestStreak}
+                        {pluralize(card.totals.memories, "Echo", "Echoes")} · {pluralize(card.totals.cyclesPosted, "day")} · longest streak {card.longestStreak}
                     </p>
                     <div className="pointer-events-auto mt-10 flex flex-wrap justify-center gap-3">
                         <button

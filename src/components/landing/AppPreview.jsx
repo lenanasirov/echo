@@ -43,9 +43,9 @@ function AppPreview() {
                 "
             >
 
-                <PhoneMockup type="memory" title="Your Memories" delay={0} />
+                <PhoneMockup type="memory" title="Your Echoes" delay={0} />
 
-                <PhoneMockup type="timeline" title="Memory Timeline" delay={0.7} />
+                <PhoneMockup type="timeline" title="Echo Timeline" delay={0.7} />
 
                 <PhoneMockup type="friends" title="Friends Feed" delay={1.4} />
 

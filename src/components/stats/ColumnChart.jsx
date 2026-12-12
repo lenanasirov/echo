@@ -25,7 +25,7 @@ function ColumnChart({ title, columns, labelHeading, showTable }) {
                 <thead>
                     <tr className="border-b border-white/10 text-left text-zinc-400">
                         <th scope="col" className="py-2 font-medium">{labelHeading}</th>
-                        <th scope="col" className="py-2 text-right font-medium">Memories</th>
+                        <th scope="col" className="py-2 text-right font-medium">Echoes</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -102,7 +102,7 @@ function ColumnChart({ title, columns, labelHeading, showTable }) {
                                     key={column.key}
                                     role="listitem"
                                     tabIndex={0}
-                                    aria-label={`${column.label}: ${pluralize(column.count, "memory", "memories")}`}
+                                    aria-label={`${column.label}: ${pluralize(column.count, "Echo", "Echoes")}`}
                                     className="relative flex h-full min-w-0 flex-1 cursor-default items-end justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-purple-400/70"
                                     onPointerEnter={() => setActiveIndex(index)}
                                     onFocus={() => setActiveIndex(index)}
@@ -143,7 +143,7 @@ function ColumnChart({ title, columns, labelHeading, showTable }) {
                             aria-hidden="true"
                         >
                             <p className="text-sm font-semibold tabular-nums text-white">
-                                {pluralize(active.count, "memory", "memories")}
+                                {pluralize(active.count, "Echo", "Echoes")}
                             </p>
                             <p className="text-xs text-zinc-400">{active.label}</p>
                         </div>

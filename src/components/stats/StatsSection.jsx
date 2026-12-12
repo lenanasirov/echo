@@ -210,8 +210,8 @@ function StatsSection({ statsState }) {
                 {recap && <SoundJourneyCard recap={recap} />}
 
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    <StatTile label="Memories" value={stats.totals.memories} />
-                    <StatTile label="Cycles posted in" value={stats.totals.cyclesPosted} />
+                    <StatTile label="Echoes" value={stats.totals.memories} />
+                    <StatTile label="Days you posted" value={stats.totals.cyclesPosted} />
                     <StatTile label="Likes received" value={stats.totals.likesReceived} />
                     <StatTile label="Comments received" value={stats.totals.commentsReceived} />
                     <StatTile
@@ -222,7 +222,7 @@ function StatsSection({ statsState }) {
                     <StatTile
                         label="Time to first post"
                         value={formatDuration(stats.averageMinutesToFirstPost)}
-                        hint="Average, after a cycle opens"
+                        hint="Average, after it's time to Echo"
                     />
                 </div>
 
@@ -267,18 +267,18 @@ function StatsSection({ statsState }) {
                 </Card>
 
                 <div className="grid gap-4 md:grid-cols-2">
-                    <Card title="Memories per month" subtitle={period}>
+                    <Card title="Echoes per month" subtitle={period}>
                         <ColumnChart
-                            title="Memories per month"
+                            title="Echoes per month"
                             labelHeading="Month"
                             columns={monthColumns}
                             showTable={showTable}
                         />
                     </Card>
 
-                    <Card title="Memories by time of day" subtitle={`${period} · server time`}>
+                    <Card title="Echoes by time of day" subtitle={`${period} · server time`}>
                         <ColumnChart
-                            title="Memories by time of day"
+                            title="Echoes by time of day"
                             labelHeading="Hour"
                             columns={hourColumns}
                             showTable={showTable}

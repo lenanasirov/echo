@@ -16,7 +16,7 @@ function SpotifyPlayerStatus() {
     };
 
     return (
-        <div className="fixed bottom-4 right-4 z-50 max-w-sm rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm shadow-lg">
+        <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-4 right-4 z-50 max-w-sm rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm shadow-lg">
             <p className="font-medium text-white">
                 {labels[status] ?? "Spotify status unknown"}
             </p>

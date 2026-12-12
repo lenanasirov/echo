@@ -126,7 +126,7 @@ function SoundJourney() {
 
     if (cards.length === 0) {
         return (
-            <FullScreenMessage title={`No memories in ${current.recap.year}`} onClose={close}>
+            <FullScreenMessage title={`No Echoes in ${current.recap.year}`} onClose={close}>
                 Your Sound Journey is made from the Echoes you post during the year.
             </FullScreenMessage>
         );

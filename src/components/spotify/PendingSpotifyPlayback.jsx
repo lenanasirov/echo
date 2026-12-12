@@ -66,7 +66,7 @@ function PendingSpotifyPlayback() {
         <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-lg rounded-xl border border-red-500/20 bg-zinc-900 px-4 py-3 text-sm text-red-400 shadow-lg"
+            className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-4 left-4 right-4 z-50 mx-auto max-w-lg rounded-xl border border-red-500/20 bg-zinc-900 px-4 py-3 text-sm text-red-400 shadow-lg"
         >
             {error}
         </div>

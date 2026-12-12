@@ -33,7 +33,7 @@ export const fetchCurrentCycle = createAsyncThunk(
             return rejectWithValue(
                 error.response?.data?.message ||
                 error.message ||
-                "Failed to load the current Echo cycle"
+                "Couldn't check today's Echo."
             );
         }
     },

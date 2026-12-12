@@ -20,7 +20,7 @@ function MeterList({ title, items, emptyText }) {
                 <li
                     key={item.key}
                     className="flex items-center gap-3"
-                    aria-label={`${item.name}${item.detail ? `, ${item.detail}` : ""}: ${pluralize(item.count, "memory", "memories")}`}
+                    aria-label={`${item.name}${item.detail ? `, ${item.detail}` : ""}: ${pluralize(item.count, "Echo", "Echoes")}`}
                 >
                     {item.leading}
 

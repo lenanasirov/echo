@@ -566,8 +566,8 @@ function MemoryCard({ memory, isLocked = false }) {
                                     disabled={isLikeLoading}
                                     aria-label={
                                         memory.likedByCurrentUser
-                                            ? "Unlike memory"
-                                            : "Like memory"
+                                            ? "Unlike Echo"
+                                            : "Like Echo"
                                     }
                                     className="
                                         group

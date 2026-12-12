@@ -204,7 +204,7 @@ async function requireOwnMemory(memory, userId) {
         throw memoryNotFoundError();
     }
 
-    const error = new Error("You can only modify your own memories.");
+    const error = new Error("You can only change your own Echoes.");
     error.status = 403;
     throw error;
 }
@@ -466,7 +466,7 @@ export async function likeMemory(memoryId, userId) {
         });
     } catch (error) {
         if (error.code === "ER_DUP_ENTRY") {
-            const duplicateError = new Error("Memory already liked.");
+            const duplicateError = new Error("You already liked this Echo.");
             duplicateError.status = 409;
             throw duplicateError;
         }
@@ -492,7 +492,7 @@ export async function unlikeMemory(memoryId, userId) {
         );
 
         if (result.affectedRows === 0) {
-            const error = new Error("Memory is not liked by this user.");
+            const error = new Error("You haven't liked this Echo.");
             error.status = 404;
             throw error;
         }

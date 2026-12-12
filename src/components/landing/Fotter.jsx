@@ -127,7 +127,7 @@ function Footer() {
                             </li>
 
                             <li className="footer-link">
-                                Memories
+                                Echoes
                             </li>
                         </ul>
 

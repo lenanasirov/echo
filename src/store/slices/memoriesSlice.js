@@ -41,7 +41,7 @@ export const fetchMemories = createAsyncThunk(
             return rejectWithValue(
                 error.response?.data?.message ||
                 error.message ||
-                "Failed to fetch memories"
+                "Couldn't load Echoes."
             );
         }
     }
@@ -61,7 +61,7 @@ export const createMemory = createAsyncThunk(
             return rejectWithValue(
                 error.response?.data?.message ||
                 error.message ||
-                "Failed to create memory"
+                "Couldn't share your Echo."
             );
         }
     }
@@ -80,7 +80,7 @@ export const updateMemory = createAsyncThunk(
             return rejectWithValue(
                 error.response?.data?.message ||
                 error.message ||
-                "Failed to update memory"
+                "Couldn't update your Echo."
             );
         }
     }
@@ -97,7 +97,7 @@ export const deleteMemory = createAsyncThunk(
             return rejectWithValue(
                 error.response?.data?.message ||
                 error.message ||
-                "Failed to delete memory"
+                "Couldn't delete your Echo."
             );
         }
     }
@@ -114,7 +114,7 @@ export const likeMemory = createAsyncThunk(
             return rejectWithValue(
                 error.response?.data?.message ||
                 error.message ||
-                "Failed to like memory"
+                "Couldn't like this Echo."
             );
         }
     },
@@ -140,7 +140,7 @@ export const unlikeMemory = createAsyncThunk(
             return rejectWithValue(
                 error.response?.data?.message ||
                 error.message ||
-                "Failed to unlike memory"
+                "Couldn't unlike this Echo."
             );
         }
     },

@@ -95,10 +95,10 @@ function Feed() {
                                 text-zinc-400
                             "
                         >
-                            Discover memories shared through music, emotions, and moments.
+                            Discover Echoes shared through music, emotions, and moments.
                         </p>
 
-                        {/* Mobile New Memory button */}
+                        {/* Mobile New Echo button */}
                         <Link
                             to="/create"
                             className="
@@ -125,11 +125,11 @@ function Feed() {
                             "
                         >
                             <FiPlus />
-                            New Memory
+                            New Echo
                         </Link>
                     </div>
 
-                    {/* Desktop New Memory button */}
+                    {/* Desktop New Echo button */}
                     <Link
                         to="/create"
                         className="
@@ -155,7 +155,7 @@ function Feed() {
                         "
                     >
                         <FiPlus />
-                        New Memory
+                        New Echo
                     </Link>
                 </div>
 
@@ -171,7 +171,7 @@ function Feed() {
                 {/* Offline / Error state */}
                 {status === "failed" && memories.length > 0 && (
                     <div className="mt-6 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-center text-sm text-zinc-400">
-                        You're offline. Showing your saved memories.
+                        You're offline. Showing your saved Echoes.
                     </div>
                 )}
                 
@@ -214,7 +214,7 @@ function Feed() {
                                     "
                                 >
                                     <FiPlus />
-                                    Create Memory
+                                    Create Echo
                                 </Link>
                             }
                         />
@@ -274,7 +274,7 @@ function Feed() {
                             <p className="font-semibold text-white">
                                 {hasNoFriends
                                     ? "Echo is better with friends."
-                                    : "Your friends haven't shared this cycle yet."}
+                                    : "Your friends haven't shared an Echo today."}
                             </p>
                             <p className="mt-1 text-sm text-zinc-400">
                                 {hasNoFriends

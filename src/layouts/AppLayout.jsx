@@ -1,6 +1,7 @@
 import { Outlet } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import AppNavbar from "../components/layout/AppNavbar";
+import MobileTabBar from "../components/layout/MobileTabBar";
 import { SpotifyPlayerProvider } from "../components/spotify/SpotifyPlayerProvider";
 import SpotifyPlayerStatus from "../components/spotify/SpotifyPlayerStatus";
 import PendingSpotifyPlayback from "../components/spotify/PendingSpotifyPlayback";
@@ -21,9 +22,12 @@ function AppLayout() {
             >
                 <AppNavbar />
 
-                <main>
+                {/* On phones, leave room for the tab bar at the bottom. */}
+                <main className="pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">
                     <Outlet />
                 </main>
+
+                <MobileTabBar />
             </div>
 
             <SpotifyPlayerStatus />

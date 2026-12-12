@@ -26,7 +26,7 @@ const steps = [
     {
         number: "03",
         icon: FiHeart,
-        title: "Share your memory",
+        title: "Share your Echo",
         description:
             "Connect with friends through authentic moments and emotions."
     }    

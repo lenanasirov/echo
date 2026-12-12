@@ -286,20 +286,20 @@ Friend data lives in the `friends` Redux slice (`src/store/slices/friendsSlice.j
 
 A bell in the navigation shows how many notifications are unread (up to "9+"). Its accessible name includes the count, such as "Notifications, 3 unread".
 
-* **Desktop:** the bell opens a panel. It closes with Escape (focus returns to the bell), with a click outside it, or when a notification is opened.
-* **Phones:** the bell opens the `/notifications` page. The mobile menu also has a **Notifications** item with the same badge.
+* **Desktop:** the bell sits on the right of the navigation, next to the account menu, apart from the Feed, Create Echo and Friends tabs. It opens a panel that closes with Escape (focus returns to the bell), with a click outside it, or when a notification is opened.
+* **Phones:** the top bar has Friends (with the request badge) in the left corner, the logo in the centre, and the bell in the right corner, which opens the `/notifications` page. A tab bar at the bottom has **Feed**, a raised **Create** button, and **Profile** with the user's picture; Log out is on the Profile page.
 * **Polling:** the unread count is fetched when the app opens, every 60 seconds while the tab is visible, and when the user returns to the tab or window. There is no real-time connection.
 * **Marking read:** opening the list loads the newest 30 and marks everything up to the newest one as read, so notifications that arrive later stay unread. The ones that were unread stay highlighted until the list closes. **Load more** fetches older ones.
 * **Each row** shows the person's avatar and their name in bold, which opens their profile. The rest of the row opens the notification.
-* **Grouped notifications** name up to two people, each in bold and linking to their profile: "Dana liked your memory", "Dana and Eli liked your memory", or "Dana, Eli and 2 others liked your memory".
+* **Grouped notifications** name up to two people, each in bold and linking to their profile: "Dana liked your Echo", "Dana and Eli liked your Echo", or "Dana, Eli and 2 others liked your Echo".
 
 | Type              | Text                                             | Opens                                     |
 | ----------------- | ------------------------------------------------ | ----------------------------------------- |
 | `friend_request`  | Dana sent you a friend request                   | Friends, on the Requests tab              |
 | `friend_accepted` | Dana accepted your friend request                | Dana's profile                            |
-| `memory_like`     | Dana, Eli and 2 others liked your memory         | The memory                                |
-| `memory_comment`  | Dana commented on your memory, with an excerpt   | The memory, scrolled to that comment      |
-| `friends_posted`  | Dana and Eli posted this cycle                   | The Feed                                  |
+| `memory_like`     | Dana, Eli and 2 others liked your Echo           | The memory                                |
+| `memory_comment`  | Dana commented on your Echo, with an excerpt     | The memory, scrolled to that comment      |
+| `friends_posted`  | Dana posted an Echo / Dana and Eli posted Echoes | The Feed                                  |
 
 A friend request notification has an **Accept** button, so the request can be accepted without leaving the list. It uses the same action as the Friends page, so friends, requests and the Feed reload. Afterwards the row shows **Friends**; if the request was cancelled in the meantime, it says the request is no longer available.
 
