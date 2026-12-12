@@ -1,8 +1,16 @@
 import pool from "../db/connection.js";
+import { runInTransaction } from "../db/transaction.js";
 
 import friendshipService from "./friendships.js";
 import echoCycleService from "./echoCycles.js";
 import { applyPostToStreak } from "./streakRules.js";
+import { createNotificationRepository } from "./notificationRepository.js";
+import {
+    commentDeleted,
+    memoryCommented,
+    memoryLiked,
+    memoryUnliked
+} from "./notificationEvents.js";
 
 import {
     MEMORY_ACCESS,
@@ -146,8 +154,19 @@ export async function getVisibleMemory(memoryId, viewerId) {
 }
 
 /**
+ * Runs work(query, notifications) in one transaction, so a like or comment
+ * and the notification it causes (issue #45) are saved together.
+ */
+function withNotifications(work) {
+    return runInTransaction(pool, (query) =>
+        work(query, createNotificationRepository({ query }))
+    );
+}
+
+/**
  * Throw unless the viewer may like or comment on the memory:
  * 404 when hidden or missing, 403 memory_locked when locked.
+ * Returns the memory's id, owner and cycle.
  */
 async function requireInteractableMemory(memoryId, viewerId) {
     const [rows] = await pool.query(
@@ -165,6 +184,8 @@ async function requireInteractableMemory(memoryId, viewerId) {
     const context = await getVisibilityContext(viewerId);
 
     assertCanInteract(rows[0], context);
+
+    return rows[0];
 }
 
 /**
@@ -405,22 +426,26 @@ export async function deleteMemory({ memoryId, userId }) {
 }
 
 export async function likeMemory(memoryId, userId) {
-    await requireInteractableMemory(memoryId, userId);
+    const memory = await requireInteractableMemory(memoryId, userId);
 
     try {
-        await pool.query(
-            `
-                INSERT INTO memory_likes (
-                    memory_id,
-                    user_id
-                )
-                VALUES (?, ?)
-            `,
-            [
-                memoryId,
-                userId
-            ]
-        );
+        await withNotifications(async (query, notifications) => {
+            await query(
+                `
+                    INSERT INTO memory_likes (
+                        memory_id,
+                        user_id
+                    )
+                    VALUES (?, ?)
+                `,
+                [
+                    memoryId,
+                    userId
+                ]
+            );
+
+            await memoryLiked(notifications, { memory, likerId: userId });
+        });
     } catch (error) {
         if (error.code === "ER_DUP_ENTRY") {
             const duplicateError = new Error("Memory already liked.");
@@ -433,25 +458,29 @@ export async function likeMemory(memoryId, userId) {
 }
 
 export async function unlikeMemory(memoryId, userId) {
-    await requireInteractableMemory(memoryId, userId);
+    const memory = await requireInteractableMemory(memoryId, userId);
 
-    const [result] = await pool.query(
-        `
-            DELETE FROM memory_likes
-            WHERE memory_id = ?
-            AND user_id = ?
-        `,
-        [
-            memoryId,
-            userId
-        ]
-    );
+    await withNotifications(async (query, notifications) => {
+        const [result] = await query(
+            `
+                DELETE FROM memory_likes
+                WHERE memory_id = ?
+                AND user_id = ?
+            `,
+            [
+                memoryId,
+                userId
+            ]
+        );
 
-    if (result.affectedRows === 0) {
-        const error = new Error("Memory is not liked by this user.");
-        error.status = 404;
-        throw error;
-    }
+        if (result.affectedRows === 0) {
+            const error = new Error("Memory is not liked by this user.");
+            error.status = 404;
+            throw error;
+        }
+
+        await memoryUnliked(notifications, { memory, likerId: userId });
+    });
 }
 
 export async function getMemoryComments(memoryId, viewerId) {
@@ -485,7 +514,7 @@ export async function createMemoryComment({
     userId, 
     content
 }) {
-    await requireInteractableMemory(memoryId, userId);
+    const memory = await requireInteractableMemory(memoryId, userId);
 
     if (!content || !content.trim()) {
         const error = new Error("Comment content is required.");
@@ -493,21 +522,31 @@ export async function createMemoryComment({
         throw error;
     }
 
-    const [result] = await pool.query(
-        `
-        INSERT INTO memory_comments (
-            memory_id,
-            user_id,
-            content
-        )
-        VALUES (?, ?, ?)
-        `,
-        [
-            memoryId,
-            userId,
-            content.trim()
-        ]
-    );
+    const result = await withNotifications(async (query, notifications) => {
+        const [inserted] = await query(
+            `
+            INSERT INTO memory_comments (
+                memory_id,
+                user_id,
+                content
+            )
+            VALUES (?, ?, ?)
+            `,
+            [
+                memoryId,
+                userId,
+                content.trim()
+            ]
+        );
+
+        await memoryCommented(notifications, {
+            memory,
+            commenterId: userId,
+            commentId: inserted.insertId
+        });
+
+        return inserted;
+    });
 
     const [rows] = await pool.query(
         `
@@ -640,13 +679,18 @@ export async function deleteMemoryComment({
         throw error;
     }
 
-    await pool.query(
-        `
-        DELETE FROM memory_comments
-        WHERE id = ?
-        `,
-        [
-            commentId
-        ]
-    );
+    await withNotifications(async (query, notifications) => {
+        // Removed first: it refers to the comment.
+        await commentDeleted(notifications, { commentId });
+
+        await query(
+            `
+            DELETE FROM memory_comments
+            WHERE id = ?
+            `,
+            [
+                commentId
+            ]
+        );
+    });
 }

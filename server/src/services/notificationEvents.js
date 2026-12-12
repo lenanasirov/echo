@@ -1,0 +1,103 @@
+// What each action does to notifications (issue #45). Each function takes
+// the notifications repository of the action's own transaction, so the
+// notification is saved or rolled back together with the action.
+
+import { NOTIFICATION_TYPE, shouldNotify } from "./notificationRules.js";
+
+const FRIENDSHIP_TYPES = [
+    NOTIFICATION_TYPE.FRIEND_REQUEST,
+    NOTIFICATION_TYPE.FRIEND_ACCEPTED
+];
+
+/** requesterId sent addresseeId a friend request. */
+export async function friendRequestSent(notifications, { requesterId, addresseeId }) {
+    if (!shouldNotify(addresseeId, requesterId)) {
+        return;
+    }
+
+    await notifications.add({
+        userId: addresseeId,
+        actorId: requesterId,
+        type: NOTIFICATION_TYPE.FRIEND_REQUEST
+    });
+}
+
+/**
+ * accepterId accepted requesterId's request. The request notification has
+ * been answered, so it goes; the requester is told it was accepted.
+ */
+export async function friendRequestAccepted(notifications, { accepterId, requesterId }) {
+    await notifications.removeBetween({
+        userId: accepterId,
+        otherUserId: requesterId,
+        types: [NOTIFICATION_TYPE.FRIEND_REQUEST]
+    });
+
+    if (!shouldNotify(requesterId, accepterId)) {
+        return;
+    }
+
+    await notifications.add({
+        userId: requesterId,
+        actorId: accepterId,
+        type: NOTIFICATION_TYPE.FRIEND_ACCEPTED
+    });
+}
+
+/** A pending request between the two users was declined or cancelled. */
+export async function friendRequestDeleted(notifications, { userId, otherUserId }) {
+    await notifications.removeBetween({
+        userId,
+        otherUserId,
+        types: [NOTIFICATION_TYPE.FRIEND_REQUEST]
+    });
+}
+
+/** The two users are no longer friends. */
+export async function friendRemoved(notifications, { userId, otherUserId }) {
+    await notifications.removeBetween({
+        userId,
+        otherUserId,
+        types: FRIENDSHIP_TYPES
+    });
+}
+
+/** likerId liked the memory; its owner is told, unless it is their own. */
+export async function memoryLiked(notifications, { memory, likerId }) {
+    if (!shouldNotify(memory.user_id, likerId)) {
+        return;
+    }
+
+    await notifications.add({
+        userId: memory.user_id,
+        actorId: likerId,
+        type: NOTIFICATION_TYPE.MEMORY_LIKE,
+        memoryId: memory.id
+    });
+}
+
+export async function memoryUnliked(notifications, { memory, likerId }) {
+    await notifications.removeLike({
+        memoryId: memory.id,
+        actorId: likerId
+    });
+}
+
+/** commenterId commented on the memory; its owner is told, unless it is their own. */
+export async function memoryCommented(notifications, { memory, commenterId, commentId }) {
+    if (!shouldNotify(memory.user_id, commenterId)) {
+        return;
+    }
+
+    await notifications.add({
+        userId: memory.user_id,
+        actorId: commenterId,
+        type: NOTIFICATION_TYPE.MEMORY_COMMENT,
+        memoryId: memory.id,
+        commentId
+    });
+}
+
+export async function commentDeleted(notifications, { commentId }) {
+    await notifications.removeComment({ commentId });
+}
