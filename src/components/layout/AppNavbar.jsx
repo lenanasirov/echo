@@ -6,13 +6,16 @@ import { FiMenu, FiX } from "react-icons/fi";
 import Logo from "../common/Logo";
 import { useAuth } from "../../hooks/useAuth";
 import NavItem from "../common/NavItem";
+import NotificationBell, { NotificationBellLink } from "../notifications/NotificationBell";
+import useUnreadNotifications from "../../hooks/useUnreadNotifications";
+import { formatBadgeCount } from "../../utils/notifications";
 import {
     fetchFriendRequests,
     selectIncomingRequestCount
 } from "../../store/slices/friendsSlice";
 
-// Shows how many friend requests are waiting, if any.
-function RequestBadge({ count }) {
+// Shows how many friend requests or notifications are waiting, if any.
+function CountBadge({ count, label }) {
     if (!count) {
         return null;
     }
@@ -20,10 +23,19 @@ function RequestBadge({ count }) {
     return (
         <span
             className="ml-2 rounded-full bg-pink-500 px-2 py-0.5 text-xs font-medium text-white"
-            aria-label={`${count} friend ${count === 1 ? "request" : "requests"}`}
+            aria-label={label}
         >
-            {count > 9 ? "9+" : count}
+            {formatBadgeCount(count)}
         </span>
+    );
+}
+
+function RequestBadge({ count }) {
+    return (
+        <CountBadge
+            count={count}
+            label={`${count} friend ${count === 1 ? "request" : "requests"}`}
+        />
     );
 }
 
@@ -33,6 +45,7 @@ function AppNavbar() {
     const [logoutError, setLogoutError] = useState("");
     const dispatch = useDispatch();
     const incomingRequestCount = useSelector(selectIncomingRequestCount);
+    const unreadNotificationCount = useUnreadNotifications();
 
     // Load incoming requests for the badge, and refresh them when the
     // user returns to the tab.
@@ -106,7 +119,9 @@ function AppNavbar() {
                 <NavItem to="/profile">
                     Profile
                 </NavItem>
-                        
+
+                <NotificationBell count={unreadNotificationCount} />
+
                 <button
                     type="button"
                     onClick={handleLogout}
@@ -123,24 +138,30 @@ function AppNavbar() {
 
             </div>
 
-            {/* Mobile menu button */}
-            <button
-                type="button"
-                onClick={() => setMenuOpen(!menuOpen)}
-                className="
-                    flex
-                    items-center
-                    justify-center
-                    text-2xl
-                    text-zinc-400
-                    transition
-                    hover:text-white
-                    md:hidden
-                "
-                aria-label={menuOpen ? "Close menu" : "Open menu"}
-            >
-                {menuOpen ? <FiX /> : <FiMenu />}
-            </button>
+            {/* Mobile bell and menu button */}
+            <div className="flex items-center gap-3 md:hidden">
+                <NotificationBellLink
+                    count={unreadNotificationCount}
+                    onClick={closeMenu}
+                />
+
+                <button
+                    type="button"
+                    onClick={() => setMenuOpen(!menuOpen)}
+                    className="
+                        flex
+                        items-center
+                        justify-center
+                        text-2xl
+                        text-zinc-400
+                        transition
+                        hover:text-white
+                    "
+                    aria-label={menuOpen ? "Close menu" : "Open menu"}
+                >
+                    {menuOpen ? <FiX /> : <FiMenu />}
+                </button>
+            </div>
 
             {/* Mobile navigation */}
             <AnimatePresence>
@@ -194,6 +215,16 @@ function AppNavbar() {
                                 <NavItem to="/friends">
                                     Friends
                                     <RequestBadge count={incomingRequestCount} />
+                                </NavItem>
+                            </div>
+
+                            <div onClick={closeMenu}>
+                                <NavItem to="/notifications">
+                                    Notifications
+                                    <CountBadge
+                                        count={unreadNotificationCount}
+                                        label={`${unreadNotificationCount} unread`}
+                                    />
                                 </NavItem>
                             </div>
 

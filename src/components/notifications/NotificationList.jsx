@@ -1,0 +1,287 @@
+import { useCallback, useEffect, useState } from "react";
+import { useDispatch, useStore } from "react-redux";
+import { Link } from "react-router-dom";
+import { FiBell } from "react-icons/fi";
+
+import UserAvatar from "../friends/UserAvatar";
+import formatRelativeTime from "../../utils/formatRelativeTime";
+import {
+    appendPage,
+    countUnread,
+    describeNotification,
+    getNewestId,
+    isHighlighted
+} from "../../utils/notifications";
+import { getNotifications } from "../../services/notificationService";
+import {
+    fetchUnreadCount,
+    markNotificationsRead,
+    selectUnreadNotificationCount
+} from "../../store/slices/notificationsSlice";
+
+function errorMessage(error, fallback) {
+    return error.response?.data?.message || fallback;
+}
+
+function NotificationRow({ notification, highlighted, onNavigate }) {
+    const { name, action, text, detail, href, profileHref } = describeNotification(notification);
+    const albumArt = notification.memory?.albumArtUrl;
+
+    // The whole row opens the notification; the name and avatar sit
+    // above that link and open the person's profile.
+    return (
+        <li
+            className={`
+                relative
+                flex
+                items-center
+                gap-3
+                rounded-2xl
+                px-3
+                py-3
+                transition
+                hover:bg-white/5
+                has-[.notification-link:focus-visible]:outline-2
+                has-[.notification-link:focus-visible]:outline-purple-400
+                ${highlighted ? "bg-purple-500/10" : ""}
+            `}
+        >
+            {profileHref ? (
+                <Link
+                    to={profileHref}
+                    onClick={onNavigate}
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    className="relative z-10 rounded-full"
+                >
+                    <UserAvatar user={notification.actor} size="sm" />
+                </Link>
+            ) : (
+                <UserAvatar user={notification.actor} size="sm" />
+            )}
+
+            <span className="min-w-0 flex-1">
+                <span className="block text-sm text-zinc-300 text-pretty">
+                    {profileHref ? (
+                        <Link
+                            to={profileHref}
+                            onClick={onNavigate}
+                            className="relative z-10 font-semibold text-white transition hover:text-purple-300 focus-visible:rounded focus-visible:outline-2 focus-visible:outline-purple-400"
+                        >
+                            {name}
+                        </Link>
+                    ) : (
+                        <span className="font-semibold text-white">{name}</span>
+                    )}{" "}
+                    <Link
+                        to={href}
+                        onClick={onNavigate}
+                        aria-label={detail ? `${text}: ${detail}` : text}
+                        className="notification-link outline-none after:absolute after:inset-0 after:rounded-2xl"
+                    >
+                        {action}
+                    </Link>
+                </span>
+                {detail && (
+                    <span className="mt-0.5 block truncate text-sm text-zinc-400">
+                        {detail}
+                    </span>
+                )}
+                <span className="mt-1 flex items-center gap-2 text-xs text-zinc-500">
+                    <time dateTime={notification.createdAt}>
+                        {formatRelativeTime(notification.createdAt)}
+                    </time>
+                    {highlighted && (
+                        <>
+                            <span
+                                aria-hidden="true"
+                                className="h-1.5 w-1.5 rounded-full bg-pink-500"
+                            />
+                            <span className="sr-only">New</span>
+                        </>
+                    )}
+                </span>
+            </span>
+
+            {albumArt && (
+                <img
+                    src={albumArt}
+                    alt=""
+                    className="h-10 w-10 shrink-0 rounded-lg object-cover"
+                />
+            )}
+        </li>
+    );
+}
+
+function RowSkeleton() {
+    return (
+        <li className="flex items-center gap-3 px-3 py-3">
+            <div className="h-10 w-10 shrink-0 animate-pulse rounded-full bg-white/10" />
+            <div className="flex-1 space-y-2">
+                <div className="h-3 w-3/4 animate-pulse rounded bg-white/10" />
+                <div className="h-3 w-1/3 animate-pulse rounded bg-white/5" />
+            </div>
+        </li>
+    );
+}
+
+function PillButton({ children = "Try again", ...props }) {
+    return (
+        <button
+            type="button"
+            {...props}
+            className="rounded-full border border-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/5 disabled:cursor-wait disabled:opacity-60"
+        >
+            {children}
+        </button>
+    );
+}
+
+/**
+ * The newest notifications, loaded fresh each time the list is shown.
+ * Showing them marks them read; the ones that were new stay highlighted
+ * until the list is closed.
+ */
+function NotificationList({ onNavigate }) {
+    const dispatch = useDispatch();
+    const store = useStore();
+
+    const [status, setStatus] = useState("loading");
+    const [error, setError] = useState("");
+    const [notifications, setNotifications] = useState([]);
+    const [nextBefore, setNextBefore] = useState(null);
+    const [unreadAtOpen, setUnreadAtOpen] = useState(0);
+    const [moreStatus, setMoreStatus] = useState("idle");
+    const [moreError, setMoreError] = useState("");
+    const [attempt, setAttempt] = useState(0);
+
+    useEffect(() => {
+        let active = true;
+
+        getNotifications()
+            .then((page) => {
+                if (!active) {
+                    return;
+                }
+
+                const unread = countUnread(page.notifications);
+
+                setNotifications(page.notifications);
+                setNextBefore(page.nextBefore);
+                // Unread ones are always the newest, so the badge's count
+                // also covers any on older pages.
+                setUnreadAtOpen(Math.max(unread, selectUnreadNotificationCount(store.getState())));
+                setStatus("ready");
+
+                if (unread > 0) {
+                    dispatch(markNotificationsRead(getNewestId(page.notifications)));
+                } else {
+                    dispatch(fetchUnreadCount());
+                }
+            })
+            .catch((loadError) => {
+                if (active) {
+                    setError(errorMessage(loadError, "Couldn't load your notifications."));
+                    setStatus("error");
+                }
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [dispatch, store, attempt]);
+
+    const loadMore = useCallback(async () => {
+        setMoreStatus("loading");
+        setMoreError("");
+
+        try {
+            const page = await getNotifications(nextBefore);
+            setNotifications((shown) => appendPage(shown, page.notifications));
+            setNextBefore(page.nextBefore);
+            setMoreStatus("idle");
+        } catch (loadError) {
+            setMoreError(errorMessage(loadError, "Couldn't load more notifications."));
+            setMoreStatus("error");
+        }
+    }, [nextBefore]);
+
+    if (status === "loading") {
+        return (
+            <div role="status" aria-label="Loading notifications">
+                <ul className="space-y-1">
+                    <RowSkeleton />
+                    <RowSkeleton />
+                    <RowSkeleton />
+                </ul>
+            </div>
+        );
+    }
+
+    if (status === "error") {
+        return (
+            <div className="flex flex-col items-center gap-4 px-4 py-10 text-center">
+                <p role="alert" className="text-sm text-red-300">
+                    {error}
+                </p>
+                <PillButton
+                    onClick={() => {
+                        setStatus("loading");
+                        setError("");
+                        setAttempt((value) => value + 1);
+                    }}
+                />
+            </div>
+        );
+    }
+
+    if (notifications.length === 0) {
+        return (
+            <div className="flex flex-col items-center px-4 py-10 text-center">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-purple-500/10 text-xl text-purple-300">
+                    <FiBell aria-hidden="true" />
+                </div>
+                <p className="mt-4 font-semibold text-white">No notifications yet</p>
+                <p className="mt-1 max-w-xs text-sm text-zinc-400 text-pretty">
+                    Friend requests, likes and comments on your memories will show up here.
+                </p>
+            </div>
+        );
+    }
+
+    return (
+        <div>
+            <ul className="space-y-1">
+                {notifications.map((notification, index) => (
+                    <NotificationRow
+                        key={notification.id}
+                        notification={notification}
+                        highlighted={isHighlighted(notification, index, unreadAtOpen)}
+                        onNavigate={onNavigate}
+                    />
+                ))}
+            </ul>
+
+            {nextBefore !== null && (
+                <div className="mt-3 flex flex-col items-center gap-3 pb-2">
+                    {moreStatus === "error" && (
+                        <p role="alert" className="text-sm text-red-300">
+                            {moreError}
+                        </p>
+                    )}
+                    <PillButton
+                        onClick={loadMore}
+                        disabled={moreStatus === "loading"}
+                    >
+                        {moreStatus === "loading"
+                            ? "Loading…"
+                            : moreStatus === "error" ? "Try again" : "Load more"}
+                    </PillButton>
+                </div>
+            )}
+        </div>
+    );
+}
+
+export default NotificationList;

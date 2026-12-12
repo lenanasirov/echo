@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useSelector, useDispatch } from "react-redux";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import {
     FiEdit2,
@@ -18,6 +18,7 @@ import {
 
 import { useAuth } from "../../hooks/useAuth";
 import formatRelativeTime from "../../utils/formatRelativeTime";
+import { getCommentAnchor, parseCommentHash } from "../../utils/notifications";
 
 import Button from "../common/Button";
 
@@ -51,6 +52,35 @@ function CommentsSection({ memory }) {
     }, [memory?.id, dispatch]);
 
     const comments = memory?.comments || [];
+
+    // Arriving with #comment-12 (from a notification) scrolls to that
+    // comment, focuses it and highlights it for a moment.
+    const location = useLocation();
+    const targetCommentId = parseCommentHash(location.hash);
+    const scrolledToRef = useRef(null);
+    const [fadedKey, setFadedKey] = useState(null);
+    const hasTargetComment = !isCommentsLoading
+        && comments.some((comment) => comment.id === targetCommentId);
+
+    useEffect(() => {
+        if (!hasTargetComment || scrolledToRef.current === location.key) {
+            return undefined;
+        }
+
+        const element = document.getElementById(getCommentAnchor(targetCommentId));
+
+        if (!element) {
+            return undefined;
+        }
+
+        scrolledToRef.current = location.key;
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        element.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+        element.focus({ preventScroll: true });
+
+        const timeout = setTimeout(() => setFadedKey(location.key), 3000);
+        return () => clearTimeout(timeout);
+    }, [hasTargetComment, targetCommentId, location.key]);
 
     const handleSubmit = () => {
         if (
@@ -193,13 +223,19 @@ function CommentsSection({ memory }) {
                         
                         const isDeletingComment = interactionStatus.comments.delete[commentKey] === "loading";
 
+                        const isTarget = comment.id === targetCommentId;
+                        const isHighlighted = isTarget && fadedKey !== location.key;
+
                         return (
                             <div
                                 key={comment.id}
+                                id={getCommentAnchor(comment.id)}
+                                tabIndex={isTarget ? -1 : undefined}
                                 className="
                                     group
                                     flex
                                     gap-3
+                                    outline-none
                                 "
                             >
 
@@ -223,16 +259,19 @@ function CommentsSection({ memory }) {
                                     {comment.user.avatar}
                                 </div>
 
-                                {/* Comment content */}
+                                {/* Comment content: tinted for a moment
+                                    when a notification led here */}
                                 <div
-                                    className="
+                                    className={`
                                         min-w-0
                                         flex-1
                                         rounded-2xl
-                                        bg-white/5
                                         px-4
                                         py-3
-                                    "
+                                        transition-colors
+                                        duration-1000
+                                        ${isHighlighted ? "bg-purple-500/15" : "bg-white/5"}
+                                    `}
                                 >
 
                                     {isEditing ? (

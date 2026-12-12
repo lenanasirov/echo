@@ -21,6 +21,7 @@ import SpotifyCallback from "./pages/SpotifyCallback";
 import Friends from "./pages/Friends";
 import PublicProfile from "./pages/PublicProfile";
 import SoundJourney from "./pages/SoundJourney";
+import Notifications from "./pages/Notifications";
 
 function App() {
   useEchoCycle();
@@ -56,6 +57,7 @@ function App() {
                 <Route path="/memory/:id/edit" element={<EditMemory />} />
                 <Route path="/friends" element={<Friends />} />
                 <Route path="/u/:username" element={<PublicProfile />} />
+                <Route path="/notifications" element={<Notifications />} />
               </Route>
 
               {/* Full screen, without the app's navigation */}
