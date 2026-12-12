@@ -1,3 +1,10 @@
+import {
+    friendRemoved,
+    friendRequestAccepted,
+    friendRequestDeleted,
+    friendRequestSent
+} from "./notificationEvents.js";
+
 // Friendship rules. Every decision uses the authenticated viewer's ID;
 // the other user's ID only says which pair of users is meant.
 //
@@ -91,9 +98,30 @@ function toPublicUser(row) {
     };
 }
 
-export function createFriendshipService({ repository }) {
+// For callers that test the friendship rules alone: notifications are not
+// recorded. The app passes a real transaction; see friendships.js.
+const NO_NOTIFICATIONS = Object.freeze({
+    add: async () => {},
+    removeLike: async () => {},
+    removeComment: async () => {},
+    removeBetween: async () => {}
+});
+
+/**
+ * `transaction(work)` runs work({ friendships, notifications }) in one
+ * database transaction, so a friendship change and the notification it
+ * causes (issue #45) are saved together or not at all.
+ */
+export function createFriendshipService({
+    repository,
+    transaction = (work) => work({ friendships: repository, notifications: NO_NOTIFICATIONS })
+}) {
     if (!repository) {
         throw new Error("A friendship repository is required.");
+    }
+
+    if (typeof transaction !== "function") {
+        throw new Error("transaction must be a function.");
     }
 
     function requireOtherUser(viewerId, value) {
@@ -112,6 +140,24 @@ export function createFriendshipService({ repository }) {
 
     function userNotFound() {
         return createStatusError("User not found.", 404, "user_not_found");
+    }
+
+    // Accepts a pending request and tells the requester, together.
+    // Returns 0 when no pending request from requesterId was found.
+    function acceptAndNotify({ lowId, highId, accepterId, requesterId }) {
+        return transaction(async ({ friendships, notifications }) => {
+            const accepted = await friendships.acceptPendingRequest({
+                lowId,
+                highId,
+                requesterId
+            });
+
+            if (accepted > 0) {
+                await friendRequestAccepted(notifications, { accepterId, requesterId });
+            }
+
+            return accepted;
+        });
     }
 
     return {
@@ -133,10 +179,17 @@ export function createFriendshipService({ repository }) {
 
                 if (!row) {
                     try {
-                        await repository.insertPendingRequest({
-                            lowId,
-                            highId,
-                            requesterId: viewerId
+                        await transaction(async ({ friendships, notifications }) => {
+                            await friendships.insertPendingRequest({
+                                lowId,
+                                highId,
+                                requesterId: viewerId
+                            });
+
+                            await friendRequestSent(notifications, {
+                                requesterId: viewerId,
+                                addresseeId: targetId
+                            });
                         });
 
                         return { status: FRIENDSHIP_STATUS.PENDING_OUTGOING };
@@ -171,9 +224,10 @@ export function createFriendshipService({ repository }) {
                 }
 
                 // The other user already asked: accept their request.
-                const accepted = await repository.acceptPendingRequest({
+                const accepted = await acceptAndNotify({
                     lowId,
                     highId,
+                    accepterId: viewerId,
                     requesterId: targetId
                 });
 
@@ -197,9 +251,10 @@ export function createFriendshipService({ repository }) {
 
             // Only the addressee can accept: the request must come from
             // the other user, not from the viewer.
-            const accepted = await repository.acceptPendingRequest({
+            const accepted = await acceptAndNotify({
                 lowId,
                 highId,
+                accepterId: viewerId,
                 requesterId
             });
 
@@ -220,10 +275,21 @@ export function createFriendshipService({ repository }) {
             const otherId = requireOtherUser(viewerId, otherValue);
             const { lowId, highId } = toPair(viewerId, otherId);
 
-            const deleted = await repository.deletePair({
-                lowId,
-                highId,
-                status: "pending"
+            const deleted = await transaction(async ({ friendships, notifications }) => {
+                const count = await friendships.deletePair({
+                    lowId,
+                    highId,
+                    status: "pending"
+                });
+
+                if (count > 0) {
+                    await friendRequestDeleted(notifications, {
+                        userId: viewerId,
+                        otherUserId: otherId
+                    });
+                }
+
+                return count;
             });
 
             if (deleted === 0) {
@@ -241,10 +307,21 @@ export function createFriendshipService({ repository }) {
             const friendId = requireOtherUser(viewerId, friendValue);
             const { lowId, highId } = toPair(viewerId, friendId);
 
-            const deleted = await repository.deletePair({
-                lowId,
-                highId,
-                status: "accepted"
+            const deleted = await transaction(async ({ friendships, notifications }) => {
+                const count = await friendships.deletePair({
+                    lowId,
+                    highId,
+                    status: "accepted"
+                });
+
+                if (count > 0) {
+                    await friendRemoved(notifications, {
+                        userId: viewerId,
+                        otherUserId: friendId
+                    });
+                }
+
+                return count;
             });
 
             if (deleted === 0) {

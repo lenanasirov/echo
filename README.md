@@ -137,14 +137,18 @@ mysql -u root -p < server/src/db/migrations/005_server_user_ids.sql
 
 # Databases with cycles created before server-owned cycles
 mysql -u root -p < server/src/db/migrations/006_fix_shifted_cycle_times.sql
+
+# Databases created before notifications
+mysql -u root -p < server/src/db/migrations/007_notifications.sql
 ```
 
-Migrations `002` to `005` are required:
+Migrations `002` to `005` and `007` are required:
 
 * Without `002`, creating a memory fails because the `client_request_id` column is missing.
 * Without `003`, every memory read fails because the `friendships` table is missing.
 * Without `004`, two requests starting the next cycle at the same moment could split it in two. The migration file includes a query to check existing data first.
 * Without `005`, registration fails with "Field 'id' doesn't have a default value", because the server no longer sends a user ID.
+* Without `007`, likes, comments and friend requests fail, because each one also saves a notification in the missing `notifications` table.
 
 Migration `006` corrects data and is safe to run more than once. Cycles created before server-owned cycles were saved with start times that are 2 or 3 hours early (the UTC offset); it restores each start time from the cycle's ID. The migration file includes a query to preview the cycles it changes. A database created from `schema.sql` after that change has nothing to fix.
 
@@ -217,6 +221,7 @@ Tests focus on the logic where mistakes are most costly:
 * Statistics: matching songs and artists, moods, totals, longest streak, monthly and hourly activity, time to first post, year filtering in any time zone, and that only the signed-in user's memories count
 * Sound Journey recap: first and last memory, each month's mood, parts of the day, the most-liked memory, whether the year has ended, a required `year`, the December 1 release and the Feed window, and which cards and Feed banner to show
 * Registration: the database assigns the user ID, concurrent registrations get different IDs, and only the password hash is stored
+* Notifications: who is told about friend requests, acceptances, likes and comments (never about their own actions), removal when an action is undone or fails, paging, unread counts, marking as read, the 90-day cleanup, and login required on every endpoint
 
 ---
 
