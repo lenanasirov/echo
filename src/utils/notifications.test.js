@@ -1,0 +1,158 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import {
+    appendPage,
+    countUnread,
+    describeNotification,
+    describeUnreadCount,
+    formatBadgeCount,
+    getCommentAnchor,
+    getNewestId,
+    isHighlighted,
+    parseCommentHash,
+    shouldRefresh
+} from "./notifications.js";
+
+const actor = { id: 2, name: "Dana", username: "dana.k", avatar: "🎧" };
+const memory = { id: 7, songTitle: "Holocene", songArtist: "Bon Iver", albumArtUrl: null };
+
+describe("describeNotification", () => {
+    it("sends friend requests to the Requests tab", () => {
+        assert.deepEqual(describeNotification({ type: "friend_request", actor }), {
+            name: "Dana",
+            action: "sent you a friend request",
+            text: "Dana sent you a friend request",
+            detail: null,
+            href: "/friends?tab=requests",
+            profileHref: "/u/dana.k"
+        });
+    });
+
+    it("sends an accepted request to the friend's profile", () => {
+        const result = describeNotification({ type: "friend_accepted", actor });
+        assert.equal(result.text, "Dana accepted your friend request");
+        assert.equal(result.href, "/u/dana.k");
+    });
+
+    it("encodes the username and falls back to Friends without one", () => {
+        assert.equal(
+            describeNotification({ type: "friend_accepted", actor: { ...actor, username: "a b" } }).href,
+            "/u/a%20b"
+        );
+        const noUsername = describeNotification({ type: "friend_accepted", actor: { name: "Dana" } });
+        assert.equal(noUsername.href, "/friends");
+        assert.equal(noUsername.profileHref, null);
+    });
+
+    it("shows the song for a like and opens the memory", () => {
+        const result = describeNotification({ type: "memory_like", actor, memory });
+        assert.equal(result.text, "Dana liked your memory");
+        assert.equal(result.detail, "Holocene · Bon Iver");
+        assert.equal(result.href, "/memory/7");
+    });
+
+    it("quotes the comment and opens the memory at that comment", () => {
+        const result = describeNotification({
+            type: "memory_comment",
+            actor,
+            memory,
+            comment: { id: 3, excerpt: "Love this one" }
+        });
+        assert.equal(result.text, "Dana commented on your memory");
+        assert.equal(result.detail, "“Love this one”");
+        assert.equal(result.href, "/memory/7#comment-3");
+    });
+
+    it("shows the song and opens the memory when the comment is missing", () => {
+        const result = describeNotification({ type: "memory_comment", actor, memory, comment: null });
+        assert.equal(result.detail, "Holocene · Bon Iver");
+        assert.equal(result.href, "/memory/7");
+    });
+
+    it("sends friends_posted and unknown types to the Feed", () => {
+        assert.equal(describeNotification({ type: "friends_posted", actor }).href, "/feed");
+        const result = describeNotification({ type: "something_new", actor });
+        assert.equal(result.text, "Dana sent you a notification");
+        assert.equal(result.href, "/feed");
+    });
+
+    it("names the actor by username, then Someone", () => {
+        assert.equal(
+            describeNotification({ type: "memory_like", actor: { name: " ", username: "dana.k" }, memory }).text,
+            "dana.k liked your memory"
+        );
+        assert.equal(
+            describeNotification({ type: "memory_like", actor: null, memory: null }).text,
+            "Someone liked your memory"
+        );
+        assert.equal(describeNotification({ type: "memory_like", actor, memory: null }).href, "/feed");
+    });
+});
+
+describe("comment anchors", () => {
+    it("round-trips a comment ID through the hash", () => {
+        assert.equal(getCommentAnchor(12), "comment-12");
+        assert.equal(parseCommentHash(`#${getCommentAnchor(12)}`), 12);
+    });
+
+    it("ignores other hashes", () => {
+        assert.equal(parseCommentHash(""), null);
+        assert.equal(parseCommentHash(undefined), null);
+        assert.equal(parseCommentHash("#comment-input"), null);
+        assert.equal(parseCommentHash("#comment-0"), null);
+        assert.equal(parseCommentHash("#comment-12x"), null);
+    });
+});
+
+describe("formatBadgeCount and describeUnreadCount", () => {
+    it("caps the badge at 9+ and hides it at zero", () => {
+        assert.equal(formatBadgeCount(0), "");
+        assert.equal(formatBadgeCount(-1), "");
+        assert.equal(formatBadgeCount(undefined), "");
+        assert.equal(formatBadgeCount(1), "1");
+        assert.equal(formatBadgeCount(9), "9");
+        assert.equal(formatBadgeCount(10), "9+");
+    });
+
+    it("announces the unread count in the bell's name", () => {
+        assert.equal(describeUnreadCount(0), "Notifications");
+        assert.equal(describeUnreadCount(null), "Notifications");
+        assert.equal(describeUnreadCount(1), "Notifications, 1 unread");
+        assert.equal(describeUnreadCount(42), "Notifications, 42 unread");
+    });
+});
+
+describe("list helpers", () => {
+    const list = [
+        { id: 9, read: false },
+        { id: 8, read: false },
+        { id: 5, read: true }
+    ];
+
+    it("finds the newest ID and counts unread ones", () => {
+        assert.equal(getNewestId(list), 9);
+        assert.equal(getNewestId([{ id: 3 }, { id: 11 }]), 11);
+        assert.equal(getNewestId([]), null);
+        assert.equal(countUnread(list), 2);
+    });
+
+    it("appends an older page without repeating a notification", () => {
+        assert.deepEqual(
+            appendPage(list, [{ id: 5, read: true }, { id: 4, read: true }]).map((n) => n.id),
+            [9, 8, 5, 4]
+        );
+    });
+
+    it("keeps rows that were unread at open highlighted after marking", () => {
+        assert.equal(isHighlighted({ read: false }, 5, 0), true);
+        assert.equal(isHighlighted({ read: true }, 1, 2), true);
+        assert.equal(isHighlighted({ read: true }, 2, 2), false);
+    });
+
+    it("refreshes at most once per gap", () => {
+        assert.equal(shouldRefresh(null, 1000), true);
+        assert.equal(shouldRefresh(1000, 2500, 2000), false);
+        assert.equal(shouldRefresh(1000, 3000, 2000), true);
+    });
+});
