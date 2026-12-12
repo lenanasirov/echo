@@ -5,16 +5,70 @@
 const USERS = new Map([
     [101, { id: 101, name: "Alice Adams", username: "alice", avatar: "🎧", email: "alice@example.com" }],
     [202, { id: 202, name: "Bob Brown", username: "bob", avatar: null, email: "bob@example.com" }],
-    [303, { id: 303, name: "Carol Cole", username: "carol", avatar: null, email: "carol@example.com" }]
+    [303, { id: 303, name: "Carol Cole", username: "carol", avatar: null, email: "carol@example.com" }],
+    [404, { id: 404, name: "Dan Diaz", username: "dan", avatar: null, email: "dan@example.com" }]
 ]);
 
+// Likes on the same memory with the same read_at form one group, like
+// SAME_LIKE_GROUP in the SQL.
+function sameLikeGroup(a, b) {
+    return a.type === "memory_like" && b.type === "memory_like"
+        && a.user_id === b.user_id
+        && a.memory_id === b.memory_id
+        && (a.read_at?.getTime?.() ?? null) === (b.read_at?.getTime?.() ?? null);
+}
+
+/**
+ * `friendsOf` maps a user to their friends' IDs; `postersOf` maps a cycle
+ * to the users who posted in it.
+ */
 export function createFakeNotificationRepository({
     memories = new Map(),
     comments = new Map(),
-    users = USERS
+    users = USERS,
+    friendsOf = new Map(),
+    postersOf = new Map()
 } = {}) {
     const rows = [];
     let nextId = 1;
+
+    function othersCount(row) {
+        if (row.type === "memory_like") {
+            return rows.filter((other) => sameLikeGroup(other, row) && other.id < row.id).length;
+        }
+
+        if (row.type === "friends_posted") {
+            const posters = postersOf.get(row.cycle_id) ?? [];
+            return (friendsOf.get(row.user_id) ?? [])
+                .filter((friendId) => friendId !== row.actor_id && posters.includes(friendId))
+                .length;
+        }
+
+        return 0;
+    }
+
+    // The most recent of the others, like second_actor_id in the SQL.
+    function secondActorId(row) {
+        if (row.type === "memory_like") {
+            return rows
+                .filter((other) => sameLikeGroup(other, row) && other.id < row.id)
+                .sort((a, b) => b.id - a.id)[0]?.actor_id ?? null;
+        }
+
+        if (row.type === "friends_posted") {
+            const posters = postersOf.get(row.cycle_id) ?? [];
+            const friends = friendsOf.get(row.user_id) ?? [];
+            // postersOf lists posters oldest first.
+            return [...posters].reverse()
+                .find((posterId) => posterId !== row.actor_id && friends.includes(posterId)) ?? null;
+        }
+
+        return null;
+    }
+
+    function isHiddenInGroup(row) {
+        return rows.some((other) => sameLikeGroup(other, row) && other.id > row.id);
+    }
 
     const repository = {
         async add({ userId, actorId, type, memoryId = null, commentId = null, cycleId = null, createdAt = new Date() }) {
@@ -39,6 +93,17 @@ export function createFakeNotificationRepository({
             remove((row) => row.type === "memory_comment" && row.comment_id === commentId);
         },
 
+        async replaceFriendsPosted({ actorId, cycleId }) {
+            const friends = friendsOf.get(actorId) ?? [];
+            remove((row) => row.type === "friends_posted" && row.cycle_id === cycleId && friends.includes(row.user_id));
+
+            for (const friendId of friends) {
+                await repository.add({ userId: friendId, actorId, type: "friends_posted", cycleId });
+            }
+
+            return friends.length;
+        },
+
         async removeBetween({ userId, otherUserId, types }) {
             remove((row) => types.includes(row.type) && (
                 (row.user_id === userId && row.actor_id === otherUserId) ||
@@ -49,12 +114,14 @@ export function createFakeNotificationRepository({
         async list({ userId, before = null, limit }) {
             return rows
                 .filter((row) => row.user_id === userId && (before == null || row.id < before))
+                .filter((row) => !isHiddenInGroup(row))
                 .sort((a, b) => b.id - a.id)
                 .slice(0, limit)
                 .map((row) => {
                     const actor = users.get(row.actor_id);
                     const memory = memories.get(row.memory_id);
                     const comment = comments.get(row.comment_id);
+                    const second = users.get(secondActorId(row));
 
                     // Like the SQL join, this includes columns the
                     // presenter must not pass on, such as the email.
@@ -67,21 +134,31 @@ export function createFakeNotificationRepository({
                         memory_song_title: memory?.song_title ?? null,
                         memory_song_artist: memory?.song_artist ?? null,
                         memory_album_art_url: memory?.song_album_art_url ?? null,
-                        comment_content: comment?.content ?? null
+                        comment_content: comment?.content ?? null,
+                        others_count: othersCount(row),
+                        second_actor_id: second?.id ?? null,
+                        second_actor_name: second?.name ?? null,
+                        second_actor_username: second?.username ?? null,
+                        second_actor_avatar: second?.avatar ?? null,
+                        second_actor_email: second?.email ?? null
                     };
                 });
         },
 
         async countUnread(userId) {
-            return rows.filter((row) => row.user_id === userId && row.read_at == null).length;
+            return rows.filter((row) =>
+                row.user_id === userId && row.read_at == null && !isHiddenInGroup(row)
+            ).length;
         },
 
         async markRead({ userId, upTo = null }) {
             let changed = 0;
+            // One UPDATE: every row it marks gets the same read_at.
+            const readAt = new Date();
 
             for (const row of rows) {
                 if (row.user_id === userId && row.read_at == null && (upTo == null || row.id <= upTo)) {
-                    row.read_at = new Date();
+                    row.read_at = readAt;
                     changed += 1;
                 }
             }
@@ -116,7 +193,7 @@ export function createFakeTransaction({ friendships, notifications }) {
     return async (work) => {
         const pending = [];
         const staged = Object.fromEntries(
-            ["add", "removeLike", "removeComment", "removeBetween"].map((name) => [
+            ["add", "removeLike", "removeComment", "removeBetween", "replaceFriendsPosted"].map((name) => [
                 name,
                 async (...args) => {
                     pending.push(() => notifications[name](...args));

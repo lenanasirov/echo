@@ -24,7 +24,7 @@ function errorMessage(error, fallback) {
 }
 
 function NotificationRow({ notification, highlighted, onNavigate }) {
-    const { name, action, text, detail, href, profileHref } = describeNotification(notification);
+    const { people, action, text, detail, href, profileHref } = describeNotification(notification);
     const albumArt = notification.memory?.albumArtUrl;
 
     // The whole row opens the notification; the name and avatar sit
@@ -62,16 +62,23 @@ function NotificationRow({ notification, highlighted, onNavigate }) {
 
             <span className="min-w-0 flex-1">
                 <span className="block text-sm text-zinc-300 text-pretty">
-                    {profileHref ? (
-                        <Link
-                            to={profileHref}
-                            onClick={onNavigate}
-                            className="relative z-10 font-semibold text-white transition hover:text-purple-300 focus-visible:rounded focus-visible:outline-2 focus-visible:outline-purple-400"
-                        >
-                            {name}
-                        </Link>
-                    ) : (
-                        <span className="font-semibold text-white">{name}</span>
+                    {people.map((part, index) =>
+                        part.type === "text" ? (
+                            <span key={index}>{part.text}</span>
+                        ) : part.href ? (
+                            <Link
+                                key={index}
+                                to={part.href}
+                                onClick={onNavigate}
+                                className="relative z-10 font-semibold text-white transition hover:text-purple-300 focus-visible:rounded focus-visible:outline-2 focus-visible:outline-purple-400"
+                            >
+                                {part.name}
+                            </Link>
+                        ) : (
+                            <span key={index} className="font-semibold text-white">
+                                {part.name}
+                            </span>
+                        )
                     )}{" "}
                     <Link
                         to={href}
@@ -244,7 +251,7 @@ function NotificationList({ onNavigate }) {
                 </div>
                 <p className="mt-4 font-semibold text-white">No notifications yet</p>
                 <p className="mt-1 max-w-xs text-sm text-zinc-400 text-pretty">
-                    Friend requests, likes and comments on your memories will show up here.
+                    Friend requests, likes, comments and your friends' posts will show up here.
                 </p>
             </div>
         );

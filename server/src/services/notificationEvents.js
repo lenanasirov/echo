@@ -4,9 +4,12 @@
 
 import { NOTIFICATION_TYPE, shouldNotify } from "./notificationRules.js";
 
+// Removed with the friendship. A friend's post in the cycle goes too, so
+// former friends don't appear in each other's notifications.
 const FRIENDSHIP_TYPES = [
     NOTIFICATION_TYPE.FRIEND_REQUEST,
-    NOTIFICATION_TYPE.FRIEND_ACCEPTED
+    NOTIFICATION_TYPE.FRIEND_ACCEPTED,
+    NOTIFICATION_TYPE.FRIENDS_POSTED
 ];
 
 /** requesterId sent addresseeId a friend request. */
@@ -100,4 +103,17 @@ export async function memoryCommented(notifications, { memory, commenterId, comm
 
 export async function commentDeleted(notifications, { commentId }) {
     await notifications.removeComment({ commentId });
+}
+
+/**
+ * posterId posted a memory in the cycle. Each of their friends has one
+ * notification for the cycle, moved to the top and marked unread, naming
+ * the latest friend to post.
+ */
+export async function memoryPosted(notifications, { posterId, cycleId }) {
+    if (posterId == null || cycleId == null) {
+        return 0;
+    }
+
+    return notifications.replaceFriendsPosted({ actorId: posterId, cycleId });
 }

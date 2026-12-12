@@ -107,6 +107,17 @@ export function presentNotification(row) {
                 id: Number(row.comment_id),
                 excerpt: toExcerpt(row.comment_content)
             },
-        cycleId: row.cycle_id ?? null
+        cycleId: row.cycle_id ?? null,
+        // Others in a like group, or other friends who posted in the cycle,
+        // and the most recent of them.
+        othersCount: Number(row.others_count ?? 0),
+        secondActor: row.second_actor_id == null
+            ? null
+            : {
+                id: Number(row.second_actor_id),
+                name: row.second_actor_name,
+                username: row.second_actor_username,
+                avatar: row.second_actor_avatar ?? null
+            }
     };
 }

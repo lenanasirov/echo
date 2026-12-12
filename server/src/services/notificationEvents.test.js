@@ -9,6 +9,7 @@ import {
     friendRequestSent,
     memoryCommented,
     memoryLiked,
+    memoryPosted,
     memoryUnliked
 } from "./notificationEvents.js";
 import { createFakeNotificationRepository } from "./testing/fakeNotificationRepository.js";
@@ -134,5 +135,66 @@ describe("friendships", () => {
         await friendRemoved(repository, { userId: ALICE, otherUserId: BOB });
 
         assert.deepEqual(rows.map((row) => row.type), ["memory_like"]);
+    });
+
+    it("removes the former friend's post notification, but keeps other friends'", async () => {
+        const { repository, rows } = createFakeNotificationRepository({
+            friendsOf: new Map([[BOB, [ALICE]], [CAROL, [ALICE]]])
+        });
+
+        await memoryPosted(repository, { posterId: BOB, cycleId: "cycle-1" });
+        await memoryPosted(repository, { posterId: CAROL, cycleId: "cycle-2" });
+        await friendRemoved(repository, { userId: ALICE, otherUserId: BOB });
+
+        assert.deepEqual(rows.map((row) => [row.actor_id, row.cycle_id]), [[CAROL, "cycle-2"]]);
+    });
+});
+
+describe("friends' posts", () => {
+    const friendsOf = new Map([[BOB, [ALICE, CAROL]], [CAROL, [ALICE, BOB]]]);
+
+    it("tells each of the poster's friends, never the poster", async () => {
+        const { repository, rows } = createFakeNotificationRepository({ friendsOf });
+
+        assert.equal(await memoryPosted(repository, { posterId: BOB, cycleId: "cycle-1" }), 2);
+
+        assert.deepEqual(
+            rows.map(({ user_id, actor_id, type, cycle_id }) => [user_id, actor_id, type, cycle_id]),
+            [[ALICE, BOB, "friends_posted", "cycle-1"], [CAROL, BOB, "friends_posted", "cycle-1"]]
+        );
+    });
+
+    it("keeps one notification per friend per cycle, moved up and unread for each new post", async () => {
+        const { repository, rows } = createFakeNotificationRepository({ friendsOf });
+
+        await memoryPosted(repository, { posterId: BOB, cycleId: "cycle-1" });
+        await repository.markRead({ userId: ALICE });
+        await memoryPosted(repository, { posterId: CAROL, cycleId: "cycle-1" });
+
+        const alices = rows.filter((row) => row.user_id === ALICE);
+        assert.equal(alices.length, 1);
+        assert.equal(alices[0].actor_id, CAROL);
+        assert.equal(alices[0].read_at, null);
+        assert.ok(alices[0].id > 2, "the replacement is newer than the first post's notifications");
+    });
+
+    it("keeps separate notifications for separate cycles", async () => {
+        const { repository, rows } = createFakeNotificationRepository({ friendsOf });
+
+        await memoryPosted(repository, { posterId: BOB, cycleId: "cycle-1" });
+        await memoryPosted(repository, { posterId: BOB, cycleId: "cycle-2" });
+
+        assert.deepEqual(
+            rows.filter((row) => row.user_id === ALICE).map((row) => row.cycle_id),
+            ["cycle-1", "cycle-2"]
+        );
+    });
+
+    it("does nothing without a poster or a cycle", async () => {
+        const { repository, rows } = createFakeNotificationRepository({ friendsOf });
+
+        assert.equal(await memoryPosted(repository, { posterId: null, cycleId: "cycle-1" }), 0);
+        assert.equal(await memoryPosted(repository, { posterId: BOB, cycleId: null }), 0);
+        assert.deepEqual(rows, []);
     });
 });

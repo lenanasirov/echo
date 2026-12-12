@@ -38,6 +38,43 @@ export function parseCommentHash(hash) {
     return match ? Number(match[1]) : null;
 }
 
+function countOthers(count) {
+    return `${count} ${count === 1 ? "other" : "others"}`;
+}
+
+function person(actor) {
+    return { type: "person", name: actorName(actor), href: profileHref(actor) };
+}
+
+function words(text) {
+    return { type: "text", text };
+}
+
+/**
+ * Who did it, as parts to show in order: people (bold, linking to their
+ * profiles) and plain words. One person: "Dana". Two: "Dana and Eli".
+ * More: "Dana, Eli and 2 others".
+ */
+export function describePeople(notification) {
+    const first = person(notification?.actor);
+    const othersCount = Number.isFinite(notification?.othersCount) ? notification.othersCount : 0;
+    const second = notification?.secondActor ? person(notification.secondActor) : null;
+
+    if (othersCount <= 0) {
+        return [first];
+    }
+
+    if (!second) {
+        return [first, words(` and ${countOthers(othersCount)}`)];
+    }
+
+    if (othersCount === 1) {
+        return [first, words(" and "), second];
+    }
+
+    return [first, words(", "), second, words(` and ${countOthers(othersCount - 1)}`)];
+}
+
 function describeAction(notification) {
     const memory = notification?.memory ?? null;
 
@@ -76,7 +113,7 @@ function describeAction(notification) {
 
         case "friends_posted":
             return {
-                action: "shared a memory this Echo",
+                action: "posted this cycle",
                 detail: null,
                 href: "/feed"
             };
@@ -92,18 +129,20 @@ function describeAction(notification) {
 
 /**
  * What a notification says and where it leads:
- * { name, action, text, detail, href, profileHref }. `text` is the whole
- * sentence; `detail` is a second line or null; `profileHref` opens the
- * actor's profile, or is null without a username.
+ * { people, action, text, detail, href, profileHref }. `people` is who did
+ * it (see describePeople); `text` is the whole sentence; `detail` is a
+ * second line or null; `profileHref` opens the newest actor's profile, or
+ * is null without a username.
  */
 export function describeNotification(notification) {
-    const name = actorName(notification?.actor);
+    const people = describePeople(notification);
     const { action, detail, href } = describeAction(notification);
+    const lead = people.map((part) => (part.type === "person" ? part.name : part.text)).join("");
 
     return {
-        name,
+        people,
         action,
-        text: `${name} ${action}`,
+        text: `${lead} ${action}`,
         detail,
         href,
         profileHref: profileHref(notification?.actor)

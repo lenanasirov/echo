@@ -148,7 +148,7 @@ Migrations `002` to `005` and `007` are required:
 * Without `003`, every memory read fails because the `friendships` table is missing.
 * Without `004`, two requests starting the next cycle at the same moment could split it in two. The migration file includes a query to check existing data first.
 * Without `005`, registration fails with "Field 'id' doesn't have a default value", because the server no longer sends a user ID.
-* Without `007`, likes, comments and friend requests fail, because each one also saves a notification in the missing `notifications` table.
+* Without `007`, likes, comments and friend requests fail, because each one also saves a notification in the missing `notifications` table. New memories are still saved, but friends aren't told about them.
 
 Migration `006` corrects data and is safe to run more than once. Cycles created before server-owned cycles were saved with start times that are 2 or 3 hours early (the UTC offset); it restores each start time from the cycle's ID. The migration file includes a query to preview the cycles it changes. A database created from `schema.sql` after that change has nothing to fix.
 
@@ -221,7 +221,8 @@ Tests focus on the logic where mistakes are most costly:
 * Statistics: matching songs and artists, moods, totals, longest streak, monthly and hourly activity, time to first post, year filtering in any time zone, and that only the signed-in user's memories count
 * Sound Journey recap: first and last memory, each month's mood, parts of the day, the most-liked memory, whether the year has ended, a required `year`, the December 1 release and the Feed window, and which cards and Feed banner to show
 * Registration: the database assigns the user ID, concurrent registrations get different IDs, and only the password hash is stored
-* Notifications: who is told about friend requests, acceptances, likes and comments (never about their own actions), removal when an action is undone or fails, paging, unread counts, marking as read, the 90-day cleanup, and login required on every endpoint
+* Notifications: who is told about friend requests, acceptances, likes, comments and friends' posts (never about their own actions), one post notification per friend per cycle, grouping likes on the same memory, removal when an action is undone or fails, paging, unread counts, marking as read, the 90-day cleanup, and login required on every endpoint
+* Notification text and links: naming one person, two ("Dana and Eli"), or two and the rest ("Dana, Eli and 2 others"), where each notification leads, comment anchors, and the unread badge
 
 ---
 
@@ -280,6 +281,29 @@ Friend data lives in the `friends` Redux slice (`src/store/slices/friendsSlice.j
 * After each action, friends and requests are reloaded. Memories are reloaded when a friendship starts or ends, so the Feed matches the backend.
 * If an action fails because the friendship changed elsewhere (`404` or `409`), the lists are reloaded and an error is shown.
 * The navigation shows the number of received requests and refreshes it when the tab becomes visible again.
+
+## Notifications
+
+A bell in the navigation shows how many notifications are unread (up to "9+"). Its accessible name includes the count, such as "Notifications, 3 unread".
+
+* **Desktop:** the bell opens a panel. It closes with Escape (focus returns to the bell), with a click outside it, or when a notification is opened.
+* **Phones:** the bell opens the `/notifications` page. The mobile menu also has a **Notifications** item with the same badge.
+* **Polling:** the unread count is fetched when the app opens, every 60 seconds while the tab is visible, and when the user returns to the tab or window. There is no real-time connection.
+* **Marking read:** opening the list loads the newest 30 and marks everything up to the newest one as read, so notifications that arrive later stay unread. The ones that were unread stay highlighted until the list closes. **Load more** fetches older ones.
+* **Each row** shows the person's avatar and their name in bold, which opens their profile. The rest of the row opens the notification.
+* **Grouped notifications** name up to two people, each in bold and linking to their profile: "Dana liked your memory", "Dana and Eli liked your memory", or "Dana, Eli and 2 others liked your memory".
+
+| Type              | Text                                             | Opens                                     |
+| ----------------- | ------------------------------------------------ | ----------------------------------------- |
+| `friend_request`  | Dana sent you a friend request                   | Friends, on the Requests tab              |
+| `friend_accepted` | Dana accepted your friend request                | Dana's profile                            |
+| `memory_like`     | Dana, Eli and 2 others liked your memory         | The memory                                |
+| `memory_comment`  | Dana commented on your memory, with an excerpt   | The memory, scrolled to that comment      |
+| `friends_posted`  | Dana and Eli posted this cycle                   | The Feed                                  |
+
+A comment notification links to `/memory/:id#comment-:commentId`. The memory page scrolls to that comment, focuses it, and tints it for a few seconds.
+
+The unread count lives in the `notifications` Redux slice (`src/store/slices/notificationsSlice.js`); the list is loaded fresh each time it opens. A count requested before the list was marked read is ignored, so the badge can't show the old number again.
 
 ## Data Flow
 
@@ -1000,6 +1024,7 @@ server/
 │   │   ├── userController.js
 │   │   ├── userStatsController.js      # the signed-in user's stats and recap
 │   │   ├── friendController.js         # friends, user search, profiles
+│   │   ├── notificationController.js   # the signed-in user's notifications
 │   │   ├── memoryController.js
 │   │   ├── echoCycleController.js
 │   │   ├── spotifyController.js
@@ -1008,6 +1033,7 @@ server/
 │   │
 │   ├── db/
 │   │   ├── connection.js
+│   │   ├── transaction.js              # runInTransaction(pool, work)
 │   │   ├── schema.sql
 │   │   └── migrations/
 │   │       ├── 001_spotify_user_connections.sql
@@ -1015,7 +1041,8 @@ server/
 │   │       ├── 003_friendships.sql
 │   │       ├── 004_server_owned_cycles.sql
 │   │       ├── 005_server_user_ids.sql
-│   │       └── 006_fix_shifted_cycle_times.sql
+│   │       ├── 006_fix_shifted_cycle_times.sql
+│   │       └── 007_notifications.sql
 │   │
 │   ├── middleware/
 │   │   ├── authMiddleware.js
@@ -1026,6 +1053,7 @@ server/
 │   │   ├── authRoutes.js
 │   │   ├── userRoutes.js
 │   │   ├── friendRoutes.js
+│   │   ├── notificationRoutes.js
 │   │   ├── memoryRoutes.js
 │   │   ├── echoCycleRoutes.js
 │   │   └── spotifyRoutes.js
@@ -1043,6 +1071,11 @@ server/
 │   │   ├── friendshipService.js          # friendship rules
 │   │   ├── friendshipRepository.js       # MySQL queries for friendships
 │   │   ├── friendships.js                # the app's friendship service
+│   │   ├── notificationRules.js          # types, paging, retention, presenting
+│   │   ├── notificationEvents.js         # what each action does to notifications
+│   │   ├── notificationRepository.js     # MySQL queries, like groups, post counts
+│   │   ├── notificationService.js        # list, unread count, mark as read
+│   │   ├── notifications.js              # the app's notification service
 │   │   ├── echoCycleService.js           # cycle rotation rules
 │   │   ├── echoCycleRepository.js        # MySQL queries and rotation lock
 │   │   ├── echoCycles.js                 # the app's cycle service
@@ -1378,6 +1411,38 @@ Stores friend requests and friendships. Each pair of users has at most one row, 
 * `user_low_id < user_high_id` is enforced by `friendshipService.js`, the only code that writes the table. MySQL doesn't allow a `CHECK` constraint on columns that have `ON DELETE CASCADE`. The ordering also rules out befriending yourself.
 * Declining or cancelling a request deletes the row, so a new request can be sent later. Removing a friend deletes the row as well.
 
+### `notifications`
+
+Stores what each user is told about. Added by migration `007`.
+
+| Column       | Description                                                                 |
+| ------------ | --------------------------------------------------------------------------- |
+| `id`         | Notification ID; newer notifications have larger IDs                        |
+| `user_id`    | The user who is told                                                        |
+| `actor_id`   | The user who did it; for a group, the newest one                            |
+| `type`       | `friend_request`, `friend_accepted`, `memory_like`, `memory_comment` or `friends_posted` |
+| `memory_id`  | The recipient's memory that was liked or commented on                       |
+| `comment_id` | The comment, for `memory_comment`                                           |
+| `cycle_id`   | The cycle, for `friends_posted`                                             |
+| `created_at` | When it was created                                                         |
+| `read_at`    | When the recipient read it; `NULL` while unread                             |
+
+When notifications are created and removed:
+
+* **Friend request:** created when a request is sent. Removed when it is accepted, declined or cancelled.
+* **Accepted request:** created for the requester when the request is accepted. Removed when either user removes the other.
+* **Like:** created for the memory's owner, one row per like. Removed when the like is removed.
+* **Comment:** created for the memory's owner. Editing the comment changes nothing; deleting it removes the notification.
+* **Friends posted:** when a user posts a memory, each of their friends has one notification for the cycle. Any earlier one for that cycle is replaced by a new, unread one naming the latest poster, so it moves to the top. Removed when the two users stop being friends.
+* Nobody is told about their own actions. Likes, comments and friendship notifications are saved in the same transaction as the action, so a failed action creates nothing. Friends' posts are saved right after the memory, in a transaction of their own, so that two friends posting at the same moment can never make a post fail.
+* Read notifications older than 90 days are deleted when the list is loaded. Unread ones are kept.
+
+Grouping happens when notifications are read, so undoing one action only removes its own row:
+
+* Likes on the same memory that are unread, or that were marked read together, are shown as one notification: the newest like, with `othersCount` for the rest and `secondActor` for the next newest. They count once in the unread count.
+* For `friends_posted`, `othersCount` is how many of the recipient's other friends have posted in that cycle, and `secondActor` is the latest of them to post.
+* Comments are not grouped: each one has its own text and opens its own comment.
+
 ---
 
 ## Relationships
@@ -1407,6 +1472,10 @@ users
   │       ├── user_high_id → users.id
   │       └── requester_id → users.id
   │
+  ├───< notifications
+  │       ├── user_id → users.id
+  │       └── actor_id → users.id
+  │
   └── last_streak_cycle_id → echo_cycles.id
 
 
@@ -1432,8 +1501,10 @@ memories
 The schema uses cascading deletes where appropriate:
 
 * Deleting a user removes their memories, likes, comments, friendships and friend requests, Spotify connection, and pending Spotify OAuth state.
-* Deleting a memory removes its associated likes and comments.
-* Deleting an Echo cycle removes its associated memories.
+* Deleting a memory removes its associated likes, comments and notifications.
+* Deleting a comment removes its notification.
+* Deleting an Echo cycle removes its associated memories and `friends_posted` notifications.
+* Deleting a user removes the notifications they received and the ones they caused.
 * Deleting a referenced previous cycle sets `previous_cycle_id` to `NULL`.
 * Deleting a cycle referenced by `last_streak_cycle_id` sets that value to `NULL`.
 
@@ -1450,6 +1521,7 @@ Indexes are defined on fields used for lookups, filtering, relationships, and so
 * Like and comment relationships
 * Unique Spotify OAuth state values and their expiry times
 * Friendship pairs, and each user's friendships by status
+* Each user's notifications by ID and by read state, and notifications by actor and type
 
 These indexes help improve query performance as the application grows.
 
@@ -1873,6 +1945,61 @@ Removes a friend. Their memories are hidden from both users immediately; existin
 | `409`  | `already_friends`      | A request to someone who is already a friend               |
 | `409`  | `request_already_sent` | The current user already sent this request                 |
 | `409`  | `friendship_changed`   | The friendship kept changing while saving; try again       |
+
+---
+
+# 🔔 Notifications
+
+All notification endpoints require authentication and only ever return or change the signed-in user's notifications. Notifications are created by the actions themselves (see the [`notifications` table](#notifications-1)); there is no endpoint to create one.
+
+### `GET /api/notifications?before=:id`
+
+The newest 30 notifications, newest first. Pass the previous response's `nextBefore` as `before` for the next page; `nextBefore` is `null` when there are no more. Each like group appears once.
+
+```json
+{
+  "success": true,
+  "data": {
+    "notifications": [
+      {
+        "id": 42,
+        "type": "memory_like",
+        "createdAt": "2026-12-12T10:00:00.000Z",
+        "read": false,
+        "actor": { "id": 202, "name": "Dana", "username": "dana", "avatar": "🎧" },
+        "memory": { "id": 1796730640047, "songTitle": "Lovesong", "songArtist": "Adele", "albumArtUrl": "https://…" },
+        "comment": null,
+        "cycleId": null,
+        "othersCount": 2,
+        "secondActor": { "id": 303, "name": "Eli", "username": "eli", "avatar": null }
+      }
+    ],
+    "nextBefore": null
+  }
+}
+```
+
+* `actor` never includes an email address.
+* `memory` is always the recipient's own memory, so nothing locked is revealed. It is `null` for friendship notifications and `friends_posted`.
+* `comment` is `{ "id", "excerpt" }` for `memory_comment`: the comment shortened to 120 characters.
+* `cycleId` is set for `friends_posted`.
+* `othersCount` is how many other people are in a like group, or how many other friends posted in the cycle; otherwise `0`.
+* `secondActor` is the most recent of those others (the next newest like, or the latest other friend to post), so two people can be named; `null` when there are none. Like `actor`, it never includes an email address.
+
+### `GET /api/notifications/unread-count`
+
+Returns `{ "unreadCount": 3 }`. A like group counts once.
+
+### `POST /api/notifications/read`
+
+Marks the user's notifications as read up to and including `upTo`. Body: `{ "upTo": 42 }`; without `upTo`, all of them are marked. Notifications created after the list was loaded have larger IDs, so they stay unread. Returns the new `{ "unreadCount": 0 }`.
+
+### Notification Errors
+
+| Status | Code                      | When                                                  |
+| ------ | ------------------------- | ----------------------------------------------------- |
+| `400`  | `invalid_notification_id` | `before` or `upTo` is not a positive whole number     |
+| `401`  | —                         | Not signed in                                         |
 
 ---
 
@@ -2833,6 +2960,7 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] Friends-only Feed
 * [x] Personal music statistics on Profile
 * [x] Yearly Sound Journey recap, released every December 1 with a Feed banner
+* [x] Notifications for friend requests, likes, comments and friends' posts, with an unread badge
 * [ ] Social/OAuth authentication
 
 ## Spotify Integration
@@ -2853,6 +2981,7 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] Automated tests for authentication, Spotify sessions, and playback recovery
 * [x] Automated tests for Echo cycles, streaks, and registration
 * [x] Automated tests for statistics and the Sound Journey recap
+* [x] Automated tests for notifications
 
 ---
 
@@ -2906,17 +3035,18 @@ The application uses **React, Redux Toolkit, Node.js, Express, and MySQL**, with
 * Friends: requests, user search, public profiles, and a friends-only Feed
 * Personal music statistics on Profile: top songs, artists and moods, streaks, and activity by month and hour
 * A yearly *Sound Journey* recap: a full-screen sequence of cards about the user's year, released on December 1 and announced in the Feed
+* Notifications: friend requests, acceptances, likes, comments and friends' posts in the current cycle, with an unread badge, grouped likes, and links to the right memory, comment, profile or Feed
 * Persistent likes, comments, and interaction counts
 * Redux-based state management and loading/error handling
 * Spotify song search, account connection, and in-browser playback
 * Encrypted, persistent Spotify connections that are restored after login
-* Automated tests for authentication, registration, Echo cycles, streaks, statistics, the Sound Journey recap, memory visibility, friendships, Spotify sessions, and playback
+* Automated tests for authentication, registration, Echo cycles, streaks, statistics, the Sound Journey recap, memory visibility, friendships, notifications, Spotify sessions, and playback
 
 MySQL is the source of truth for persistent application data, while Redux manages frontend state. Uploaded images are stored in Cloudinary, with their URLs and public IDs saved in MySQL. Spotify refresh tokens are stored encrypted in MySQL, and access tokens are kept only in memory. Browser storage is limited to frontend-specific state and non-secret cross-tab signals.
 
 ### Planned Features
 
-* Advanced friend interactions
+* More advanced friend interactions (notifications were the first part)
 * React Native mobile application
 
 ---
