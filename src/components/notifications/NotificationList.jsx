@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { useDispatch, useStore } from "react-redux";
+import { useDispatch, useSelector, useStore } from "react-redux";
 import { Link } from "react-router-dom";
-import { FiBell } from "react-icons/fi";
+import { FiBell, FiCheck } from "react-icons/fi";
 
 import UserAvatar from "../friends/UserAvatar";
 import formatRelativeTime from "../../utils/formatRelativeTime";
@@ -9,9 +9,14 @@ import {
     appendPage,
     countUnread,
     describeNotification,
+    getAcceptOutcome,
     getNewestId,
     isHighlighted
 } from "../../utils/notifications";
+import {
+    acceptFriendRequest,
+    selectIsFriendActionLoading
+} from "../../store/slices/friendsSlice";
 import { getNotifications } from "../../services/notificationService";
 import {
     fetchUnreadCount,
@@ -23,8 +28,74 @@ function errorMessage(error, fallback) {
     return error.response?.data?.message || fallback;
 }
 
+const OUTCOME_TEXT = {
+    friends: "Friends",
+    gone: "Request no longer available",
+    error: "Couldn't accept. Try again."
+};
+
+/**
+ * Accepts a friend request without leaving the list, through the same
+ * action as the Friends page, so friends, requests and the Feed reload.
+ */
+function AcceptRequestButton({ actor }) {
+    const dispatch = useDispatch();
+    const isAccepting = useSelector((state) => selectIsFriendActionLoading(state, actor.id));
+    const [outcome, setOutcome] = useState(null);
+
+    const accept = async () => {
+        const result = await dispatch(acceptFriendRequest({ userId: actor.id }));
+
+        // A click while another action for this user runs is skipped.
+        if (result.meta.condition) {
+            return;
+        }
+
+        const next = getAcceptOutcome(acceptFriendRequest.rejected.match(result) ? result.payload : null);
+        setOutcome(next);
+
+        if (next !== "error") {
+            dispatch(fetchUnreadCount());
+        }
+    };
+
+    if (outcome === "friends" || outcome === "gone") {
+        return (
+            <span
+                role="status"
+                className={`relative z-10 inline-flex shrink-0 items-center gap-1.5 text-sm ${
+                    outcome === "friends" ? "text-purple-300" : "max-w-28 text-right text-xs text-zinc-500"
+                }`}
+            >
+                {outcome === "friends" && <FiCheck aria-hidden="true" />}
+                {OUTCOME_TEXT[outcome]}
+            </span>
+        );
+    }
+
+    return (
+        <span className="relative z-10 flex shrink-0 flex-col items-end gap-1">
+            <button
+                type="button"
+                onClick={accept}
+                disabled={isAccepting}
+                aria-label={`Accept ${actor.name || actor.username}'s friend request`}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-linear-to-r from-purple-500 to-pink-500 px-3.5 py-1.5 text-sm font-medium text-white transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-400 disabled:cursor-wait disabled:opacity-60"
+            >
+                <FiCheck aria-hidden="true" />
+                {isAccepting ? "Accepting…" : "Accept"}
+            </button>
+            {outcome === "error" && (
+                <span role="alert" className="text-xs text-red-300">
+                    {OUTCOME_TEXT.error}
+                </span>
+            )}
+        </span>
+    );
+}
+
 function NotificationRow({ notification, highlighted, onNavigate }) {
-    const { name, action, text, detail, href, profileHref } = describeNotification(notification);
+    const { people, action, text, detail, href, profileHref } = describeNotification(notification);
     const albumArt = notification.memory?.albumArtUrl;
 
     // The whole row opens the notification; the name and avatar sit
@@ -62,16 +133,23 @@ function NotificationRow({ notification, highlighted, onNavigate }) {
 
             <span className="min-w-0 flex-1">
                 <span className="block text-sm text-zinc-300 text-pretty">
-                    {profileHref ? (
-                        <Link
-                            to={profileHref}
-                            onClick={onNavigate}
-                            className="relative z-10 font-semibold text-white transition hover:text-purple-300 focus-visible:rounded focus-visible:outline-2 focus-visible:outline-purple-400"
-                        >
-                            {name}
-                        </Link>
-                    ) : (
-                        <span className="font-semibold text-white">{name}</span>
+                    {people.map((part, index) =>
+                        part.type === "text" ? (
+                            <span key={index}>{part.text}</span>
+                        ) : part.href ? (
+                            <Link
+                                key={index}
+                                to={part.href}
+                                onClick={onNavigate}
+                                className="relative z-10 font-semibold text-white transition hover:text-purple-300 focus-visible:rounded focus-visible:outline-2 focus-visible:outline-purple-400"
+                            >
+                                {part.name}
+                            </Link>
+                        ) : (
+                            <span key={index} className="font-semibold text-white">
+                                {part.name}
+                            </span>
+                        )
                     )}{" "}
                     <Link
                         to={href}
@@ -109,6 +187,10 @@ function NotificationRow({ notification, highlighted, onNavigate }) {
                     alt=""
                     className="h-10 w-10 shrink-0 rounded-lg object-cover"
                 />
+            )}
+
+            {notification.type === "friend_request" && notification.actor?.id && (
+                <AcceptRequestButton actor={notification.actor} />
             )}
         </li>
     );
@@ -244,7 +326,7 @@ function NotificationList({ onNavigate }) {
                 </div>
                 <p className="mt-4 font-semibold text-white">No notifications yet</p>
                 <p className="mt-1 max-w-xs text-sm text-zinc-400 text-pretty">
-                    Friend requests, likes and comments on your memories will show up here.
+                    Friend requests, likes, comments and your friends' posts will show up here.
                 </p>
             </div>
         );

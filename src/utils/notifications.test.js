@@ -5,8 +5,10 @@ import {
     appendPage,
     countUnread,
     describeNotification,
+    describePeople,
     describeUnreadCount,
     formatBadgeCount,
+    getAcceptOutcome,
     getCommentAnchor,
     getNewestId,
     isHighlighted,
@@ -15,12 +17,13 @@ import {
 } from "./notifications.js";
 
 const actor = { id: 2, name: "Dana", username: "dana.k", avatar: "🎧" };
+const eli = { id: 3, name: "Eli", username: "eli", avatar: null };
 const memory = { id: 7, songTitle: "Holocene", songArtist: "Bon Iver", albumArtUrl: null };
 
 describe("describeNotification", () => {
     it("sends friend requests to the Requests tab", () => {
         assert.deepEqual(describeNotification({ type: "friend_request", actor }), {
-            name: "Dana",
+            people: [{ type: "person", name: "Dana", href: "/u/dana.k" }],
             action: "sent you a friend request",
             text: "Dana sent you a friend request",
             detail: null,
@@ -70,8 +73,32 @@ describe("describeNotification", () => {
         assert.equal(result.href, "/memory/7");
     });
 
-    it("sends friends_posted and unknown types to the Feed", () => {
-        assert.equal(describeNotification({ type: "friends_posted", actor }).href, "/feed");
+    it("names both people when two liked, and counts the rest beyond two", () => {
+        assert.equal(
+            describeNotification({ type: "memory_like", actor, memory, othersCount: 1, secondActor: eli }).text,
+            "Dana and Eli liked your memory"
+        );
+        assert.equal(
+            describeNotification({ type: "memory_like", actor, memory, othersCount: 2, secondActor: eli }).text,
+            "Dana, Eli and 1 other liked your memory"
+        );
+        assert.equal(
+            describeNotification({ type: "memory_like", actor, memory, othersCount: 4, secondActor: eli }).text,
+            "Dana, Eli and 3 others liked your memory"
+        );
+    });
+
+    it("says which friends posted this cycle, and opens the Feed", () => {
+        const alone = describeNotification({ type: "friends_posted", actor, othersCount: 0 });
+        assert.equal(alone.text, "Dana posted this cycle");
+        assert.equal(alone.href, "/feed");
+        assert.equal(
+            describeNotification({ type: "friends_posted", actor, othersCount: 1, secondActor: eli }).text,
+            "Dana and Eli posted this cycle"
+        );
+    });
+
+    it("sends unknown types to the Feed", () => {
         const result = describeNotification({ type: "something_new", actor });
         assert.equal(result.text, "Dana sent you a notification");
         assert.equal(result.href, "/feed");
@@ -87,6 +114,46 @@ describe("describeNotification", () => {
             "Someone liked your memory"
         );
         assert.equal(describeNotification({ type: "memory_like", actor, memory: null }).href, "/feed");
+    });
+});
+
+describe("describePeople", () => {
+    it("links each named person to their profile", () => {
+        assert.deepEqual(describePeople({ actor, othersCount: 3, secondActor: eli }), [
+            { type: "person", name: "Dana", href: "/u/dana.k" },
+            { type: "text", text: ", " },
+            { type: "person", name: "Eli", href: "/u/eli" },
+            { type: "text", text: " and 2 others" }
+        ]);
+    });
+
+    it("counts everyone else when the second person is missing", () => {
+        assert.deepEqual(describePeople({ actor, othersCount: 2, secondActor: null }), [
+            { type: "person", name: "Dana", href: "/u/dana.k" },
+            { type: "text", text: " and 2 others" }
+        ]);
+    });
+
+    it("names only the actor without others", () => {
+        assert.deepEqual(describePeople({ actor }), [{ type: "person", name: "Dana", href: "/u/dana.k" }]);
+    });
+});
+
+describe("getAcceptOutcome", () => {
+    it("is friends after accepting, or when already friends", () => {
+        assert.equal(getAcceptOutcome(null), "friends");
+        assert.equal(getAcceptOutcome({ status: 409, code: "already_friends" }), "friends");
+    });
+
+    it("is gone when the request was cancelled or answered elsewhere", () => {
+        assert.equal(getAcceptOutcome({ status: 404, code: "request_not_found" }), "gone");
+        assert.equal(getAcceptOutcome({ status: 404, code: "user_not_found" }), "gone");
+    });
+
+    it("offers another try for anything else", () => {
+        assert.equal(getAcceptOutcome({ status: 409, code: "friendship_changed" }), "error");
+        assert.equal(getAcceptOutcome({ status: 500, code: null }), "error");
+        assert.equal(getAcceptOutcome({ status: null, code: null }), "error");
     });
 });
 

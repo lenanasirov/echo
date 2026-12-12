@@ -97,7 +97,9 @@ describe("presentNotification", () => {
             actor: { id: 202, name: "Bob Brown", username: "bob", avatar: null },
             memory: { id: 5, songTitle: "Song", songArtist: "Artist", albumArtUrl: "art.jpg" },
             comment: { id: 9, excerpt: "Nice!" },
-            cycleId: null
+            cycleId: null,
+            othersCount: 0,
+            secondActor: null
         });
     });
 

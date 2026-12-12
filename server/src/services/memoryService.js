@@ -9,6 +9,7 @@ import {
     commentDeleted,
     memoryCommented,
     memoryLiked,
+    memoryPosted,
     memoryUnliked
 } from "./notificationEvents.js";
 
@@ -310,10 +311,27 @@ export async function createMemory(memoryData) {
         connection.release();
     }
 
+    await notifyFriendsOfPost(userId, currentCycle.id);
+
     return {
         memory: await getVisibleMemory(memoryId, userId),
         streak
     };
+}
+
+/**
+ * Tells the poster's friends (issue #45), once the memory is saved. This
+ * runs in its own transaction: posts from friends with friends in common
+ * replace the same rows, and a conflict there must never fail the post.
+ */
+async function notifyFriendsOfPost(posterId, cycleId) {
+    try {
+        await withNotifications((query, notifications) =>
+            memoryPosted(notifications, { posterId, cycleId })
+        );
+    } catch (error) {
+        console.error("Failed to notify friends about a new memory:", error);
+    }
 }
 
 export async function updateMemory({
