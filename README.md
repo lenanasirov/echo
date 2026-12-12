@@ -77,7 +77,7 @@ The design direction:
 
 ## Browser Storage
 
-* **localStorage** — Frontend-only Echo cycle notification and reminder state, plus non-secret cross-tab change signals.
+* **localStorage** — Frontend-only Echo cycle notification and reminder state, whether each year's Sound Journey banner was seen or hidden, plus non-secret cross-tab change signals.
 * **sessionStorage** — The page to return to after Spotify authorization and a song waiting to play.
 
 ## External Services
@@ -446,8 +446,12 @@ Persistent application data is stored in MySQL:
 * Memory metadata
 * Likes
 * Comments
+* Friendships and friend requests
+* Notifications
 * Spotify connections (encrypted refresh tokens)
 * Pending Spotify OAuth state
+
+Statistics and the Sound Journey are not stored: they are calculated from memories when requested.
 
 The backend is the source of truth for this data.
 
@@ -509,6 +513,15 @@ Stores frontend-only Echo cycle state such as:
 
 The actual Echo cycle itself is created by the server and stored in MySQL.
 
+### `echo-sound-journey:<userId>:<year>`
+
+The Feed's Sound Journey banner state, per user and year (see [In the Feed](#in-the-feed)):
+
+* `revealSeen` — the banner's record-and-notes reveal has played. For now it is cleared at every sign-in, so the reveal plays again.
+* `dismissed` — the banner was hidden with ✕, and whether it read "so far" or covered the complete year, so it can come back once on January 1.
+
+It holds no recap data; the recap itself is calculated by the server each time it is opened.
+
 ### `echo:auth-session-changed` and `echo:spotify-connection-changed`
 
 Change markers that keep open tabs in sync. Each holds only a random value; writing it fires a `storage` event in the user's other tabs:
@@ -522,6 +535,8 @@ No tokens or user details are stored in these keys.
 localStorage
 ├── echo-cycle-ui
 │   └── frontend notification/reminder state
+├── echo-sound-journey:<userId>:<year>
+│   └── Sound Journey banner seen/hidden state
 ├── echo:auth-session-changed
 │   └── cross-tab session change marker
 └── echo:spotify-connection-changed
@@ -753,7 +768,7 @@ This allows users to remain authenticated across page refreshes without storing 
 
 The `authenticate` middleware protects routes that require an authenticated user.
 
-Currently protected routes include:
+Every route except registration, login and logout is protected:
 
 ```text
 GET   /api/auth/me
@@ -784,6 +799,19 @@ GET    /api/memories/:memoryId/comments
 POST   /api/memories/:memoryId/comments
 PATCH  /api/memories/:memoryId/comments/:commentId
 DELETE /api/memories/:memoryId/comments/:commentId
+
+GET    /api/notifications
+GET    /api/notifications/unread-count
+POST   /api/notifications/read
+
+GET    /api/echo-cycles/current
+
+GET    /api/spotify/search
+POST   /api/spotify/connect
+POST   /api/spotify/callback
+GET    /api/spotify/status
+GET    /api/spotify/access-token
+DELETE /api/spotify/connection
 ```
 
 The middleware:
@@ -2989,7 +3017,7 @@ The API is designed to maintain consistent response and error formats as additio
 
 # 🔮 Planned Features
 
-* [ ] Advanced friend interactions
+* [ ] More advanced friend interactions (notifications were the first part)
 * [ ] React Native mobile application
 
 ---
@@ -3006,8 +3034,11 @@ The main experience:
 6. Add friends and share the moment with them through the Echo feed
 7. Connect Spotify once and play the song behind any memory
 8. Interact with friends' memories through likes and comments
-9. Edit or delete your own memories
-10. Revisit memories through your personal soundtrack
+9. Get notified about friend requests, likes, comments and friends' posts, and accept requests right from the notification
+10. Edit or delete your own memories
+11. See your music statistics in Profile's Stats tab
+12. Every December, watch your yearly Sound Journey: your year in songs, moods and moments
+13. Revisit memories through your personal soundtrack
 
 ---
 
