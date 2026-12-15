@@ -260,6 +260,7 @@ export function toUserUpdates(body = {}) {
 // Stored columns the API shows in another form, or not at all.
 const HIDDEN_COLUMNS = Object.freeze([
     "avatar_public_id",
+    "avatar_original_public_id",
     "profile_song_spotify_track_id",
     "profile_song_title",
     "profile_song_artist",
@@ -280,9 +281,37 @@ export function presentProfileSong(row) {
     };
 }
 
+const isFraction = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
+
+/**
+ * A profile photo's framing, { x, y, size }, checked: x and y are the
+ * crop's top-left corner as fractions of the original's width and height,
+ * size its side as a fraction of the original's shorter side. Takes the
+ * object or its JSON text; returns null when the value isn't a framing.
+ */
+export function parseAvatarCrop(value) {
+    let crop = value;
+
+    if (typeof value === "string") {
+        try {
+            crop = JSON.parse(value);
+        } catch {
+            return null;
+        }
+    }
+
+    if (!crop || typeof crop !== "object" || !isFraction(crop.x) || !isFraction(crop.y)
+        || !isFraction(crop.size) || crop.size === 0) {
+        return null;
+    }
+
+    return { x: crop.x, y: crop.y, size: crop.size };
+}
+
 /**
  * A user row with its profile details as the API returns them: the photo
- * URL, the profile song and the genre list. The photo's storage ID and
+ * URL (and, for the user's own account, the original it was cropped from
+ * with its framing), the profile song and the genre list. Storage IDs and
  * the raw song columns are left out.
  */
 export function withProfileDetails(row) {
@@ -299,6 +328,8 @@ export function withProfileDetails(row) {
     return {
         ...rest,
         avatar_url: row.avatar_url ?? null,
+        avatar_original_url: row.avatar_original_url ?? null,
+        avatar_crop: row.avatar_original_url ? parseAvatarCrop(row.avatar_crop) : null,
         profile_song: presentProfileSong(row),
         favorite_genres: parseFavoriteGenres(row.favorite_genres)
     };
@@ -308,6 +339,9 @@ export function withProfileDetails(row) {
 export const PROFILE_COLUMNS = `
     avatar_url,
     avatar_public_id,
+    avatar_original_url,
+    avatar_original_public_id,
+    avatar_crop,
     profile_song_spotify_track_id,
     profile_song_title,
     profile_song_artist,

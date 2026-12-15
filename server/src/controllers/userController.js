@@ -1,5 +1,5 @@
 import { getUser, updateUser } from "../services/userService.js";
-import { createStatusError } from "../services/profileRules.js";
+import { createStatusError, parseAvatarCrop } from "../services/profileRules.js";
 
 export async function patchUser(req, res, next) {
     try {
@@ -27,9 +27,14 @@ export async function patchUser(req, res, next) {
 /** Handlers for the signed-in user's profile photo. */
 export function createProfilePhotoController(profilePhotoService) {
     return {
+        // Fields: "image" (the crop, required), "original" (the photo it was
+        // cropped from), "crop" (that framing as JSON) and "keepOriginal"
+        // ("true" to reframe the stored original instead of replacing it).
         async putPhoto(req, res, next) {
             try {
-                if (!req.file) {
+                const photo = req.files?.image?.[0];
+
+                if (!photo) {
                     throw createStatusError(
                         "Choose a photo to upload.",
                         400,
@@ -37,7 +42,22 @@ export function createProfilePhotoController(profilePhotoService) {
                     );
                 }
 
-                await profilePhotoService.setPhoto(req.user.id, req.file);
+                const crop = req.body?.crop ? parseAvatarCrop(req.body.crop) : null;
+
+                if (req.body?.crop && !crop) {
+                    throw createStatusError(
+                        "That photo framing isn't valid.",
+                        400,
+                        "invalid_crop"
+                    );
+                }
+
+                await profilePhotoService.setPhoto(req.user.id, {
+                    photo,
+                    original: req.files?.original?.[0] ?? null,
+                    crop,
+                    keepOriginal: req.body?.keepOriginal === "true"
+                });
 
                 res.status(200).json({
                     success: true,

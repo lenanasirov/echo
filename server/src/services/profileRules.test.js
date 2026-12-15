@@ -7,6 +7,7 @@ import {
     normalizeBio,
     normalizeFavoriteGenres,
     normalizeProfileSong,
+    parseAvatarCrop,
     parseFavoriteGenres,
     toUserUpdates,
     withProfileDetails
@@ -145,6 +146,21 @@ describe("favourite genres", () => {
     });
 });
 
+describe("parseAvatarCrop", () => {
+    it("reads a framing from an object or its JSON text", () => {
+        assert.deepEqual(parseAvatarCrop({ x: 0, y: 0.25, size: 1 }), { x: 0, y: 0.25, size: 1 });
+        assert.deepEqual(parseAvatarCrop('{"x":0.1,"y":0.2,"size":0.5,"extra":1}'), { x: 0.1, y: 0.2, size: 0.5 });
+    });
+
+    it("rejects anything that isn't a framing", () => {
+        for (const value of [null, undefined, "", "not json", "[]", 5, { x: 0, y: 0 },
+            { x: -0.1, y: 0, size: 0.5 }, { x: 0, y: 1.5, size: 0.5 }, { x: 0, y: 0, size: 0 },
+            { x: "0", y: 0, size: 0.5 }, { x: 0, y: 0, size: Infinity }]) {
+            assert.equal(parseAvatarCrop(value), null, JSON.stringify(value));
+        }
+    });
+});
+
 describe("withProfileDetails", () => {
     it("presents the photo, song and genres, and hides storage columns", () => {
         assert.deepEqual(
@@ -153,6 +169,9 @@ describe("withProfileDetails", () => {
                 name: "Lena",
                 avatar_url: "https://res.cloudinary.com/x.jpg",
                 avatar_public_id: "echo/avatars/x",
+                avatar_original_url: "https://res.cloudinary.com/o.jpg",
+                avatar_original_public_id: "echo/avatars/originals/o",
+                avatar_crop: '{"x":0.1,"y":0.2,"size":0.5}',
                 profile_song_spotify_track_id: TRACK_ID,
                 profile_song_title: "Song",
                 profile_song_artist: "Artist",
@@ -163,6 +182,8 @@ describe("withProfileDetails", () => {
                 id: 1,
                 name: "Lena",
                 avatar_url: "https://res.cloudinary.com/x.jpg",
+                avatar_original_url: "https://res.cloudinary.com/o.jpg",
+                avatar_crop: { x: 0.1, y: 0.2, size: 0.5 },
                 profile_song: { id: TRACK_ID, title: "Song", artist: "Artist", albumArtUrl: null },
                 favorite_genres: ["pop", "jazz"]
             }
@@ -173,6 +194,8 @@ describe("withProfileDetails", () => {
         assert.deepEqual(withProfileDetails({ id: 2 }), {
             id: 2,
             avatar_url: null,
+            avatar_original_url: null,
+            avatar_crop: null,
             profile_song: null,
             favorite_genres: []
         });

@@ -200,9 +200,9 @@ export function AuthProvider({ children }) {
     };
 
     // Profile photos are saved as soon as they are chosen or removed.
-    const changeProfilePhoto = async (photo) => {
+    const changeProfilePhoto = async (photo, options) => {
         try {
-            setUser(photo ? await uploadProfilePhoto(photo) : await removeProfilePhoto());
+            setUser(photo ? await uploadProfilePhoto(photo, options) : await removeProfilePhoto());
             return { success: true };
         } catch (error) {
             console.error("Failed to change profile photo:", error);

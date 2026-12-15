@@ -57,6 +57,16 @@ describe("Spotify browser authentication — Batch 5", () => {
         assert.equal(h.map.has("spotify_refresh_token"), false);
     });
 
+    it("returns to the current page with its query by default", async () => {
+        const h = harness({ routes: {
+            "post /spotify/connect": () => ({ data: { data: { authorizationUrl: "https://accounts.spotify.com/authorize?state=abc" } } })
+        } });
+        h.location.pathname = "/welcome";
+        h.location.search = "?step=song";
+        await h.client.startSpotifyAuthorization();
+        assert.equal(h.map.get("spotify_return_to"), "/welcome?step=song");
+    });
+
     it("rejects cross-origin return paths and invalid authorization URLs", async () => {
         const h = harness({ routes: {
             "post /spotify/connect": () => ({ data: { data: { authorizationUrl: "https://attacker.example/authorize" } } })

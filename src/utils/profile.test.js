@@ -8,9 +8,12 @@ import {
     countCharacters,
     describeStreak,
     formatJoined,
+    isBioTooLong,
     getCropRect,
+    getCropView,
     getProfileChanges,
     toGenreLabels,
+    toStoredCrop,
     toggleGenre
 } from "./profile.js";
 
@@ -95,6 +98,15 @@ describe("profile line", () => {
     });
 });
 
+describe("isBioTooLong", () => {
+    it("allows up to the limit, ignoring outer spaces", () => {
+        assert.equal(isBioTooLong("a".repeat(160)), false);
+        assert.equal(isBioTooLong(`  ${"a".repeat(160)}  `), false);
+        assert.equal(isBioTooLong("a".repeat(161)), true);
+        assert.equal(isBioTooLong(null), false);
+    });
+});
+
 describe("countCharacters", () => {
     it("counts an emoji as one character, like the server", () => {
         assert.equal(countCharacters("🎧🎧"), 2);
@@ -120,5 +132,27 @@ describe("photo cropping", () => {
     it("keeps the image covering the frame", () => {
         assert.deepEqual(clampCropOffset(image, 200, 1, { x: 500, y: 50 }), { x: 100, y: 0 });
         assert.deepEqual(clampCropOffset(image, 200, 1, { x: -500, y: -50 }), { x: -100, y: 0 });
+    });
+
+    it("saves a crop as fractions of the image", () => {
+        assert.deepEqual(toStoredCrop(image, { x: 750, y: 250, size: 500 }), { x: 0.375, y: 0.25, size: 0.5 });
+        assert.deepEqual(toStoredCrop(image, { x: -0.0001, y: 0, size: 1000 }), { x: 0, y: 0, size: 1 });
+    });
+
+    it("shows a saved crop in the frame again", () => {
+        for (const [zoom, offset] of [[1, { x: 0, y: 0 }], [2, { x: 40, y: -30 }], [1.5, { x: -100, y: 50 }]]) {
+            const view = getCropView(image, 200, toStoredCrop(image, getCropRect(image, 200, zoom, offset)), 3);
+
+            assert.ok(Math.abs(view.zoom - zoom) < 1e-4, `zoom ${view.zoom} for ${zoom}`);
+            assert.ok(Math.abs(view.offset.x - offset.x) < 0.01 && Math.abs(view.offset.y - offset.y) < 0.01,
+                `offset ${JSON.stringify(view.offset)} for ${JSON.stringify(offset)}`);
+        }
+    });
+
+    it("keeps a saved crop within the zoom limit and the image", () => {
+        const view = getCropView(image, 200, { x: 0.9, y: 0.9, size: 0.1 }, 3);
+
+        assert.equal(view.zoom, 3);
+        assert.deepEqual(view.offset, clampCropOffset(image, 200, 3, view.offset));
     });
 });

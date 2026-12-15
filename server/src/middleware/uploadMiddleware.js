@@ -66,4 +66,14 @@ function singleImage(field) {
 }
 
 export const uploadMemoryImage = singleImage("image");
-export const uploadProfilePhoto = singleImage("image");
+
+// A profile photo: the square crop as "image", and optionally the original
+// it was cropped from as "original".
+const profilePhotoHandler = upload.fields([
+    { name: "image", maxCount: 1 },
+    { name: "original", maxCount: 1 }
+]);
+
+export function uploadProfilePhoto(req, res, next) {
+    profilePhotoHandler(req, res, (error) => next(toUploadError(error)));
+}
