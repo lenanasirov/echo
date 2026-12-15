@@ -133,6 +133,17 @@ describe("getTopArtists", () => {
 });
 
 describe("getMoods", () => {
+    it("counts a mood saved the old way and by ID as one mood", () => {
+        assert.deepEqual(getMoods([
+            memory({ mood: "💙 Calm" }),
+            memory({ mood: "calm" }),
+            memory({ mood: "happy" })
+        ]), [
+            { mood: "calm", count: 2 },
+            { mood: "happy", count: 1 }
+        ]);
+    });
+
     it("counts every mood, most used first, and skips memories without one", () => {
         const memories = [
             memory({ mood: "😊 Happy" }),
@@ -143,8 +154,8 @@ describe("getMoods", () => {
         ];
 
         assert.deepEqual(getMoods(memories), [
-            { mood: "🌙 Nostalgic", count: 2 },
-            { mood: "😊 Happy", count: 1 }
+            { mood: "nostalgic", count: 2 },
+            { mood: "happy", count: 1 }
         ]);
     });
 });
@@ -306,7 +317,7 @@ describe("calculateStats", () => {
         assert.equal(stats.totals.memories, 1);
         assert.equal(stats.totals.likesReceived, 1);
         assert.deepEqual(stats.topSongs.map(({ title }) => title), ["New"]);
-        assert.deepEqual(stats.moods, [{ mood: "😊 Happy", count: 1 }]);
+        assert.deepEqual(stats.moods, [{ mood: "happy", count: 1 }]);
         assert.equal(stats.activity.byMonth.length, 12);
         assert.equal(stats.longestStreak, 1);
     });

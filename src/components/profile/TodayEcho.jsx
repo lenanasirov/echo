@@ -3,11 +3,12 @@ import { FiArrowRight, FiHeart, FiLock, FiMapPin, FiMessageCircle } from "react-
 
 import ProfileSong from "./ProfileSong";
 import formatRelativeTime from "../../utils/formatRelativeTime";
+import { getMood } from "../../utils/moods";
 
-// "😊 Happy" -> ["😊", "Happy"]
+// The mood's emoji and label, from its ID or an old saved mood.
 function splitMood(mood) {
-    const [emoji, ...words] = (mood ?? "").trim().split(" ");
-    return { emoji: emoji || null, label: words.join(" ") || null };
+    const { emoji, name } = getMood(mood);
+    return { emoji, label: name || null };
 }
 
 /** The picture side: the Echo's photo, or its mood on a soft gradient. */
@@ -84,9 +85,9 @@ function TodayEcho({ memory }) {
                     <span>{postedAt}</span>
                 </div>
 
-                {memory.caption && (
+                {memory.caption?.trim() && (
                     <p className="mt-4 whitespace-pre-line text-xl leading-relaxed text-white">
-                        {memory.caption}
+                        {memory.caption.trim()}
                     </p>
                 )}
 

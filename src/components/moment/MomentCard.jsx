@@ -56,7 +56,7 @@ function MomentCard() {
           text-zinc-300
         ">
           <span>
-            🌙 Nostalgic
+            📼 Nostalgic
           </span>
 
         </div>

@@ -28,6 +28,7 @@ import {
 import useImage from "../../hooks/useImage";
 import UserAvatar from "../friends/UserAvatar";
 import LikedBy from "./LikedBy";
+import MoodBadge from "./MoodBadge";
 
 function MemoryCard({ memory, isLocked = false }) {
     const navigate = useNavigate();
@@ -308,7 +309,7 @@ function MemoryCard({ memory, isLocked = false }) {
                         <>
                             <motion.img
                                 src={imageUrl}
-                                alt={memory.caption}
+                                alt={memory.caption || ""}
                                 whileHover={{scale: 1.03}}
                                 transition={{
                                     duration: 0.25
@@ -320,20 +321,23 @@ function MemoryCard({ memory, isLocked = false }) {
                                 `}
                             />
 
-                            {/* Image gradient */}
+                            {/* Image gradient, so the mood stays readable */}
                             <div
                                 className="
                                     pointer-events-none
                                     absolute
                                     inset-0
                                     bg-linear-to-t
-                                    from-black/20
+                                    from-black/50
+                                    via-transparent
                                     to-transparent
                                 "
                             />
-                            
 
-
+                            <MoodBadge
+                                mood={memory.mood}
+                                className="pointer-events-none absolute bottom-3 left-3"
+                            />
                         </>
                     ) : (
                         <div
@@ -427,7 +431,14 @@ function MemoryCard({ memory, isLocked = false }) {
                 
                     {isLocked ? null :(
                         <div className="p-5 sm:p-6"> 
-                            
+
+                            {/* Caption, the poster's own words, first */}
+                            {memory.caption?.trim() && (
+                                <p className="mb-5 whitespace-pre-line wrap-break-word text-[15px] leading-relaxed text-zinc-100">
+                                    {memory.caption.trim()}
+                                </p>
+                            )}
+
                             {/* Song */}
                             <div className="mt-2 flex min-w-0 items-center gap-4">
                             {memory.song?.albumArtUrl ? (
@@ -506,37 +517,12 @@ function MemoryCard({ memory, isLocked = false }) {
                             )}
                             </div>
 
-                            {/* Mood */}
-                            <div className="mt-5">
-                                <span
-                                    className="
-                                        inline-flex
-                                        rounded-full
-                                        border
-                                        border-purple-500/20
-                                        bg-purple-500/10
-                                        px-3
-                                        py-1.5
-                                        text-sm
-                                        text-purple-300
-                                    "
-                                >
-                                    {memory.mood}
-                                </span>
-                            </div>
-
-                            {/* Caption */}
-                            <p
-                                className="
-                                    mt-5
-                                    wrap-break-word
-                                    text-sm
-                                    leading-relaxed
-                                    text-zinc-400
-                                "
-                            >
-                                "{memory.caption}"
-                            </p>
+                            {/* Mood, here only when there's no photo to show it on */}
+                            {!imageUrl && !isLoading && memory.mood && (
+                                <div className="mt-5">
+                                    <MoodBadge mood={memory.mood} />
+                                </div>
+                            )}
 
                             {/* Actions */}
                             <div

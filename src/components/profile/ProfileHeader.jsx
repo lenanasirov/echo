@@ -5,6 +5,7 @@ import useSpotifyPlayer from "../spotify/useSpotifyPlayer";
 import GenreChips from "./GenreChips";
 import ProfileSong from "./ProfileSong";
 import ProfileVinyl, { EchoGlow } from "./ProfileVinyl";
+import { getMood } from "../../utils/moods";
 import { formatJoined, STREAK_GLOW_DAYS } from "../../utils/profile";
 
 // The record's size, shared by the record and its glow.
@@ -76,8 +77,8 @@ function ProfileHeader({
 
     const streak = Number(user.streak) || 0;
     const joined = formatJoined(joinedAt);
-    // "😊 Happy" -> 😊 over "Mostly Happy"
-    const [moodEmoji, ...moodWords] = (topMood ?? "").split(" ");
+    // "calm" -> 🧘 over "Mostly Calm"
+    const { emoji: moodEmoji, name: moodName } = getMood(topMood);
     const stats = [
         ...counts,
         ...(showStreak ? [{
@@ -89,8 +90,8 @@ function ProfileHeader({
                 : "text-white"
         }] : []),
         ...(topMood ? [{
-            label: moodWords.length ? `Mostly ${moodWords.join(" ")}` : "Top mood",
-            value: moodEmoji,
+            label: moodName ? `Mostly ${moodName}` : "Top mood",
+            value: moodEmoji ?? "🎵",
             title: "The mood they pick most"
         }] : showMood ? [{
             label: "Top mood",

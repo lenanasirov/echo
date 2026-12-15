@@ -11,7 +11,7 @@ const screens = {
         createdAt: "Just now",
         location: "📍 Ashdod Beach",
 
-        mood: "🌙 Nostalgic",
+        mood: "📼 Nostalgic",
 
         caption: "\"Late night drive.\"",
 
@@ -32,7 +32,7 @@ const screens = {
 
                 location: "📍 Ashdod Beach",
 
-                mood: "🌙 Nostalgic"
+                mood: "📼 Nostalgic"
             },
 
             {
@@ -45,7 +45,7 @@ const screens = {
 
                 location: "📍 Tel Aviv",
 
-                mood: "☀️ Happy"
+                mood: "😄 Happy"
             },
 
             {
@@ -58,7 +58,7 @@ const screens = {
 
                 location: "📍 Home",
 
-                mood: "✨ Peaceful"
+                mood: "🧘 Calm"
             }
         ]
     },
@@ -76,7 +76,7 @@ const screens = {
 
         location: "📍 London",
 
-        mood: "☀️ Happy",
+        mood: "😄 Happy",
 
         caption: "\"This reminds me of summer.\"",
 

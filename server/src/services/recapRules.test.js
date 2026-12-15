@@ -136,9 +136,9 @@ describe("getMoodByMonth", () => {
         ], 2026);
 
         assert.equal(months.length, 12);
-        assert.deepEqual(months[0], { month: "2026-01", mood: "😊 Happy", count: 2 });
+        assert.deepEqual(months[0], { month: "2026-01", mood: "happy", count: 2 });
         assert.deepEqual(months[1], { month: "2026-02", mood: null, count: 0 });
-        assert.deepEqual(months[2], { month: "2026-03", mood: "💙 Calm", count: 1 });
+        assert.deepEqual(months[2], { month: "2026-03", mood: "calm", count: 1 });
         // A month whose memories have no mood.
         assert.deepEqual(months[3], { month: "2026-04", mood: null, count: 0 });
     });
@@ -149,7 +149,7 @@ describe("getMoodByMonth", () => {
             memory({ created_at: at(0, 2), mood: "🔥 Energetic" })
         ], 2026);
 
-        assert.equal(january.mood, "🔥 Energetic");
+        assert.equal(january.mood, "energetic");
     });
 });
 
@@ -197,7 +197,7 @@ describe("presentRecapMemory", () => {
             artist: "Artist",
             albumArtUrl: "art.jpg",
             spotifyTrackId: "abc",
-            mood: "💙 Calm",
+            mood: "calm",
             imageUrl: "photo.jpg",
             likes: 2
         });
@@ -227,7 +227,7 @@ describe("calculateRecap", () => {
         assert.deepEqual(recap.topSong, { title: "First", artist: "A", albumArtUrl: null, spotifyTrackId: "a", count: 2 });
         assert.deepEqual(recap.topArtist, { artist: "A", count: 2 });
         assert.equal(recap.mostLikedMemory.likes, 2);
-        assert.equal(recap.moodByMonth[0].mood, "😊 Happy");
+        assert.equal(recap.moodByMonth[0].mood, "happy");
         assert.equal(recap.partsOfDay.length, 4);
         assert.deepEqual(recap.topPartOfDay, { part: "night", count: 1 });
     });
