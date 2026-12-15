@@ -17,6 +17,7 @@ import useImage from "../hooks/useImage";
 import useSpotifyPlayer from "../components/spotify/useSpotifyPlayer";
 import Button from "../components/common/Button";
 import CommentsSection from "../components/memory/CommentsSection";
+import UserAvatar from "../components/friends/UserAvatar";
 import formatRelativeTime from "../utils/formatRelativeTime";
 import SpotifyConnectModal from "../components/spotify/SpotifyConnectModal";
 import { savePendingSpotifyPlayback } from "../services/spotifyAuthService";
@@ -346,9 +347,7 @@ function MemoryDetails() {
             {/* User */}
             <div className="mt-8 flex items-center justify-between">
                 <div className="flex items-center gap-4">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full bg-linear-to-r from-purple-500 to-pink-500 text-2xl">
-                        {memory.user.avatar}
-                    </div>
+                    <UserAvatar user={memory.user} size="md" />
 
                     <div>
                         <h2 className="text-xl font-semibold">

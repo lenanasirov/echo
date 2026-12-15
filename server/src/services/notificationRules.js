@@ -91,7 +91,7 @@ export function presentNotification(row) {
             id: Number(row.actor_id),
             name: row.actor_name,
             username: row.actor_username,
-            avatar: row.actor_avatar ?? null
+            avatarUrl: row.actor_avatar_url ?? null
         },
         memory: row.memory_id == null
             ? null
@@ -117,7 +117,7 @@ export function presentNotification(row) {
                 id: Number(row.second_actor_id),
                 name: row.second_actor_name,
                 username: row.second_actor_username,
-                avatar: row.second_actor_avatar ?? null
+                avatarUrl: row.second_actor_avatar_url ?? null
             }
     };
 }

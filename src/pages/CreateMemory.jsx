@@ -56,7 +56,7 @@ function CreateMemory() {
                 id: user.id,
                 name: user.name,
                 username: user.username,
-                avatar: user.avatar
+                avatarUrl: user.avatarUrl
             },
             imageFile,
             song: selectedSong,

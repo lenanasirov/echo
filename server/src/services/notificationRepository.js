@@ -143,7 +143,7 @@ export function createNotificationRepository({ query }) {
                     x.*,
                     b.name AS second_actor_name,
                     b.username AS second_actor_username,
-                    b.avatar AS second_actor_avatar
+                    b.avatar_url AS second_actor_avatar_url
                 FROM (
                 SELECT
                     n.id,
@@ -156,7 +156,7 @@ export function createNotificationRepository({ query }) {
                     a.id AS actor_id,
                     a.name AS actor_name,
                     a.username AS actor_username,
-                    a.avatar AS actor_avatar,
+                    a.avatar_url AS actor_avatar_url,
                     m.song_title AS memory_song_title,
                     m.song_artist AS memory_song_artist,
                     m.song_album_art_url AS memory_album_art_url,

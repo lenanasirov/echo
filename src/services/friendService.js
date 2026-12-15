@@ -1,7 +1,7 @@
 import api from "./api";
 
 // The friend endpoints already return camelCase data:
-// users are { id, name, username, avatar }.
+// users are { id, name, username, avatarUrl }.
 
 export async function getFriends() {
     const response = await api.get("/friends");

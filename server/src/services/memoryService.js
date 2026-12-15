@@ -43,7 +43,7 @@ const MEMORY_SELECT = `
         m.created_at,
         u.name AS user_name,
         u.username AS user_username,
-        u.avatar AS user_avatar,
+        u.avatar_url AS user_avatar_url,
 
         (
             SELECT COUNT(*)
@@ -514,7 +514,7 @@ export async function getMemoryComments(memoryId, viewerId) {
             mc.created_at,
             u.name AS user_name,
             u.username AS user_username,
-            u.avatar AS user_avatar
+            u.avatar_url AS user_avatar_url
         FROM memory_comments mc
         INNER JOIN users u
             ON mc.user_id = u.id
@@ -576,7 +576,7 @@ export async function createMemoryComment({
             mc.created_at,
             u.name AS user_name,
             u.username AS user_username,
-            u.avatar AS user_avatar
+            u.avatar_url AS user_avatar_url
         FROM memory_comments mc
         INNER JOIN users u
             ON mc.user_id = u.id
@@ -651,7 +651,7 @@ export async function updateMemoryComment({
             mc.created_at,
             u.name AS user_name,
             u.username AS user_username,
-            u.avatar AS user_avatar
+            u.avatar_url AS user_avatar_url
         FROM memory_comments mc
         INNER JOIN users u
             ON mc.user_id = u.id

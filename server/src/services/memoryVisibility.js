@@ -79,7 +79,7 @@ export function toLockedPreview(memory) {
         created_at: memory.created_at,
         user_name: memory.user_name,
         user_username: memory.user_username,
-        user_avatar: memory.user_avatar ?? null,
+        user_avatar_url: memory.user_avatar_url ?? null,
         locked: true
     };
 }

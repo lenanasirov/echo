@@ -1,6 +1,6 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { FiCheck, FiClock, FiUserCheck, FiUserPlus, FiX } from "react-icons/fi";
+import { FiCheck, FiChevronDown, FiClock, FiUserCheck, FiUserMinus, FiUserPlus, FiX } from "react-icons/fi";
 
 import {
     sendFriendRequest,
@@ -29,7 +29,7 @@ const ICONS = {
     accept: FiCheck,
     decline: FiX,
     cancel: FiX,
-    remove: null
+    remove: FiUserMinus
 };
 
 const PENDING_LABELS = {
@@ -72,11 +72,23 @@ const VARIANTS = {
         hover:border-white/25
         hover:text-white
     `,
+    // Remove friend and Cancel request: outlined in red, so they read
+    // as buttons without competing with the main action.
     subtle: `
-        text-zinc-400
-        hover:bg-white/5
-        hover:text-red-300
+        border
+        border-red-400/30
+        bg-red-500/5
+        text-red-300
+        hover:border-red-400/60
+        hover:bg-red-500/10
+        hover:text-red-200
     `
+};
+
+// A short line under an action in the status menu.
+const MENU_HINTS = {
+    remove: "Stop sharing Echoes",
+    cancel: "Withdraw your request"
 };
 
 const STATUS_CHIPS = {
@@ -100,19 +112,142 @@ const ALIGN = {
 };
 
 /**
+ * The relationship (Friends, Requested) as a button that opens a small
+ * menu holding the action that ends it (Remove friend, Cancel request),
+ * so that action is never one click away. Escape, Tab and a click
+ * outside close the menu.
+ */
+function StatusMenu({ chip, action, disabled, pendingLabel, onSelect }) {
+    const [open, setOpen] = useState(false);
+    const menuId = useId();
+    const containerRef = useRef(null);
+    const buttonRef = useRef(null);
+    const menuRef = useRef(null);
+    const itemRef = useRef(null);
+    // Opened with the keyboard: focus goes to the item. Opened with a
+    // click: focus goes to the menu itself, so nothing looks selected.
+    const openedByKeyboard = useRef(false);
+    const Icon = ICONS[action.type];
+
+    useEffect(() => {
+        if (!open) {
+            return undefined;
+        }
+
+        (openedByKeyboard.current ? itemRef.current : menuRef.current)?.focus();
+
+        const handlePointerDown = (event) => {
+            if (!containerRef.current?.contains(event.target)) {
+                setOpen(false);
+            }
+        };
+
+        document.addEventListener("pointerdown", handlePointerDown);
+        return () => document.removeEventListener("pointerdown", handlePointerDown);
+    }, [open]);
+
+    const handleKeyDown = (event) => {
+        if ((event.key === "ArrowDown" || event.key === "ArrowUp") && open) {
+            event.preventDefault();
+            itemRef.current?.focus();
+        } else if (event.key === "Escape") {
+            event.preventDefault();
+            setOpen(false);
+            buttonRef.current?.focus();
+        } else if (event.key === "Tab") {
+            setOpen(false);
+        }
+    };
+
+    return (
+        <div ref={containerRef} className="relative" onKeyDown={handleKeyDown}>
+            <button
+                ref={buttonRef}
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={open}
+                aria-controls={open ? menuId : undefined}
+                disabled={disabled}
+                onKeyDown={(event) => {
+                    if (["Enter", " ", "ArrowDown"].includes(event.key)) {
+                        openedByKeyboard.current = true;
+                    }
+
+                    if (event.key === "ArrowDown" && !open) {
+                        event.preventDefault();
+                        setOpen(true);
+                    }
+                }}
+                onClick={(event) => {
+                    // detail is 0 for a keyboard "click"
+                    openedByKeyboard.current = event.detail === 0;
+                    setOpen((value) => !value);
+                }}
+                className={`${BUTTON_BASE} border border-purple-400/25 bg-purple-500/10 text-purple-100 hover:border-purple-400/50 hover:bg-purple-500/20`}
+            >
+                <chip.icon aria-hidden="true" />
+                {disabled && pendingLabel ? pendingLabel : chip.label}
+                <FiChevronDown
+                    aria-hidden="true"
+                    className={`-mr-1 transition ${open ? "rotate-180" : ""}`}
+                />
+            </button>
+
+            {open && (
+                <div
+                    ref={menuRef}
+                    id={menuId}
+                    role="menu"
+                    aria-label={chip.label}
+                    tabIndex={-1}
+                    className="absolute left-1/2 top-full z-20 mt-2 w-56 -translate-x-1/2 rounded-2xl border border-white/10 bg-[#1C1C26] p-1.5 text-left shadow-2xl shadow-black/60 outline-none"
+                >
+                    <button
+                        ref={itemRef}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                            setOpen(false);
+                            onSelect();
+                        }}
+                        className="group flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left outline-none transition hover:bg-white/5 focus-visible:bg-white/5"
+                    >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-300 transition group-hover:bg-red-500/20">
+                            {Icon && <Icon size={15} aria-hidden="true" />}
+                        </span>
+                        <span className="min-w-0">
+                            <span className="block text-sm font-medium text-red-300 group-hover:text-red-200">
+                                {action.label}
+                            </span>
+                            {MENU_HINTS[action.type] && (
+                                <span className="block text-xs text-zinc-500">
+                                    {MENU_HINTS[action.type]}
+                                </span>
+                            )}
+                        </span>
+                    </button>
+                </div>
+            )}
+        </div>
+    );
+}
+
+/**
  * The friend actions for one user, based on the friendship status the
  * backend returned. onStatusChange receives the new status after the
  * backend confirms an action, or null when the status must be reloaded.
  *
  * Set showStatus to label the relationship (Friends, Requested) next to
- * the action, as search results and profiles do.
+ * the action, as search results and profiles do. With asMenu as well, the
+ * label is a button whose menu holds the action instead (profiles).
  */
 function FriendActions({
     user,
     status,
     onStatusChange,
     align = "end",
-    showStatus = false
+    showStatus = false,
+    asMenu = false
 }) {
     const dispatch = useDispatch();
     const isLoading = useSelector(
@@ -156,6 +291,7 @@ function FriendActions({
     const actions = getFriendActions(status);
     const chip = showStatus ? STATUS_CHIPS[status] : null;
     const layout = ALIGN[align] ?? ALIGN.end;
+    const menuAction = asMenu && chip && actions.length === 1 ? actions[0] : null;
 
     if (actions.length === 0 && !chip) {
         return null;
@@ -164,14 +300,26 @@ function FriendActions({
     return (
         <div className={`flex flex-col gap-2 ${layout.wrapper}`}>
             <div className={`flex items-center gap-2 ${layout.buttons}`}>
-                {chip && (
+                {menuAction ? (
+                    <StatusMenu
+                        chip={chip}
+                        action={menuAction}
+                        disabled={isLoading}
+                        pendingLabel={pendingType ? PENDING_LABELS[pendingType] : null}
+                        onSelect={() =>
+                            menuAction.confirm
+                                ? setIsConfirmingRemove(true)
+                                : run(menuAction.type)
+                        }
+                    />
+                ) : chip && (
                     <span className="inline-flex items-center justify-center gap-1.5 rounded-full bg-purple-500/10 px-3 py-2 text-sm font-medium text-purple-200">
                         <chip.icon aria-hidden="true" />
                         {chip.label}
                     </span>
                 )}
 
-                {actions.map((action) => {
+                {!menuAction && actions.map((action) => {
                     const Icon = ICONS[action.type];
                     const isThisPending = isLoading && pendingType === action.type;
                     const variant = action.primary

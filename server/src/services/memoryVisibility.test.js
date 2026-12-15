@@ -34,7 +34,7 @@ function memory(overrides = {}) {
         created_at: "2026-12-08 10:00:00.000",
         user_name: "Other",
         user_username: "other",
-        user_avatar: null,
+        user_avatar_url: null,
         like_count: 3,
         comment_count: 2,
         liked_by_current_user: 0,
@@ -135,7 +135,7 @@ describe("presentMemory", () => {
             created_at: "2026-12-08 10:00:00.000",
             user_name: "Other",
             user_username: "other",
-            user_avatar: null,
+            user_avatar_url: null,
             locked: true
         });
     });

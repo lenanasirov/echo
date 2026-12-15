@@ -6,7 +6,7 @@ const USER_FIELDS = `
     u.id,
     u.name,
     u.username,
-    u.avatar
+    u.avatar_url
 `;
 
 export function createFriendshipRepository({ query }) {
@@ -29,7 +29,15 @@ export function createFriendshipRepository({ query }) {
                 `
                 SELECT
                     ${USER_FIELDS},
-                    u.bio
+                    u.bio,
+                    u.profile_song_spotify_track_id,
+                    u.profile_song_title,
+                    u.profile_song_artist,
+                    u.profile_song_album_art_url,
+                    u.favorite_genres,
+                    u.created_at,
+                    u.streak,
+                    u.last_streak_cycle_id
                 FROM users u
                 WHERE u.username = ?
                 LIMIT 1
@@ -122,6 +130,35 @@ export function createFriendshipRepository({ query }) {
             );
 
             return rows.map((row) => row.friend_id);
+        },
+
+        // The mood a user has posted most, the most recent winning a tie,
+        // or null.
+        async findTopMood(userId) {
+            const [rows] = await query(
+                `
+                SELECT mood
+                FROM memories
+                WHERE user_id = ?
+                  AND mood IS NOT NULL
+                  AND TRIM(mood) <> ''
+                GROUP BY mood
+                ORDER BY COUNT(*) DESC, MAX(created_at) DESC
+                LIMIT 1
+                `,
+                [userId]
+            );
+
+            return rows[0]?.mood ?? null;
+        },
+
+        async countEchoes(userId) {
+            const [rows] = await query(
+                "SELECT COUNT(*) AS echo_count FROM memories WHERE user_id = ?",
+                [userId]
+            );
+
+            return Number(rows[0]?.echo_count ?? 0);
         },
 
         async countFriends(userId) {

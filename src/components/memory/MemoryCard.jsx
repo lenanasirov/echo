@@ -26,6 +26,7 @@ import {
 } from "../../store/slices/memoriesSlice";
 
 import useImage from "../../hooks/useImage";
+import UserAvatar from "../friends/UserAvatar";
 
 function MemoryCard({ memory, isLocked = false }) {
     const navigate = useNavigate();
@@ -195,24 +196,13 @@ function MemoryCard({ memory, isLocked = false }) {
                             transition={{
                                 duration: 0.2
                             }}
-                            className="
-                                flex
-                                h-12
-                                w-12
-                                shrink-0
-                                items-center
-                                justify-center
-                                rounded-full
-                                bg-linear-to-br
-                                from-purple-500
-                                to-pink-500
-                                text-xl
-                                text-white
-                                shadow-lg
-                                shadow-purple-500/10
-                            "
+                            className="shrink-0"
                         >
-                            {memory.user?.avatar}
+                            <UserAvatar
+                                user={memory.user}
+                                size="md"
+                                className="shadow-lg shadow-purple-500/10"
+                            />
                         </motion.div>
 
                         <div className="min-w-0">

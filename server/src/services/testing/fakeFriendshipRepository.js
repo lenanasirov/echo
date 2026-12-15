@@ -19,9 +19,9 @@ function duplicateEntryError() {
  * In-memory stand-in for friendshipRepository.js with the same contract,
  * including the primary key on (user_low_id, user_high_id).
  */
-export function createFakeRepository({ hooks = {} } = {}) {
+export function createFakeRepository({ hooks = {}, topMoods = {}, echoCounts = {}, streaks = {} } = {}) {
     const users = new Map([
-        [ALICE, { id: ALICE, name: "Alice Adams", username: "alice", avatar: "🎧", bio: "Hi", email: "alice@example.com", password_hash: "x" }],
+        [ALICE, { id: ALICE, name: "Alice Adams", username: "alice", avatar: "🎧", avatar_url: "https://res.cloudinary.com/demo/alice.jpg", bio: "Hi", profile_song_spotify_track_id: "4uLU6hMCjMI75M1A2tKUQC", profile_song_title: "Song", profile_song_artist: "Artist", profile_song_album_art_url: null, favorite_genres: "pop,jazz", email: "alice@example.com", password_hash: "x" }],
         [BOB, { id: BOB, name: "Bob Brown", username: "bob", avatar: null, bio: null, email: "bob@example.com", password_hash: "x" }],
         [CAROL, { id: CAROL, name: "Carol 100%_done", username: "carol", avatar: null, bio: null, email: "carol@example.com", password_hash: "x" }]
     ]);
@@ -40,8 +40,8 @@ export function createFakeRepository({ hooks = {} } = {}) {
     }
 
     function publicUser(id) {
-        const { name, username, avatar } = users.get(id);
-        return { id, name, username, avatar };
+        const { name, username, avatar_url = null } = users.get(id);
+        return { id, name, username, avatar_url };
     }
 
     const repository = {
@@ -52,7 +52,18 @@ export function createFakeRepository({ hooks = {} } = {}) {
         async findUserByUsername(username) {
             for (const user of users.values()) {
                 if (user.username.toLowerCase() === username.toLowerCase()) {
-                    return { ...publicUser(user.id), bio: user.bio };
+                    return {
+                        ...publicUser(user.id),
+                        bio: user.bio,
+                        profile_song_spotify_track_id: user.profile_song_spotify_track_id ?? null,
+                        profile_song_title: user.profile_song_title ?? null,
+                        profile_song_artist: user.profile_song_artist ?? null,
+                        profile_song_album_art_url: user.profile_song_album_art_url ?? null,
+                        favorite_genres: user.favorite_genres ?? null,
+                        created_at: user.created_at ?? null,
+                        streak: streaks[user.id]?.streak ?? 0,
+                        last_streak_cycle_id: streaks[user.id]?.last_streak_cycle_id ?? null
+                    };
                 }
             }
             return null;
@@ -107,6 +118,14 @@ export function createFakeRepository({ hooks = {} } = {}) {
 
         async getFriendIds(userId) {
             return rowsOf(userId, "accepted").map((row) => otherOf(row, userId));
+        },
+
+        async findTopMood(userId) {
+            return topMoods[userId] ?? null;
+        },
+
+        async countEchoes(userId) {
+            return echoCounts[userId] ?? 0;
         },
 
         async countFriends(userId) {

@@ -15,8 +15,19 @@ CREATE TABLE users (
     email VARCHAR(255) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
 
+    -- The emoji avatar, shown when there is no profile photo.
     avatar VARCHAR(255) NULL,
+    -- The profile photo in Cloudinary (issue #50).
+    avatar_url VARCHAR(500) NULL,
+    avatar_public_id VARCHAR(255) NULL,
     bio TEXT NULL,
+
+    -- The profile song and up to 3 favourite genre IDs, comma-separated.
+    profile_song_spotify_track_id VARCHAR(64) NULL,
+    profile_song_title VARCHAR(255) NULL,
+    profile_song_artist VARCHAR(255) NULL,
+    profile_song_album_art_url VARCHAR(500) NULL,
+    favorite_genres VARCHAR(255) NULL,
 
     streak INT UNSIGNED NOT NULL DEFAULT 0,
     last_streak_cycle_id VARCHAR(100) NULL,
