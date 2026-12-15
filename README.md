@@ -14,6 +14,17 @@ Echo allows users to share authentic experiences through:
 
 Instead of creating a curated online identity, Echo focuses on capturing real moments and the emotions connected to them.
 
+## A note on wording: Echo and today
+
+On screen, a shared moment is an **Echo**, and the current posting period is **today** ("Today's Echo", "Share an Echo to unlock your friend's"). Inside the app, an Echo is never called a memory and "cycle" is never shown; the landing page uses "memories" only in its everyday sense.
+
+The code, database and API keep their original names:
+
+* An Echo is a row in the `memories` table, served by `/api/memories` and kept in the `memoriesSlice` Redux slice.
+* "Today" is the current row in `echo_cycles`; each memory has a `cycle_id`.
+
+So this README says "memory" and "cycle" when it describes code, tables and endpoints, and "Echo" and "today" when it describes what users see.
+
 ---
 
 # 💡 The Idea
@@ -140,15 +151,22 @@ mysql -u root -p < server/src/db/migrations/006_fix_shifted_cycle_times.sql
 
 # Databases created before notifications
 mysql -u root -p < server/src/db/migrations/007_notifications.sql
+
+# Databases created before profile photos and details
+mysql -u root -p < server/src/db/migrations/008_profile_details.sql
+
+# Databases created before profile photo originals (run after 008)
+mysql -u root -p < server/src/db/migrations/009_profile_photo_originals.sql
 ```
 
-Migrations `002` to `005` and `007` are required:
+Migrations `002` to `005` and `007` to `009` are required:
 
 * Without `002`, creating a memory fails because the `client_request_id` column is missing.
 * Without `003`, every memory read fails because the `friendships` table is missing.
 * Without `004`, two requests starting the next cycle at the same moment could split it in two. The migration file includes a query to check existing data first.
 * Without `005`, registration fails with "Field 'id' doesn't have a default value", because the server no longer sends a user ID.
 * Without `007`, likes, comments and friend requests fail, because each one also saves a notification in the missing `notifications` table. New memories are still saved, but friends aren't told about them.
+* Without `008` or `009`, signing in and loading the signed-in user fail, because those queries read the profile photo and detail columns these migrations add.
 
 Migration `006` corrects data and is safe to run more than once. Cycles created before server-owned cycles were saved with start times that are 2 or 3 hours early (the UTC offset); it restores each start time from the cycle's ID. The migration file includes a query to preview the cycles it changes. A database created from `schema.sql` after that change has nothing to fix.
 
@@ -222,6 +240,8 @@ Tests focus on the logic where mistakes are most costly:
 * Sound Journey recap: first and last memory, each month's mood, parts of the day, the most-liked memory, whether the year has ended, a required `year`, the December 1 release and the Feed window, and which cards and Feed banner to show
 * Registration: the database assigns the user ID, concurrent registrations get different IDs, and only the password hash is stored
 * Notifications: who is told about friend requests, acceptances, likes, comments and friends' posts (never about their own actions), one post notification per friend per cycle, grouping likes on the same memory, removal when an action is undone or fails, paging, unread counts, marking as read, the 90-day cleanup, and login required on every endpoint
+* Profiles: bio, signature song and genre validation (including clearing each one), profile responses without email addresses or storage IDs, photo framing, and replacing or removing a photo and its original, including cleanup when an upload or save fails
+* Likers: the paging cursor, page size and order, the 3-liker preview per memory, no preview on locked memories, the "Liked by ..." wording, and login required on the likers endpoint
 * Notification text and links: naming one person, two ("Dana and Eli"), or two and the rest ("Dana, Eli and 2 others"), where each notification leads, comment anchors, and the unread badge
 
 ---
@@ -263,6 +283,42 @@ Authentication is handled by the backend using JWTs stored in an HttpOnly cookie
                          │      UI      │
                          └──────────────┘
 ```
+
+## Navigation
+
+* **Desktop:** the Feed, Create Echo and Friends tabs sit in the middle. The notification bell and the account menu (the user's photo) sit apart on the right. The account menu has Profile, Edit profile and Log out, and works with the keyboard and Escape.
+* **Phones:** a top bar with Friends, the logo and the bell, and a tab bar at the bottom with Feed, a raised Create button, and Profile. See [Notifications](#notifications) for the bell on each size.
+* The welcome steps use a layout without navigation (`FocusLayout`), which still provides the Spotify player.
+
+## Profiles
+
+Every user can add, change or remove:
+
+* **A profile photo.** A chosen photo is framed in a circle (drag or arrow keys to move, a slider to zoom) and saved straight away. The 512 × 512 crop is shown everywhere a user appears. The original is stored too (at most 2048 px) with its framing, so **Edit photo** reopens it where it was left and can zoom out as well as in. **Remove photo** deletes both; without a photo, the first letter of the name is shown.
+* **A bio** of up to 160 characters, with a counter.
+* **A signature song**, picked with the song search and playable on the profile.
+* **Up to 3 favourite genres** from a fixed list.
+
+The profile shows the photo on a vinyl record that spins while the signature song plays, and one row of numbers (Echoes, Friends, day streak and top mood) that everyone can see. A friend's profile also shows their Echo from today, locked until you've shared yours. Edit Profile (`/profile/edit`) and the welcome steps use the same fields and the same endpoints.
+
+## Welcome Steps
+
+After registering, new users land on `/welcome` instead of the Feed:
+
+1. **Add a profile photo**
+2. **Tell friends about you**: bio and favourite genres
+3. **Pick your signature song**
+
+* A progress bar shows the step; its segments together form one purple-to-pink gradient, and screen readers hear "Step N of 3".
+* Every step has **Skip**. Finishing or skipping the last step opens the Feed, and **Set up later** leaves at any point.
+* Each step saves through the same endpoints as Edit Profile.
+* The step is kept in the address (`/welcome?step=song`), so a reload, or coming back from Spotify sign-in, returns to it. Focus moves to each step's title.
+
+## Who Liked an Echo
+
+* Under every Echo the viewer can fully see, the newest 3 likers' photos overlap next to "Liked by Ana and 2 others" (or "Liked by you"). It's hidden without likes and on locked Echoes.
+* Selecting it opens everyone who liked the Echo, newest first, 30 at a time with **Load more**: a panel from the right on desktop and a sheet from the bottom on phones. It has loading, empty and error (with **Try again**) states, Escape closes it, and each liker links to their profile.
+* Liking or unliking returns the new count and preview from the server, so "Liked by ..." changes as soon as the like is saved.
 
 ## Friends
 
@@ -1292,22 +1348,34 @@ The database schema is defined in `server/src/db/schema.sql`.
 
 Stores user account, profile, authentication, and Echo streak data.
 
-| Column                 | Description                                                   |
-| ---------------------- | ------------------------------------------------------------- |
-| `id`                   | Unique user identifier, assigned by the database              |
-| `name`                 | User's display name                                           |
-| `username`             | Unique username                                               |
-| `email`                | Unique email address                                          |
-| `password_hash`        | Bcrypt password hash                                          |
-| `avatar`               | Optional avatar                                               |
-| `bio`                  | Optional user biography                                       |
-| `streak`               | Consecutive Echo cycle streak, as of the user's last post     |
-| `last_streak_cycle_id` | ID of the most recent cycle counted in the user's streak      |
-| `created_at`           | User creation timestamp                                       |
+| Column                          | Description                                               |
+| ------------------------------- | --------------------------------------------------------- |
+| `id`                            | Unique user identifier, assigned by the database          |
+| `name`                          | User's display name                                       |
+| `username`                      | Unique username                                           |
+| `email`                         | Unique email address                                      |
+| `password_hash`                 | Bcrypt password hash                                      |
+| `avatar`                        | Unused; the old emoji avatar, kept in place               |
+| `avatar_url`                    | Profile photo URL in Cloudinary: the 512 × 512 crop       |
+| `avatar_public_id`              | Cloudinary public ID of the profile photo                 |
+| `avatar_original_url`           | URL of the photo the crop was made from, at most 2048 px  |
+| `avatar_original_public_id`     | Cloudinary public ID of that original                     |
+| `avatar_crop`                   | The crop's framing in the original, as JSON               |
+| `bio`                           | Optional bio, up to 160 characters                        |
+| `profile_song_spotify_track_id` | Signature song: Spotify track ID                          |
+| `profile_song_title`            | Signature song: title                                     |
+| `profile_song_artist`           | Signature song: artist                                    |
+| `profile_song_album_art_url`    | Signature song: album art URL                             |
+| `favorite_genres`               | Up to 3 genre IDs, comma-separated                        |
+| `streak`                        | Consecutive Echo cycle streak, as of the user's last post |
+| `last_streak_cycle_id`          | ID of the most recent cycle counted in the user's streak  |
+| `created_at`                    | User creation timestamp                                   |
 
 Usernames and email addresses are unique and indexed for efficient lookups.
 
 `streak` and `last_streak_cycle_id` are written only by the server, when a memory is created; see [Streaks](#streaks).
+
+`avatar_crop` is `{"x", "y", "size"}`: the crop's top-left corner as fractions of the original's width and height, and its side as a fraction of the original's shorter side. Fractions still fit if the stored original is resized. Storage IDs are never returned by the API.
 
 Plain-text passwords are never stored in the database.
 
@@ -1741,12 +1809,46 @@ The authenticated user's ID is obtained from the JWT rather than from a user ID 
 
 The endpoint is intended for profile updates. Account registration is handled exclusively through `POST /api/auth/register`, which includes password hashing and authentication.
 
-Accepted fields: `name`, `username`, `email`, `avatar`, and `bio`. Any other field, including `streak` and `lastStreakCycleId`, is ignored.
+Accepted fields, each optional:
+
+| Field            | Rules                                                                                         |
+| ---------------- | --------------------------------------------------------------------------------------------- |
+| `name`           | Trimmed; can't be empty                                                                       |
+| `username`       | Trimmed; can't be empty; must be unused                                                       |
+| `email`          | Saved as sent                                                                                 |
+| `bio`            | Text up to 160 characters, or `null` to clear                                                 |
+| `profileSong`    | `{ "id", "title", "artist", "albumArtUrl" }` from the song search, or `null` to clear         |
+| `favoriteGenres` | Up to 3 genre IDs, or `[]` to clear: `pop`, `hip-hop`, `rnb`, `rock`, `indie`, `alternative`, `electronic`, `dance`, `jazz`, `classical`, `country`, `latin`, `k-pop`, `metal`, `folk`, `soul`, `reggae`, `lo-fi` |
+
+Any other field, including `streak`, `lastStreakCycleId` and the photo columns, is ignored. Invalid details are a `400` and nothing is saved.
+
+The response is the user, in the same shape as `GET /api/auth/me`, including `avatar_url`, `avatar_original_url`, `avatar_crop`, `bio`, `profile_song` and `favorite_genres`. The original and its framing are only ever returned for the signed-in user's own account.
 
 **Possible errors:**
 
+* `400 Bad Request` — `invalid_name`, `invalid_username`, `invalid_bio`, `invalid_profile_song` or `invalid_genres`.
 * `401 Unauthorized` — Authentication is missing or invalid.
+* `409 Conflict` — `username_taken`.
 * `500 Internal Server Error` — An unexpected server or database error occurs.
+
+### `PUT /api/users/me/avatar`
+
+Sets the signed-in user's profile photo. The request is `multipart/form-data`:
+
+| Field          | Required | Description                                                                        |
+| -------------- | -------- | ---------------------------------------------------------------------------------- |
+| `image`        | Yes      | The square crop (JPEG, PNG or WebP, up to 5 MB), stored at 512 × 512               |
+| `original`     | No       | The photo it was cropped from, stored at most 2048 px for later reframing          |
+| `crop`         | No       | The framing as JSON: `{"x", "y", "size"}`, each a fraction from 0 to 1             |
+| `keepOriginal` | No       | `"true"` to reframe: keep the stored original and change only the crop and framing |
+
+Without `original` or `keepOriginal`, the photo is saved without an original. New images are stored first; the ones they replace are deleted from Cloudinary only after the user is saved, and if saving fails, the new uploads are deleted. Returns the user.
+
+**Possible errors:** `400` with `photo_required`, `invalid_image_type`, `image_too_large`, `invalid_upload` or `invalid_crop`.
+
+### `DELETE /api/users/me/avatar`
+
+Removes the photo and its original, and deletes both from Cloudinary. The app shows the first letter of the name instead. Returns the user.
 
 ### `GET /api/users/me/stats`
 
@@ -1905,15 +2007,22 @@ Returns a user's public profile.
     "id": 202,
     "name": "Bob Brown",
     "username": "bob",
-    "avatar": null,
-    "bio": null,
+    "avatarUrl": "https://res.cloudinary.com/.../echo/avatars/abc.jpg",
+    "bio": "Night owl, vinyl collector",
+    "joinedAt": "2026-05-01T09:00:00.000Z",
+    "topMood": "Nostalgic",
+    "echoCount": 42,
+    "streak": 3,
+    "profileSong": { "id": "4uLU6hMCjMI75M1A2tKUQC", "title": "Song", "artist": "Artist", "albumArtUrl": null },
+    "favoriteGenres": ["indie", "jazz"],
     "friendCount": 3,
     "friendshipStatus": "friends"
   }
 }
 ```
 
-* The profile never includes email, streak details, or memories. Memories are read through `GET /api/memories`, which applies the visibility rules.
+* `streak` is the current streak (`0` once a day is missed). The Echo count, streak and top mood are shown to everyone; the Echoes themselves stay with friends.
+* The profile never includes email, the photo's original, storage IDs, or memories. Memories are read through `GET /api/memories`, which applies the visibility rules.
 * `friendshipStatus` is `self` when viewing your own profile.
 * An unknown username returns `404` with `user_not_found`.
 
@@ -2059,7 +2168,7 @@ Friends' current-cycle memories are **locked** until the viewer has posted in th
   "created_at": "2026-12-08T10:00:00.000Z",
   "user_name": "Lena",
   "user_username": "lena",
-  "user_avatar": null,
+  "user_avatar_url": null,
   "locked": true
 }
 ```
@@ -2072,12 +2181,16 @@ Unlocked memories include `"locked": false` and:
 * Like count
 * Comment count
 * Whether the current user has liked the memory
+* `recent_likers`: the newest 3 likers, newest first, for the "Liked by ..." preview
 
 ```json
 {
   "like_count": 12,
   "comment_count": 4,
   "liked_by_current_user": true,
+  "recent_likers": [
+    { "id": 7, "name": "Ana", "username": "ana", "avatar_url": null, "liked_at": "2026-12-15T10:02:11.120Z" }
+  ],
   "locked": false
 }
 ```
@@ -2278,61 +2391,59 @@ The backend uses the authenticated user's ID from the JWT rather than accepting 
 
 **Response — `201 Created`**
 
+The new count, the viewer's like and the likers preview, so the "Liked by ..." line can update straight away:
+
 ```json
 {
   "success": true,
-  "message": "Memory liked successfully."
+  "data": {
+    "like_count": 13,
+    "liked_by_current_user": true,
+    "recent_likers": [
+      { "id": 101, "name": "Lena", "username": "lena", "avatar_url": null, "liked_at": "2026-12-15T10:05:00.000Z" }
+    ]
+  }
 }
 ```
 
-A user can only like a memory once.
-
-Attempting to like the same memory again returns:
-
-```text
-409 Conflict
-```
-
-```json
-{
-  "success": false,
-  "message": "Memory already liked."
-}
-```
+A user can only like a memory once. Liking it again returns `409 Conflict` with "You already liked this Echo."
 
 ### `DELETE /api/memories/:memoryId/like`
 
-Removes the authenticated user's like from a memory.
+Removes the authenticated user's like from a memory, and returns the same `data` as liking.
 
 **Authentication:** Required
 
-The endpoint removes only the current user's like.
+* If the user hasn't liked the memory: `404 Not Found`, "You haven't liked this Echo."
+* If the memory doesn't exist or is hidden: `404 Not Found` with `memory_not_found`.
 
-If the user has not liked the memory:
+### `GET /api/memories/:memoryId/likes?before=:cursor`
 
-```text
-404 Not Found
-```
+Who liked a memory, newest first, 30 at a time.
 
-```json
-{
-  "success": false,
-  "message": "Memory is not liked by this user."
-}
-```
+**Authentication:** Required
 
-If the memory does not exist:
+The same access rules as liking apply: `404` with `memory_not_found` when the memory is hidden or missing, and `403` with `memory_locked` when it is locked.
 
-```text
-404 Not Found
-```
+**Query parameters:**
+
+* `before` (optional) — the previous page's `next_cursor`. Without it, the first page is returned. Anything else is `400` with `invalid_cursor`.
+
+**Response — `200 OK`**
 
 ```json
 {
-  "success": false,
-  "message": "Memory not found."
+  "success": true,
+  "data": {
+    "likers": [
+      { "id": 7, "name": "Ana", "username": "ana", "avatar_url": null, "liked_at": "2026-12-15T10:02:11.120Z" }
+    ],
+    "next_cursor": "1797328931120_7"
+  }
 }
 ```
+
+`next_cursor` is `null` on the last page. Likes made in the same millisecond are ordered by user ID, so paging never repeats or skips a liker.
 
 ---
 
@@ -2970,6 +3081,9 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] Server-side image validation
 * [x] Cloud image replacement and cleanup
 * [x] Memory image URLs and public IDs persisted in MySQL
+* [x] Profile photos with framing, editing and removal
+* [x] Bio, signature song and favourite genres on profiles
+* [x] Welcome steps after registering, each one skippable
 
 ## Social Features
 
@@ -2991,6 +3105,7 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] Personal music statistics on Profile
 * [x] Yearly Sound Journey recap, released every December 1 with a Feed banner
 * [x] Notifications for friend requests, likes, comments and friends' posts, with an unread badge
+* [x] "Liked by ..." on every Echo, with the full list of likers
 * [ ] Social/OAuth authentication
 
 ## Spotify Integration
@@ -3012,6 +3127,7 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] Automated tests for Echo cycles, streaks, and registration
 * [x] Automated tests for statistics and the Sound Journey recap
 * [x] Automated tests for notifications
+* [x] Automated tests for profile details, profile photos, and likers
 
 ---
 
@@ -3026,14 +3142,14 @@ The API is designed to maintain consistent response and error formats as additio
 
 The main experience:
 
-1. Create an account or sign in
+1. Create an account or sign in, then add a photo, bio, genres and signature song in the welcome steps (or skip them)
 2. Capture a moment
 3. Choose the song that represents it
 4. Select your current mood
 5. Add a photo and personal thought
 6. Add friends and share the moment with them through the Echo feed
 7. Connect Spotify once and play the song behind any memory
-8. Interact with friends' memories through likes and comments
+8. Interact with friends' memories through likes and comments, and see who liked each one
 9. Get notified about friend requests, likes, comments and friends' posts, and accept requests right from the notification
 10. Edit or delete your own memories
 11. See your music statistics in Profile's Stats tab
@@ -3057,7 +3173,7 @@ The application uses **React, Redux Toolkit, Node.js, Express, and MySQL**, with
 ### Implemented Features
 
 * User registration, login, and JWT authentication using HttpOnly cookies
-* User profiles
+* User profiles with a photo, bio, signature song and favourite genres, and welcome steps to set them up
 * Server-owned Echo cycles, rotated by the server for every user at once
 * Server-calculated streaks that clients can't set
 * Database-assigned IDs for users and memories
@@ -3069,11 +3185,11 @@ The application uses **React, Redux Toolkit, Node.js, Express, and MySQL**, with
 * Personal music statistics on Profile: top songs, artists and moods, streaks, and activity by month and hour
 * A yearly *Sound Journey* recap: a full-screen sequence of cards about the user's year, released on December 1 and announced in the Feed
 * Notifications: friend requests, acceptances, likes, comments and friends' posts in the current cycle, with an unread badge, grouped likes, and links to the right memory, comment, profile or Feed
-* Persistent likes, comments, and interaction counts
+* Persistent likes, comments, and interaction counts, with "Liked by ..." and the full list of likers
 * Redux-based state management and loading/error handling
 * Spotify song search, account connection, and in-browser playback
 * Encrypted, persistent Spotify connections that are restored after login
-* Automated tests for authentication, registration, Echo cycles, streaks, statistics, the Sound Journey recap, memory visibility, friendships, notifications, Spotify sessions, and playback
+* Automated tests for authentication, registration, Echo cycles, streaks, statistics, the Sound Journey recap, memory visibility, friendships, notifications, profiles, likers, Spotify sessions, and playback
 
 MySQL is the source of truth for persistent application data, while Redux manages frontend state. Uploaded images are stored in Cloudinary, with their URLs and public IDs saved in MySQL. Spotify refresh tokens are stored encrypted in MySQL, and access tokens are kept only in memory. Browser storage is limited to frontend-specific state and non-secret cross-tab signals.
 

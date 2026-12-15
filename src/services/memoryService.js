@@ -1,4 +1,5 @@
 import api from "./api";
+import { mapLikeSummaryFromApi, mapLikerFromApi } from "../utils/likes";
 
 /**
  * Convert a backend memory object into the frontend memory format.
@@ -39,6 +40,8 @@ function mapMemoryFromApi(memory) {
 
         likes: Number(memory.like_count ?? 0),
         likedByCurrentUser: Boolean(memory.liked_by_current_user),
+        // The newest few likers, for "Liked by ..." (none on locked Echoes).
+        recentLikers: (memory.recent_likers ?? []).map(mapLikerFromApi),
         commentCount: Number(memory.comment_count ?? 0),
         comments: []
     };
@@ -54,12 +57,34 @@ export async function getMemories() {
     };
 }
 
+/** Likes an Echo; returns its new like count, your like and likers preview. */
 export async function likeMemory(memoryId) {
-    return api.post(`/memories/${memoryId}/like`);
+    const response = await api.post(`/memories/${memoryId}/like`);
+
+    return mapLikeSummaryFromApi(response.data.data);
 }
 
+/** Unlikes an Echo; returns the same summary as likeMemory. */
 export async function unlikeMemory(memoryId) {
-    return api.delete(`/memories/${memoryId}/like`);
+    const response = await api.delete(`/memories/${memoryId}/like`);
+
+    return mapLikeSummaryFromApi(response.data.data);
+}
+
+/**
+ * One page of who liked an Echo, newest first. `before` is the previous
+ * page's nextCursor; nextCursor is null on the last page.
+ */
+export async function getMemoryLikers(memoryId, before = null) {
+    const response = await api.get(`/memories/${memoryId}/likes`, {
+        params: before ? { before } : undefined
+    });
+    const page = response.data.data;
+
+    return {
+        likers: page.likers.map(mapLikerFromApi),
+        nextCursor: page.next_cursor ?? null
+    };
 }
 
 export async function getMemoryComments(memoryId) {

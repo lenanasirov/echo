@@ -8,6 +8,7 @@ import {
     removeMemory,
     postLike,
     deleteLike,
+    getLikes,
     getComments,
     postComment,
     patchComment,
@@ -30,6 +31,7 @@ router.delete("/:memoryId", authenticate, removeMemory);
 
 router.post("/:memoryId/like", authenticate, postLike);
 router.delete("/:memoryId/like", authenticate, deleteLike);
+router.get("/:memoryId/likes", authenticate, getLikes);
 
 router.get("/:memoryId/comments", authenticate, getComments);
 router.post("/:memoryId/comments", authenticate, postComment);

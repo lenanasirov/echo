@@ -103,13 +103,23 @@ export const deleteMemory = createAsyncThunk(
     }
 );
 
+function applyLikeSummary(state, { memoryId, likes, likedByCurrentUser, recentLikers }) {
+    state.interactionStatus.likes[memoryId] = "idle";
+
+    const memory = state.memories.find((memory) => memory.id === memoryId);
+
+    if (memory) {
+        memory.likes = likes;
+        memory.likedByCurrentUser = likedByCurrentUser;
+        memory.recentLikers = recentLikers;
+    }
+}
+
 export const likeMemory = createAsyncThunk(
     "memories/likeMemory",
     async (memoryId, { rejectWithValue }) => {
         try {
-            await likeMemoryRequest(memoryId);
-
-            return memoryId;
+            return { memoryId, ...(await likeMemoryRequest(memoryId)) };
         } catch (error) {
             return rejectWithValue(
                 error.response?.data?.message ||
@@ -132,10 +142,8 @@ export const likeMemory = createAsyncThunk(
 export const unlikeMemory = createAsyncThunk(
     "memories/unlikeMemory",
     async (memoryId, { rejectWithValue }) => {
-        try {            
-            await unlikeMemoryRequest(memoryId);   
-
-            return memoryId;
+        try {
+            return { memoryId, ...(await unlikeMemoryRequest(memoryId)) };
         } catch (error) {
             return rejectWithValue(
                 error.response?.data?.message ||
@@ -360,6 +368,7 @@ const memoriesSlice = createSlice({
                     ...updatedMemory,
                     likes: existingMemory.likes,
                     likedByCurrentUser: existingMemory.likedByCurrentUser,
+                    recentLikers: existingMemory.recentLikers,
                     commentCount: existingMemory.commentCount,
                     comments: existingMemory.comments
                 };
@@ -399,22 +408,10 @@ const memoriesSlice = createSlice({
                 state.interactionStatus.likes[action.meta.arg] = "loading";
             })
             
+            // The server returns the new count and likers preview, so
+            // "Liked by ..." updates as soon as the like is saved.
             .addCase(likeMemory.fulfilled, (state, action) => {
-                const memoryId = action.payload;
-
-                state.interactionStatus.likes[memoryId] = "idle";
-
-                const memory = state.memories.find(
-                    (memory) => memory.id === memoryId
-                );
-
-                if (!memory) {
-                    return;
-                }
-
-                memory.likes += 1;
-                memory.likedByCurrentUser = true;
-                
+                applyLikeSummary(state, action.payload);
             })
 
             .addCase(likeMemory.rejected, (state, action) => {
@@ -426,20 +423,7 @@ const memoriesSlice = createSlice({
             })
 
             .addCase(unlikeMemory.fulfilled, (state, action) => {
-                const memoryId = action.payload;
-
-                state.interactionStatus.likes[memoryId] = "idle";
-
-                const memory = state.memories.find(
-                    (memory) => memory.id === memoryId
-                );
-
-                if (!memory) {
-                    return;
-                }
-
-                memory.likes -= 1;
-                memory.likedByCurrentUser = false;
+                applyLikeSummary(state, action.payload);
             })
 
             .addCase(unlikeMemory.rejected, (state, action) => {

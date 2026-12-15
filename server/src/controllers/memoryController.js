@@ -6,6 +6,7 @@ import {
     deleteMemory,
     likeMemory,
     unlikeMemory,
+    getMemoryLikers,
     getMemoryComments,
     createMemoryComment,
     updateMemoryComment,
@@ -232,10 +233,11 @@ export async function removeMemory(req, res, next) {
 
 export async function postLike(req, res, next) {
     try {
-        await likeMemory(req.params.memoryId, req.user.id);
+        const likes = await likeMemory(req.params.memoryId, req.user.id);
 
         res.status(201).json({
-            success: true
+            success: true,
+            data: likes
         });
     } catch (error) {
         next(error);
@@ -244,10 +246,28 @@ export async function postLike(req, res, next) {
 
 export async function deleteLike(req, res, next) {
     try {
-        await unlikeMemory(req.params.memoryId, req.user.id);
+        const likes = await unlikeMemory(req.params.memoryId, req.user.id);
 
         res.status(200).json({
-            success: true
+            success: true,
+            data: likes
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+export async function getLikes(req, res, next) {
+    try {
+        const page = await getMemoryLikers(
+            req.params.memoryId,
+            req.user.id,
+            req.query.before
+        );
+
+        res.status(200).json({
+            success: true,
+            data: page
         });
     } catch (error) {
         next(error);

@@ -38,6 +38,8 @@ describe("memory routes without a session", () => {
         ["DELETE", "/1"],
         ["POST", "/1/like"],
         ["DELETE", "/1/like"],
+        ["GET", "/1/likes"],
+        ["GET", "/1/likes?before=1_2"],
         ["GET", "/1/comments"],
         ["POST", "/1/comments"],
         ["PATCH", "/1/comments/2"],

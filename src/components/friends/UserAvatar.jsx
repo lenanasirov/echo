@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 const SIZES = {
+    mini: "h-6 w-6 text-[10px]",
     tab: "h-7 w-7 text-sm",
     xs: "h-9 w-9 text-base",
     sm: "h-10 w-10 text-lg",
