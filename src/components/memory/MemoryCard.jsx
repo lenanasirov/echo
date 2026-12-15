@@ -27,6 +27,7 @@ import {
 
 import useImage from "../../hooks/useImage";
 import UserAvatar from "../friends/UserAvatar";
+import LikedBy from "./LikedBy";
 
 function MemoryCard({ memory, isLocked = false }) {
     const navigate = useNavigate();
@@ -650,6 +651,8 @@ function MemoryCard({ memory, isLocked = false }) {
                                     </span>
                                 </button>
                             </div>
+
+                            <LikedBy memory={memory} className="mt-3" />
                         </div>
                     )}
 

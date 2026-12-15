@@ -19,6 +19,7 @@ import Button from "../components/common/Button";
 import CommentsSection from "../components/memory/CommentsSection";
 import UserAvatar from "../components/friends/UserAvatar";
 import formatRelativeTime from "../utils/formatRelativeTime";
+import LikedBy from "../components/memory/LikedBy";
 import SpotifyConnectModal from "../components/spotify/SpotifyConnectModal";
 import { savePendingSpotifyPlayback } from "../services/spotifyAuthService";
 import { activateSpotifyPlayer } from "../services/spotifyPlayerService";
@@ -555,6 +556,8 @@ function MemoryDetails() {
                     <span>{memory.commentCount ?? 0}</span>
                 </button>
             </div>
+
+            <LikedBy memory={memory} className="mt-3" />
 
             <hr className="my-8 border-white/10" />
 

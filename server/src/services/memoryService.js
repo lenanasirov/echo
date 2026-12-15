@@ -23,6 +23,14 @@ import {
     memoryNotFoundError,
     normalizeClientRequestId
 } from "./memoryVisibility.js";
+import {
+    LIKERS_PAGE_SIZE,
+    LIKERS_PREVIEW_SIZE,
+    groupRecentLikers,
+    parseLikesCursor,
+    toLikersPage,
+    withRecentLikers
+} from "./likeRules.js";
 
 
 // Full memory row with author and engagement. Callers add WHERE.
@@ -69,6 +77,54 @@ const MEMORY_SELECT = `
     INNER JOIN users u
         ON m.user_id = u.id
 `;
+
+// A like with its liker, for the likers list and preview. liked_at_ms is
+// the like's time as epoch milliseconds, for the paging cursor.
+const LIKER_COLUMNS = `
+    ml.memory_id,
+    ml.user_id,
+    u.name AS user_name,
+    u.username AS user_username,
+    u.avatar_url AS user_avatar_url,
+    ml.created_at AS liked_at,
+    ROUND(UNIX_TIMESTAMP(ml.created_at) * 1000) AS liked_at_ms
+`;
+
+/** The newest likers of each of these Echoes, for their previews. */
+async function getRecentLikers(memoryIds) {
+    if (memoryIds.length === 0) {
+        return new Map();
+    }
+
+    const [rows] = await pool.query(
+        `
+        SELECT *
+        FROM (
+            SELECT
+                ${LIKER_COLUMNS},
+                ROW_NUMBER() OVER (
+                    PARTITION BY ml.memory_id
+                    ORDER BY ml.created_at DESC, ml.user_id DESC
+                ) AS position
+            FROM memory_likes ml
+            INNER JOIN users u
+                ON ml.user_id = u.id
+            WHERE ml.memory_id IN (?)
+        ) ranked
+        WHERE position <= ?
+        `,
+        [memoryIds, LIKERS_PREVIEW_SIZE]
+    );
+
+    return groupRecentLikers(rows);
+}
+
+/** Adds the likers preview to the Echoes the viewer can fully see. */
+async function addRecentLikers(memories) {
+    const ids = memories.filter((memory) => !memory.locked).map((memory) => memory.id);
+
+    return withRecentLikers(memories, await getRecentLikers(ids));
+}
 
 /**
  * The facts the visibility rules need about the viewer: their accepted
@@ -127,7 +183,7 @@ export async function getVisibleMemories(viewerId) {
         ]
     );
 
-    return presentMemories(rows, context);
+    return addRecentLikers(presentMemories(rows, context));
 }
 
 /**
@@ -151,7 +207,9 @@ export async function getVisibleMemory(memoryId, viewerId) {
         throw memoryNotFoundError();
     }
 
-    return memory;
+    const [withLikers] = await addRecentLikers([memory]);
+
+    return withLikers;
 }
 
 /**
@@ -443,6 +501,60 @@ export async function deleteMemory({ memoryId, userId }) {
     }
 }
 
+/**
+ * The like count, the viewer's own like and the likers preview, returned
+ * after a like or unlike so the Echo's preview updates straight away.
+ */
+async function getLikeSummary(memoryId, viewerId) {
+    const [rows] = await pool.query(
+        `
+        SELECT
+            COUNT(*) AS like_count,
+            COALESCE(SUM(user_id = ?), 0) > 0 AS liked_by_current_user
+        FROM memory_likes
+        WHERE memory_id = ?
+        `,
+        [viewerId, memoryId]
+    );
+    const recentLikers = await getRecentLikers([memoryId]);
+
+    return {
+        like_count: Number(rows[0]?.like_count ?? 0),
+        liked_by_current_user: Boolean(Number(rows[0]?.liked_by_current_user ?? 0)),
+        recent_likers: recentLikers.get(String(memoryId)) ?? []
+    };
+}
+
+/**
+ * Who liked an Echo, newest first, LIKERS_PAGE_SIZE at a time. `before` is
+ * the previous page's next_cursor. The same access rules as liking apply:
+ * 404 when hidden or missing, 403 memory_locked when locked.
+ */
+export async function getMemoryLikers(memoryId, viewerId, before) {
+    await requireInteractableMemory(memoryId, viewerId);
+
+    const cursor = parseLikesCursor(before);
+    const likedAtMs = "ROUND(UNIX_TIMESTAMP(ml.created_at) * 1000)";
+
+    const [rows] = await pool.query(
+        `
+        SELECT ${LIKER_COLUMNS}
+        FROM memory_likes ml
+        INNER JOIN users u
+            ON ml.user_id = u.id
+        WHERE ml.memory_id = ?
+        ${cursor ? `AND (${likedAtMs} < ? OR (${likedAtMs} = ? AND ml.user_id < ?))` : ""}
+        ORDER BY ml.created_at DESC, ml.user_id DESC
+        LIMIT ?
+        `,
+        cursor
+            ? [memoryId, cursor.likedAtMs, cursor.likedAtMs, cursor.userId, LIKERS_PAGE_SIZE + 1]
+            : [memoryId, LIKERS_PAGE_SIZE + 1]
+    );
+
+    return toLikersPage(rows);
+}
+
 export async function likeMemory(memoryId, userId) {
     const memory = await requireInteractableMemory(memoryId, userId);
 
@@ -473,6 +585,8 @@ export async function likeMemory(memoryId, userId) {
 
         throw error;        
     }
+
+    return getLikeSummary(memoryId, userId);
 }
 
 export async function unlikeMemory(memoryId, userId) {
@@ -499,6 +613,8 @@ export async function unlikeMemory(memoryId, userId) {
 
         await memoryUnliked(notifications, { memory, likerId: userId });
     });
+
+    return getLikeSummary(memoryId, userId);
 }
 
 export async function getMemoryComments(memoryId, viewerId) {
