@@ -2,24 +2,17 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { FiMinus, FiPlus } from "react-icons/fi";
 
-import { clampCropOffset, getCropRect } from "../../utils/profile";
+import { clampCropOffset, getCropRect, getCropView, toStoredCrop } from "../../utils/profile";
 
 // The crop frame's size on screen, and the saved photo's size.
 const FRAME = 240;
 const OUTPUT = 512;
+// The longest side the original is kept at, so it can be reframed later.
+const ORIGINAL_MAX = 2048;
 const MAX_ZOOM = 3;
 const KEY_STEP = 10;
 
-function exportPhoto(image, size, zoom, offset) {
-    const rect = getCropRect(size, FRAME, zoom, offset);
-    const canvas = document.createElement("canvas");
-    canvas.width = OUTPUT;
-    canvas.height = OUTPUT;
-
-    const context = canvas.getContext("2d");
-    context.imageSmoothingQuality = "high";
-    context.drawImage(image, rect.x, rect.y, rect.size, rect.size, 0, 0, OUTPUT, OUTPUT);
-
+function toJpeg(canvas) {
     return new Promise((resolve, reject) => {
         canvas.toBlob(
             (blob) => (blob ? resolve(blob) : reject(new Error("Couldn't prepare the photo."))),
@@ -29,13 +22,43 @@ function exportPhoto(image, size, zoom, offset) {
     });
 }
 
+function drawToCanvas(width, height, draw) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+
+    const context = canvas.getContext("2d");
+    context.imageSmoothingQuality = "high";
+    draw(context);
+
+    return toJpeg(canvas);
+}
+
+function exportPhoto(image, rect) {
+    return drawToCanvas(OUTPUT, OUTPUT, (context) => {
+        context.drawImage(image, rect.x, rect.y, rect.size, rect.size, 0, 0, OUTPUT, OUTPUT);
+    });
+}
+
+// The whole photo, shrunk to at most ORIGINAL_MAX on its longest side.
+function exportOriginal(image, size) {
+    const ratio = Math.min(1, ORIGINAL_MAX / Math.max(size.width, size.height));
+    const width = Math.round(size.width * ratio);
+    const height = Math.round(size.height * ratio);
+
+    return drawToCanvas(width, height, (context) => context.drawImage(image, 0, 0, width, height));
+}
+
 /**
  * Lets the user frame a photo in a circle before it is uploaded: drag or
- * use the arrow keys to move it, and the slider to zoom. `imageUrl` is the
- * chosen file's object URL, which the caller owns. `onSave` gets a square
- * JPEG and returns { success, message }.
+ * use the arrow keys to move it, and the slider to zoom. `imageUrl` is a
+ * chosen file's object URL, which the caller owns, or a stored photo's
+ * address (loaded with CORS so it can be redrawn). `initialCrop` is a saved
+ * framing to start from. `onSave(photo, { crop, original })` gets the square
+ * JPEG, its framing, and (with `includeOriginal`) the whole photo as a JPEG,
+ * and returns { success, message }.
  */
-function PhotoCropDialog({ imageUrl, onCancel, onSave }) {
+function PhotoCropDialog({ imageUrl, title = "Frame your photo", initialCrop = null, includeOriginal = false, onCancel, onSave }) {
     const titleId = useId();
     const hintId = useId();
     const imageRef = useRef(null);
@@ -120,8 +143,10 @@ function PhotoCropDialog({ imageUrl, onCancel, onSave }) {
         setError("");
 
         try {
-            const photo = await exportPhoto(imageRef.current, size, zoom, offset);
-            const result = await onSave(photo);
+            const rect = getCropRect(size, FRAME, zoom, offset);
+            const photo = await exportPhoto(imageRef.current, rect);
+            const original = includeOriginal ? await exportOriginal(imageRef.current, size) : null;
+            const result = await onSave(photo, { crop: toStoredCrop(size, rect), original });
 
             if (!result.success) {
                 setError(result.message);
@@ -149,7 +174,7 @@ function PhotoCropDialog({ imageUrl, onCancel, onSave }) {
                 className="w-full max-w-sm rounded-3xl border border-white/10 bg-[#15151D] p-5 text-center shadow-2xl shadow-black/40 sm:p-6"
             >
                 <h2 id={titleId} className="text-lg font-semibold text-white">
-                    Frame your photo
+                    {title}
                 </h2>
 
                 <p id={hintId} className="mt-1 text-sm text-zinc-400">
@@ -174,13 +199,26 @@ function PhotoCropDialog({ imageUrl, onCancel, onSave }) {
                         <img
                             ref={imageRef}
                             src={imageUrl}
+                            crossOrigin="anonymous"
                             alt=""
                             draggable="false"
-                            onLoad={(event) => setSize({
-                                width: event.currentTarget.naturalWidth,
-                                height: event.currentTarget.naturalHeight
-                            })}
-                            onError={() => setError("This file can't be opened as a photo. Try a JPEG, PNG or WebP image.")}
+                            onLoad={(event) => {
+                                const loaded = {
+                                    width: event.currentTarget.naturalWidth,
+                                    height: event.currentTarget.naturalHeight
+                                };
+
+                                if (initialCrop) {
+                                    const view = getCropView(loaded, FRAME, initialCrop, MAX_ZOOM);
+                                    setZoom(view.zoom);
+                                    setOffset(view.offset);
+                                }
+
+                                setSize(loaded);
+                            }}
+                            onError={() => setError(imageUrl.startsWith("blob:")
+                                ? "This file can't be opened as a photo. Try a JPEG, PNG or WebP image."
+                                : "Your photo couldn't be loaded. Try again, or upload a new one.")}
                             className="pointer-events-none absolute max-w-none"
                             style={size ? {
                                 width: size.width * scale,

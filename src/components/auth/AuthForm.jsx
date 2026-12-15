@@ -43,7 +43,8 @@ function AuthForm({
             }
         }
 
-        navigate("/feed");
+        // New accounts get the optional setup steps first.
+        navigate(mode === "login" ? "/feed" : "/welcome", { replace: true });
     };
 
     return (

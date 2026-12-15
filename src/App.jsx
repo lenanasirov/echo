@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import LandingLayout from "./layouts/LandingLayout";
 import AppLayout from "./layouts/AppLayout";
+import FocusLayout from "./layouts/FocusLayout";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -22,6 +23,7 @@ import Friends from "./pages/Friends";
 import PublicProfile from "./pages/PublicProfile";
 import SoundJourney from "./pages/SoundJourney";
 import Notifications from "./pages/Notifications";
+import Welcome from "./pages/Welcome";
 
 function App() {
   useEchoCycle();
@@ -62,6 +64,9 @@ function App() {
 
               {/* Full screen, without the app's navigation */}
               <Route path="/recap/:year" element={<SoundJourney />} />
+              <Route element={<FocusLayout />}>
+                <Route path="/welcome" element={<Welcome />} />
+              </Route>
             </Route>
 
 

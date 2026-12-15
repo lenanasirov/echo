@@ -88,7 +88,11 @@ export function createSpotifyAuthClient({ api, storage, location, now = () => Da
         return result;
     }
 
-    async function startSpotifyAuthorization(returnTo = location.pathname || "/feed") {
+    // Returns to the same page, query included (a profile tab, a welcome
+    // step), unless told otherwise.
+    async function startSpotifyAuthorization(
+        returnTo = location.pathname ? `${location.pathname}${location.search ?? ""}` : "/feed"
+    ) {
         const requestGeneration = generation;
         storage.setItem(RETURN_TO_KEY, getSafeReturnTo(returnTo));
         let authorizationUrl;

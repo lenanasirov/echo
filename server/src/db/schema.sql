@@ -20,6 +20,10 @@ CREATE TABLE users (
     -- The profile photo in Cloudinary (issue #50).
     avatar_url VARCHAR(500) NULL,
     avatar_public_id VARCHAR(255) NULL,
+    -- The photo it was cropped from, and that crop as JSON, for reframing.
+    avatar_original_url VARCHAR(500) NULL,
+    avatar_original_public_id VARCHAR(255) NULL,
+    avatar_crop VARCHAR(255) NULL,
     bio TEXT NULL,
 
     -- The profile song and up to 3 favourite genre IDs, comma-separated.

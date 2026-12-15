@@ -59,6 +59,11 @@ export function countCharacters(text = "") {
     return [...text].length;
 }
 
+/** True when a bio is over the limit, counted as the server counts it. */
+export function isBioTooLong(bio) {
+    return countCharacters((bio ?? "").trim()) > BIO_MAX_LENGTH;
+}
+
 /**
  * Adds or removes a genre. Adding past the limit returns the list as it
  * was, so the caller can explain why nothing happened.
@@ -145,6 +150,42 @@ export function getCropRect({ width, height }, frame, zoom, offset) {
         y: height / 2 - (frame / 2 + offset.y) / scale,
         size
     };
+}
+
+const toFraction = (value) => Math.round(Math.min(1, Math.max(0, value)) * 1e6) / 1e6;
+
+/**
+ * A crop square as it is saved with the photo: its corner as fractions of
+ * the image's width and height, and its side as a fraction of the shorter
+ * side, so it still fits if the stored original is resized.
+ */
+export function toStoredCrop({ width, height }, rect) {
+    return {
+        x: toFraction(rect.x / width),
+        y: toFraction(rect.y / height),
+        size: toFraction(rect.size / Math.min(width, height))
+    };
+}
+
+/**
+ * The zoom and offset that show a saved crop in the frame again: the
+ * reverse of getCropRect, kept within `maxZoom` and the image's edges.
+ */
+export function getCropView(image, frame, crop, maxZoom) {
+    const { width, height } = image;
+    const shorter = Math.min(width, height);
+    const zoom = Math.min(maxZoom, Math.max(1, 1 / crop.size));
+    const scale = (frame / shorter) * zoom;
+    const size = frame / scale;
+    // Centre on the saved square's centre.
+    const centreX = crop.x * width + (crop.size * shorter) / 2;
+    const centreY = crop.y * height + (crop.size * shorter) / 2;
+    const offset = {
+        x: (width / 2 - (centreX - size / 2)) * scale - frame / 2,
+        y: (height / 2 - (centreY - size / 2)) * scale - frame / 2
+    };
+
+    return { zoom, offset: clampCropOffset(image, frame, zoom, offset) };
 }
 
 /** The furthest the image may move each way and still fill the frame. */

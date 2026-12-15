@@ -1,24 +1,13 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FiCamera, FiTrash2 } from "react-icons/fi";
 
 import Button from "../components/common/Button";
-import UserAvatar from "../components/friends/UserAvatar";
 import SongSelector from "../components/memory/SongSelector";
-import PhotoCropDialog from "../components/profile/PhotoCropDialog";
+import BioField from "../components/profile/BioField";
+import GenrePicker from "../components/profile/GenrePicker";
+import ProfilePhotoField from "../components/profile/ProfilePhotoField";
 import { useAuth } from "../hooks/useAuth";
-import {
-    BIO_MAX_LENGTH,
-    GENRES,
-    MAX_FAVORITE_GENRES,
-    countCharacters,
-    getProfileChanges,
-    toggleGenre
-} from "../utils/profile";
-
-const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
-// Photos are cropped and shrunk before upload, so larger originals are fine.
-const MAX_PHOTO_BYTES = 20 * 1024 * 1024;
+import { getProfileChanges, isBioTooLong } from "../utils/profile";
 
 const inputClass = `
     mt-2
@@ -47,9 +36,7 @@ function SectionLabel({ htmlFor, id, children }) {
 
 function EditProfile() {
     const navigate = useNavigate();
-    const { user, updateProfile, changeProfilePhoto } = useAuth();
-    const photoButtonRef = useRef(null);
-    const photoInputRef = useRef(null);
+    const { user, updateProfile } = useAuth();
 
     const [name, setName] = useState(user?.name || "");
     const [username, setUsername] = useState(user?.username || "");
@@ -57,11 +44,6 @@ function EditProfile() {
     const [profileSong, setProfileSong] = useState(user?.profileSong ?? null);
     const [favoriteGenres, setFavoriteGenres] = useState(user?.favoriteGenres ?? []);
 
-    // The chosen photo's object URL while it is being framed.
-    const [photoUrl, setPhotoUrl] = useState(null);
-    const [photoMessage, setPhotoMessage] = useState({ text: "", isError: false });
-    const [isRemovingPhoto, setIsRemovingPhoto] = useState(false);
-    const [genreNote, setGenreNote] = useState("");
     const [isSaving, setIsSaving] = useState(false);
     const [saveError, setSaveError] = useState("");
 
@@ -69,74 +51,7 @@ function EditProfile() {
         return null;
     }
 
-    const bioLength = countCharacters(bio.trim());
-    const isBioTooLong = bioLength > BIO_MAX_LENGTH;
-    const canSave = name.trim() && username.trim() && !isBioTooLong && !isSaving;
-
-    const handlePhotoChosen = (event) => {
-        const file = event.target.files?.[0];
-        // Let the same file be chosen again after a cancel.
-        event.target.value = "";
-
-        if (!file) {
-            return;
-        }
-
-        if (!PHOTO_TYPES.includes(file.type)) {
-            setPhotoMessage({ text: "Choose a JPEG, PNG or WebP photo.", isError: true });
-            return;
-        }
-
-        if (file.size > MAX_PHOTO_BYTES) {
-            setPhotoMessage({ text: "That photo is too large. Choose one under 20 MB.", isError: true });
-            return;
-        }
-
-        setPhotoMessage({ text: "", isError: false });
-        setPhotoUrl(URL.createObjectURL(file));
-    };
-
-    const closeCropDialog = () => {
-        URL.revokeObjectURL(photoUrl);
-        setPhotoUrl(null);
-        photoButtonRef.current?.focus();
-    };
-
-    const handlePhotoSave = async (photo) => {
-        const result = await changeProfilePhoto(photo);
-
-        if (result.success) {
-            closeCropDialog();
-            setPhotoMessage({ text: "Photo updated.", isError: false });
-        }
-
-        return result;
-    };
-
-    const handlePhotoRemove = async () => {
-        setIsRemovingPhoto(true);
-        setPhotoMessage({ text: "", isError: false });
-
-        const result = await changeProfilePhoto(null);
-
-        setIsRemovingPhoto(false);
-        setPhotoMessage(result.success
-            ? { text: "Photo removed. Your initial is shown instead.", isError: false }
-            : { text: result.message, isError: true });
-
-        if (result.success) {
-            photoButtonRef.current?.focus();
-        }
-    };
-
-    const handleGenreClick = (genreId) => {
-        const next = toggleGenre(favoriteGenres, genreId);
-
-        setGenreNote(next === favoriteGenres
-            ? `You can pick up to ${MAX_FAVORITE_GENRES}. Remove one to choose another.`
-            : "");
-        setFavoriteGenres(next);
-    };
+    const canSave = name.trim() && username.trim() && !isBioTooLong(bio) && !isSaving;
 
     const handleSubmit = async (event) => {
         event.preventDefault();
@@ -192,53 +107,8 @@ function EditProfile() {
                     <div aria-labelledby="photo-heading" role="group">
                         <SectionLabel id="photo-heading">Profile photo</SectionLabel>
 
-                        <div className="mt-4 flex flex-col items-center gap-5 sm:flex-row">
-                            <UserAvatar user={user} size="lg" />
-
-                            <div className="flex flex-col items-center gap-3 sm:items-start">
-                                <div className="flex flex-wrap justify-center gap-2">
-                                    <button
-                                        ref={photoButtonRef}
-                                        type="button"
-                                        onClick={() => photoInputRef.current?.click()}
-                                        className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-zinc-200 transition hover:border-purple-500 hover:text-white"
-                                    >
-                                        <FiCamera aria-hidden="true" />
-                                        {user.avatarUrl ? "Change photo" : "Upload photo"}
-                                    </button>
-
-                                    {user.avatarUrl && (
-                                        <button
-                                            type="button"
-                                            onClick={handlePhotoRemove}
-                                            disabled={isRemovingPhoto}
-                                            className="flex items-center gap-2 rounded-full px-4 py-2 text-sm text-zinc-400 transition hover:text-red-300 disabled:cursor-not-allowed disabled:opacity-50"
-                                        >
-                                            <FiTrash2 aria-hidden="true" />
-                                            {isRemovingPhoto ? "Removing..." : "Remove photo"}
-                                        </button>
-                                    )}
-                                </div>
-
-                                <input
-                                    ref={photoInputRef}
-                                    type="file"
-                                    accept={PHOTO_TYPES.join(",")}
-                                    onChange={handlePhotoChosen}
-                                    className="sr-only"
-                                    tabIndex={-1}
-                                    aria-hidden="true"
-                                />
-
-                                <p
-                                    role="status"
-                                    className={`min-h-5 text-sm ${photoMessage.isError ? "text-red-400" : "text-zinc-500"}`}
-                                >
-                                    {photoMessage.text || (user.avatarUrl
-                                        ? "Photos are saved as soon as you choose them."
-                                        : "Without a photo, your initial is shown.")}
-                                </p>
-                            </div>
+                        <div className="mt-4">
+                            <ProfilePhotoField />
                         </div>
                     </div>
 
@@ -294,24 +164,11 @@ function EditProfile() {
                     {/* Bio */}
                     <div className="mt-6">
                         <SectionLabel htmlFor="bio">Bio</SectionLabel>
-                        <textarea
-                            id="bio"
+                        <BioField
                             value={bio}
-                            onChange={(event) => setBio(event.target.value)}
-                            rows={3}
-                            placeholder="A line or two about you and your music"
-                            aria-describedby="bio-count"
-                            aria-invalid={isBioTooLong}
-                            className={`${inputClass} resize-none ${isBioTooLong ? "border-red-400/60" : ""}`}
+                            onChange={setBio}
+                            inputClassName={inputClass}
                         />
-                        <p
-                            id="bio-count"
-                            className={`mt-2 text-right text-xs ${isBioTooLong ? "text-red-400" : "text-zinc-500"}`}
-                        >
-                            {isBioTooLong
-                                ? `${bioLength - BIO_MAX_LENGTH} over the ${BIO_MAX_LENGTH}-character limit`
-                                : `${bioLength} / ${BIO_MAX_LENGTH}`}
-                        </p>
                     </div>
 
                     <div className="my-8 border-t border-white/10" />
@@ -333,46 +190,7 @@ function EditProfile() {
                     <div className="my-8 border-t border-white/10" />
 
                     {/* Genres */}
-                    <fieldset>
-                        <legend className="text-sm font-medium text-zinc-400">
-                            Favourite genres
-                        </legend>
-                        <p className="mt-1 text-sm text-zinc-500">
-                            Pick up to {MAX_FAVORITE_GENRES}. {favoriteGenres.length} chosen.
-                        </p>
-
-                        <div className="mt-4 flex flex-wrap gap-2">
-                            {GENRES.map((genre) => {
-                                const isSelected = favoriteGenres.includes(genre.id);
-
-                                return (
-                                    <button
-                                        key={genre.id}
-                                        type="button"
-                                        aria-pressed={isSelected}
-                                        onClick={() => handleGenreClick(genre.id)}
-                                        className={`
-                                            rounded-full
-                                            border
-                                            px-3.5
-                                            py-1.5
-                                            text-sm
-                                            transition
-                                            ${isSelected
-                                                ? "border-purple-500 bg-purple-500/15 text-white"
-                                                : "border-white/10 bg-white/5 text-zinc-300 hover:border-white/20"}
-                                        `}
-                                    >
-                                        {genre.label}
-                                    </button>
-                                );
-                            })}
-                        </div>
-
-                        <p role="status" className="mt-3 min-h-5 text-sm text-amber-300">
-                            {genreNote}
-                        </p>
-                    </fieldset>
+                    <GenrePicker value={favoriteGenres} onChange={setFavoriteGenres} />
 
                     {saveError && (
                         <p role="alert" className="mt-6 text-sm text-red-400">
@@ -401,13 +219,6 @@ function EditProfile() {
                 </form>
             </div>
 
-            {photoUrl && (
-                <PhotoCropDialog
-                    imageUrl={photoUrl}
-                    onCancel={closeCropDialog}
-                    onSave={handlePhotoSave}
-                />
-            )}
         </section>
     );
 }
