@@ -1,13 +1,26 @@
+import { useState } from "react";
+
 const SIZES = {
     tab: "h-7 w-7 text-sm",
     xs: "h-9 w-9 text-base",
     sm: "h-10 w-10 text-lg",
     md: "h-12 w-12 text-xl",
-    lg: "h-28 w-28 text-5xl"
+    lg: "h-28 w-28 text-5xl",
+    xl: "h-36 w-36 text-6xl",
+    // Fills its parent, as the label of the profile record.
+    label: "h-full w-full text-4xl sm:text-5xl"
 };
 
-// Avatars are emoji in Echo; fall back to the name's first letter.
-function UserAvatar({ user, size = "md" }) {
+/**
+ * A user's profile photo, or the first letter of their name when they
+ * have none (or it fails to load). Decorative: the user's name is always
+ * shown next to it.
+ */
+function UserAvatar({ user, size = "md", className = "" }) {
+    const [failedUrl, setFailedUrl] = useState(null);
+    const photoUrl = user?.avatarUrl && user.avatarUrl !== failedUrl
+        ? user.avatarUrl
+        : null;
     const fallback = user?.name?.trim()?.[0]?.toUpperCase() ?? "?";
 
     return (
@@ -18,6 +31,7 @@ function UserAvatar({ user, size = "md" }) {
                 shrink-0
                 items-center
                 justify-center
+                overflow-hidden
                 rounded-full
                 bg-linear-to-br
                 from-purple-500
@@ -25,9 +39,20 @@ function UserAvatar({ user, size = "md" }) {
                 font-semibold
                 text-white
                 ${SIZES[size] ?? SIZES.md}
+                ${className}
             `}
         >
-            {user?.avatar || fallback}
+            {photoUrl ? (
+                <img
+                    src={photoUrl}
+                    alt=""
+                    draggable="false"
+                    onError={() => setFailedUrl(photoUrl)}
+                    className="h-full w-full object-cover"
+                />
+            ) : (
+                fallback
+            )}
         </div>
     );
 }

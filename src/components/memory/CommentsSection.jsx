@@ -21,6 +21,7 @@ import formatRelativeTime from "../../utils/formatRelativeTime";
 import { getCommentAnchor, parseCommentHash } from "../../utils/notifications";
 
 import Button from "../common/Button";
+import UserAvatar from "../friends/UserAvatar";
 
 function CommentsSection({ memory }) {
     const [newComment, setNewComment] = useState("");
@@ -240,24 +241,11 @@ function CommentsSection({ memory }) {
                             >
 
                                 {/* Avatar */}
-                                <div
-                                    className="
-                                        flex
-                                        h-10
-                                        w-10
-                                        shrink-0
-                                        items-center
-                                        justify-center
-                                        rounded-full
-                                        bg-linear-to-br
-                                        from-purple-500
-                                        to-pink-500
-                                        text-lg
-                                        shadow-md
-                                    "
-                                >
-                                    {comment.user.avatar}
-                                </div>
+                                <UserAvatar
+                                    user={comment.user}
+                                    size="sm"
+                                    className="shadow-md"
+                                />
 
                                 {/* Comment content: tinted for a moment
                                     when a notification led here */}

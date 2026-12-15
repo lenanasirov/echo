@@ -297,6 +297,14 @@ export const initializeSpotifyPlayer = async (callbacks = {}) => {
         newPlayer.addListener("playback_error", ({ message }) => {
             if (!isCurrentPlayer(newPlayer, generation)) return;
 
+            // The SDK sends this when a track is started on it through the
+            // Web API (or moved within), yet the track plays on: not an
+            // error to show.
+            if (/no list was loaded/i.test(message ?? "")) {
+                warnSpotify("Ignoring harmless SDK playback error:", message);
+                return;
+            }
+
             errorSpotify("SDK playback error:", message);
             activeCallbacks.onError?.(new Error(message));
         });

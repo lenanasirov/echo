@@ -169,7 +169,7 @@ describe("friend and user discovery routes", () => {
         result = await call("GET", "/users/search?q=bo", { as: ALICE });
         assert.equal(result.status, 200);
         assert.deepEqual(result.body.data, [
-            { id: BOB, name: "Bob Brown", username: "bob", avatar: null, friendshipStatus: "none" }
+            { id: BOB, name: "Bob Brown", username: "bob", avatarUrl: null, friendshipStatus: "none" }
         ]);
         assert.equal(JSON.stringify(result.body).includes("@example.com"), false);
     });
@@ -178,7 +178,8 @@ describe("friend and user discovery routes", () => {
         let result = await call("GET", "/users/alice", { as: BOB });
         assert.equal(result.status, 200);
         assert.deepEqual(Object.keys(result.body.data).sort(), [
-            "avatar", "bio", "friendCount", "friendshipStatus", "id", "name", "username"
+            "avatarUrl", "bio", "echoCount", "favoriteGenres", "friendCount", "friendshipStatus", "id", "joinedAt", "name",
+            "profileSong", "streak", "topMood", "username"
         ]);
 
         result = await call("GET", "/users/nobody", { as: BOB });

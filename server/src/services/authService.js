@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import pool from "../db/connection.js";
+import { PROFILE_COLUMNS } from "./profileRules.js";
 
 // The database assigns the ID (AUTO_INCREMENT), so registrations made in the
 // same millisecond can't collide. `query` is injectable for tests.
@@ -47,11 +48,11 @@ export async function findUserByEmail(email) {
             username,
             email,
             password_hash,
-            avatar,
             bio,
             streak,
             last_streak_cycle_id,
-            created_at
+            created_at,
+            ${PROFILE_COLUMNS}
         FROM users
         WHERE email = ?
     `, [email]);
@@ -66,11 +67,11 @@ export async function getUserById(userId) {
             name,
             username,
             email,
-            avatar,
             bio,
             streak,
             last_streak_cycle_id,
-            created_at
+            created_at,
+            ${PROFILE_COLUMNS}
         FROM users
         WHERE id = ?
     `, [userId]);

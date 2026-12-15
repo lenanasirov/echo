@@ -6,12 +6,16 @@ import {
     generateToken
 } from "../services/authService.js";
 import echoCycleService from "../services/echoCycles.js";
+import { withProfileDetails } from "../services/profileRules.js";
 import { withEffectiveStreak } from "../services/streakRules.js";
 
 // Users are returned with the streak they currently have: 0 once they
-// missed a cycle, even before they post again.
+// missed a cycle, even before they post again, and with their profile
+// details (photo, song, genres) in the API's shape.
 async function presentUser(user) {
-    return withEffectiveStreak(user, await echoCycleService.getCurrentCycle());
+    return withProfileDetails(
+        withEffectiveStreak(user, await echoCycleService.getCurrentCycle())
+    );
 }
 
 function setAuthCookie(res, token) {

@@ -1,20 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
 
 import { getUserProfile } from "../services/friendService";
 import {
     FRIENDSHIP_STATUS,
     createLatestRequestTracker
 } from "../utils/friendship";
-import UserAvatar from "../components/friends/UserAvatar";
+import ProfileHeader from "../components/profile/ProfileHeader";
 import FriendActions from "../components/friends/FriendActions";
 import Button from "../components/common/Button";
+import TodayEcho from "../components/profile/TodayEcho";
+import { fetchMemories } from "../store/slices/memoriesSlice";
 
+// A line under the friend buttons, where the buttons alone don't say
+// enough. Friends and Requested need none.
 const STATUS_NOTES = {
     [FRIENDSHIP_STATUS.NONE]: "Become friends to share your Echoes with each other.",
-    [FRIENDSHIP_STATUS.PENDING_OUTGOING]: "Waiting for them to accept your request.",
-    [FRIENDSHIP_STATUS.PENDING_INCOMING]: "Sent you a friend request.",
-    [FRIENDSHIP_STATUS.FRIENDS]: "Their Echoes from today appear in your Feed."
+    [FRIENDSHIP_STATUS.PENDING_INCOMING]: "Sent you a friend request."
 };
 
 async function fetchProfile(username) {
@@ -64,6 +67,26 @@ function PublicProfile() {
     const profile = isCurrent ? loaded.profile : null;
     const error = isCurrent ? loaded.error : null;
 
+    // A friend's Echo from today (this cycle), from the same list as the Feed:
+    // the server sends friends' current Echoes (locked until you post)
+    // and nobody else's. Reloaded when you become friends.
+    const dispatch = useDispatch();
+    const { memories } = useSelector((state) => state.memories);
+    const { cycle } = useSelector((state) => state.echoCycle);
+    const isFriend = profile?.friendshipStatus === FRIENDSHIP_STATUS.FRIENDS;
+
+    useEffect(() => {
+        if (isFriend) {
+            dispatch(fetchMemories());
+        }
+    }, [isFriend, dispatch]);
+
+    const currentEchoes = isFriend
+        ? memories.filter((memory) =>
+            String(memory.user?.id) === String(profile.id) &&
+            (!cycle?.id || memory.cycleId === cycle.id))
+        : [];
+
     if (profile?.friendshipStatus === FRIENDSHIP_STATUS.SELF) {
         return <Navigate to="/profile" replace />;
     }
@@ -96,11 +119,11 @@ function PublicProfile() {
 
     if (!profile) {
         return (
-            <section className="px-5 py-12 sm:px-8 md:py-16" aria-busy="true">
-                <div className="mx-auto flex max-w-3xl flex-col items-center rounded-3xl border border-white/10 bg-[#15151D] p-8">
+            <section className="px-5 pb-12 pt-6 sm:px-8 md:pb-16 md:pt-8" aria-busy="true">
+                <div className="mx-auto flex max-w-5xl flex-col items-center rounded-3xl border border-white/10 bg-[#15151D] px-5 pb-8 pt-12">
                     <span className="sr-only">Loading profile...</span>
-                    <div className="h-28 w-28 animate-pulse rounded-full bg-white/10" />
-                    <div className="mt-6 h-6 w-40 animate-pulse rounded-full bg-white/10" />
+                    <div className="h-56 w-56 animate-pulse rounded-full bg-white/10 sm:h-64 sm:w-64" />
+                    <div className="mt-10 h-7 w-40 animate-pulse rounded-full bg-white/10" />
                     <div className="mt-3 h-4 w-24 animate-pulse rounded-full bg-white/5" />
                     <div className="mt-8 h-10 w-36 animate-pulse rounded-full bg-white/5" />
                 </div>
@@ -109,41 +132,61 @@ function PublicProfile() {
     }
 
     return (
-        <section className="px-5 py-12 sm:px-8 md:py-16">
-            <div className="mx-auto max-w-3xl rounded-3xl border border-white/10 bg-[#15151D] p-8">
-                <div className="flex flex-col items-center text-center">
-                    <UserAvatar user={profile} size="lg" />
+        // overflow-x-clip: the record's glow may reach past the screen.
+        <section className="overflow-x-clip px-5 pb-12 pt-6 sm:px-8 md:pb-16 md:pt-8">
+            <div className="mx-auto max-w-5xl">
+                <ProfileHeader
+                    user={profile}
+                    joinedAt={profile.joinedAt}
+                    topMood={profile.topMood}
+                    // Everyone sees the Echo count, streak and mood, even at 0.
+                    showStreak
+                    showMood
+                    counts={[
+                        {
+                            label: profile.echoCount === 1 ? "Echo" : "Echoes",
+                            value: profile.echoCount
+                        },
+                        {
+                            label: profile.friendCount === 1 ? "Friend" : "Friends",
+                            value: profile.friendCount
+                        }
+                    ]}
+                    actions={
+                        <>
+                            <FriendActions
+                                user={profile}
+                                status={profile.friendshipStatus}
+                                align="center"
+                                showStatus
+                                asMenu
+                                // Reload so the status and friend count both
+                                // come from the backend.
+                                onStatusChange={loadProfile}
+                            />
+                            {STATUS_NOTES[profile.friendshipStatus] && (
+                                <p className="mt-2 text-center text-sm text-zinc-500">
+                                    {STATUS_NOTES[profile.friendshipStatus]}
+                                </p>
+                            )}
+                        </>
+                    }
+                />
 
-                    <h1 className="mt-6 text-3xl font-bold">{profile.name}</h1>
-                    <p className="mt-1 text-zinc-400">@{profile.username}</p>
-
-                    {profile.bio && (
-                        <p className="mt-4 max-w-md text-zinc-400">{profile.bio}</p>
-                    )}
-
-                    <div className="mt-6 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-sm text-zinc-400">
-                        <span className="font-semibold text-white">{profile.friendCount}</span>{" "}
-                        {profile.friendCount === 1 ? "friend" : "friends"}
-                    </div>
-
-                    <div className="mt-8 flex w-full max-w-sm flex-col items-center gap-3 border-t border-white/10 pt-8">
-                        <FriendActions
-                            user={profile}
-                            status={profile.friendshipStatus}
-                            align="center"
-                            showStatus
-                            // Reload so the status and friend count both
-                            // come from the backend.
-                            onStatusChange={loadProfile}
-                        />
-
-                        {STATUS_NOTES[profile.friendshipStatus] && (
-                            <p className="text-sm text-zinc-500">
-                                {STATUS_NOTES[profile.friendshipStatus]}
-                            </p>
-                        )}
-                    </div>
-                </div>
+                {/* Their Echo from today, for friends; nothing when
+                    they haven't shared one. */}
+                {currentEchoes.length > 0 && (
+                    <section className="mt-10" aria-labelledby="today-echo-heading">
+                        <h2 id="today-echo-heading" className="text-lg font-semibold text-white">
+                            Today&apos;s Echo
+                        </h2>
+                        <div className="mt-4 space-y-6">
+                            {currentEchoes.map((memory) => (
+                                <TodayEcho key={memory.id} memory={memory} />
+                            ))}
+                        </div>
+                    </section>
+                )}
             </div>
         </section>
     );

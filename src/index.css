@@ -50,3 +50,41 @@ body {
   );
 }
 
+/* Profile vinyl (issue #50): while the signature song plays, a glow
+   breathes around the record and it turns, pausing where it is when the
+   song stops. Without motion the glow stays still and so does the record. */
+.echo-glow {
+  opacity: 0.6;
+}
+
+@keyframes echo-glow {
+  from {
+    transform: scale(0.94);
+    opacity: 0.4;
+  }
+  to {
+    transform: scale(1.04);
+    opacity: 0.85;
+  }
+}
+
+@keyframes echo-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .echo-glow {
+    animation: echo-glow 2.4s ease-in-out infinite alternate;
+  }
+
+  .echo-spin {
+    animation: echo-turn 3.6s linear infinite;
+    animation-play-state: paused;
+  }
+
+  .echo-spin[data-playing="true"] {
+    animation-play-state: running;
+  }
+}

@@ -4,6 +4,8 @@ import {
     friendRequestDeleted,
     friendRequestSent
 } from "./notificationEvents.js";
+import { parseFavoriteGenres, presentProfileSong } from "./profileRules.js";
+import { getEffectiveStreak } from "./streakRules.js";
 
 // Friendship rules. Every decision uses the authenticated viewer's ID;
 // the other user's ID only says which pair of users is meant.
@@ -94,7 +96,7 @@ function toPublicUser(row) {
         id: row.id,
         name: row.name,
         username: row.username,
-        avatar: row.avatar ?? null
+        avatarUrl: row.avatar_url ?? null
     };
 }
 
@@ -114,6 +116,8 @@ const NO_NOTIFICATIONS = Object.freeze({
  */
 export function createFriendshipService({
     repository,
+    // The current Echo cycle, so a missed streak shows as 0.
+    getCurrentCycle = async () => null,
     transaction = (work) => work({ friendships: repository, notifications: NO_NOTIFICATIONS })
 }) {
     if (!repository) {
@@ -423,9 +427,17 @@ export function createFriendshipService({
                 friendshipStatus = toFriendshipStatus(row, viewerId);
             }
 
+            // The Echo count, streak and most common mood are shown to
+            // everyone; the Echoes themselves stay with friends.
             return {
                 ...toPublicUser(user),
                 bio: user.bio ?? null,
+                joinedAt: user.created_at ?? null,
+                topMood: await repository.findTopMood(user.id),
+                echoCount: await repository.countEchoes(user.id),
+                streak: getEffectiveStreak(user, await getCurrentCycle()),
+                profileSong: presentProfileSong(user),
+                favoriteGenres: parseFavoriteGenres(user.favorite_genres),
                 friendCount: await repository.countFriends(user.id),
                 friendshipStatus
             };

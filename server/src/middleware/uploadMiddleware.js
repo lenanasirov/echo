@@ -8,9 +8,21 @@ const allowedMimeTypes = [
     "image/webp"
 ];
 
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+function uploadError(message, code) {
+    const error = new Error(message);
+    error.status = 400;
+    error.code = code;
+    return error;
+}
+
 const fileFilter = (req, file, callback) => {
     if (!allowedMimeTypes.includes(file.mimetype)) {
-        callback(new Error("Only JPEG, PNG, and WebP images are allowed."));
+        callback(uploadError(
+            "Only JPEG, PNG, and WebP images are allowed.",
+            "invalid_image_type"
+        ));
         return;
     }
 
@@ -21,8 +33,37 @@ const upload = multer({
     storage,
     fileFilter,
     limits: {
-        fileSize: 5 * 1024 * 1024
+        fileSize: MAX_IMAGE_BYTES
     }
 });
 
-export const uploadMemoryImage = upload.single("image");
+/**
+ * Turns multer's own errors (a file over the size limit, an unexpected
+ * field) into 400s with a message for the user, instead of 500s.
+ */
+export function toUploadError(error) {
+    if (!error || error.status) {
+        return error;
+    }
+
+    if (error instanceof multer.MulterError) {
+        if (error.code === "LIMIT_FILE_SIZE") {
+            return uploadError("Images can be up to 5 MB.", "image_too_large");
+        }
+
+        return uploadError("That upload isn't valid.", "invalid_upload");
+    }
+
+    return error;
+}
+
+function singleImage(field) {
+    const handler = upload.single(field);
+
+    return (req, res, next) => {
+        handler(req, res, (error) => next(toUploadError(error)));
+    };
+}
+
+export const uploadMemoryImage = singleImage("image");
+export const uploadProfilePhoto = singleImage("image");

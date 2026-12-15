@@ -129,7 +129,7 @@ export function createFakeNotificationRepository({
                         ...row,
                         actor_name: actor.name,
                         actor_username: actor.username,
-                        actor_avatar: actor.avatar,
+                        actor_avatar_url: actor.avatar_url ?? null,
                         actor_email: actor.email,
                         memory_song_title: memory?.song_title ?? null,
                         memory_song_artist: memory?.song_artist ?? null,
@@ -139,7 +139,7 @@ export function createFakeNotificationRepository({
                         second_actor_id: second?.id ?? null,
                         second_actor_name: second?.name ?? null,
                         second_actor_username: second?.username ?? null,
-                        second_actor_avatar: second?.avatar ?? null,
+                        second_actor_avatar_url: second?.avatar_url ?? null,
                         second_actor_email: second?.email ?? null
                     };
                 });

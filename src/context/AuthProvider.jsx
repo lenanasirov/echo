@@ -2,8 +2,10 @@ import { useState, useEffect, useCallback } from "react";
 
 import { AuthContext } from "./AuthContext";
 
-import { 
-    updateUser 
+import {
+    removeProfilePhoto,
+    updateUser,
+    uploadProfilePhoto
 } from "../services/userService";
 
 import { 
@@ -27,6 +29,22 @@ import {
 function clearLocalSpotifySession() {
     disconnectSpotify();
     disconnectSpotifyPlayer();
+}
+
+// The server's message for errors it explains (a bio that's too long, a
+// taken username), otherwise `fallback`.
+function getProfileErrorMessage(error, fallback) {
+    const status = error.response?.status;
+
+    if (status === 409) {
+        return "That username is already taken.";
+    }
+
+    if (status === 400 && error.response?.data?.message) {
+        return error.response.data.message;
+    }
+
+    return fallback;
 }
 
 export function AuthProvider({ children }) {
@@ -160,25 +178,43 @@ export function AuthProvider({ children }) {
         }
     };
 
-    const updateProfile = async (profileData) => {
+    // Saves only the given profile changes. Returns { success, message }.
+    const updateProfile = async (changes) => {
         if (!user) {
-            return;
+            return { success: false, message: "You're signed out." };
         }
 
         try {
-            const response = await updateUser({
-                ...user,
-                ...profileData  
-            });
+            const response = await updateUser(changes);
 
-            const updatedUser = response.data;
+            setUser(response.data);
 
-            setUser(updatedUser);
-
-            return true;
+            return { success: true };
         } catch (error) {
             console.error("Failed to update user:", error);
-            return false;
+            return {
+                success: false,
+                message: getProfileErrorMessage(error, "Couldn't save your profile. Please try again.")
+            };
+        }
+    };
+
+    // Profile photos are saved as soon as they are chosen or removed.
+    const changeProfilePhoto = async (photo) => {
+        try {
+            setUser(photo ? await uploadProfilePhoto(photo) : await removeProfilePhoto());
+            return { success: true };
+        } catch (error) {
+            console.error("Failed to change profile photo:", error);
+            return {
+                success: false,
+                message: getProfileErrorMessage(
+                    error,
+                    photo
+                        ? "Couldn't upload your photo. Please try again."
+                        : "Couldn't remove your photo. Please try again."
+                )
+            };
         }
     };
 
@@ -248,6 +284,7 @@ export function AuthProvider({ children }) {
                 login,
                 register, 
                 updateProfile,
+                changeProfilePhoto,
                 applyStreak,
                 refreshUser,
                 logout

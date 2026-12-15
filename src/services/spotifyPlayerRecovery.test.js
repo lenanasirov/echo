@@ -90,6 +90,27 @@ test('does not rebuild the player for non-404 transfer errors', async () => {
   service.disconnectSpotifyPlayer();
 });
 
+test('does not report the harmless "no list was loaded" playback error', async () => {
+  service.disconnectSpotifyPlayer();
+  let sdkPlayer;
+  class FakePlayer {
+    constructor() { this.listeners = {}; sdkPlayer = this; }
+    addListener(name, listener) { this.listeners[name] = listener; }
+    async connect() { return true; }
+    disconnect() {}
+  }
+  globalThis.window = { Spotify: { Player: FakePlayer } };
+  const errors = [];
+  await service.initializeSpotifyPlayer({ onError: (error) => errors.push(error.message) });
+
+  sdkPlayer.listeners.playback_error({ message: 'Cannot perform operation; no list was loaded.' });
+  assert.deepEqual(errors, []);
+
+  sdkPlayer.listeners.playback_error({ message: 'Something else went wrong' });
+  assert.deepEqual(errors, ['Something else went wrong']);
+  service.disconnectSpotifyPlayer();
+});
+
 process.on('exit', () => {
   console.info = priorConsoleInfo;
   console.warn = priorConsoleWarn;

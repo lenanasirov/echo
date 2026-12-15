@@ -13,7 +13,7 @@ function mapMemoryFromApi(memory) {
             id: memory.user_id,
             name: memory.user_name,
             username: memory.user_username,
-            avatar: memory.user_avatar
+            avatarUrl: memory.user_avatar_url ?? null
         },
 
         song: memory.song_title || memory.song_artist || memory.spotify_track_id
@@ -74,7 +74,7 @@ export async function getMemoryComments(memoryId) {
                 id: comment.user_id,
                 name: comment.user_name,
                 username: comment.user_username,
-                avatar: comment.user_avatar
+                avatarUrl: comment.user_avatar_url ?? null
             },
             content: comment.content,
             createdAt: comment.created_at
@@ -99,7 +99,7 @@ export async function createMemoryComment(memoryId, content) {
                 id: comment.user_id,
                 name: comment.user_name,
                 username: comment.user_username,
-                avatar: comment.user_avatar
+                avatarUrl: comment.user_avatar_url ?? null
             },
             content: comment.content,
             createdAt: comment.created_at
@@ -128,7 +128,7 @@ export async function updateMemoryComment(
                 id: comment.user_id,
                 name: comment.user_name,
                 username: comment.user_username,
-                avatar: comment.user_avatar
+                avatarUrl: comment.user_avatar_url ?? null
             },
             content: comment.content,
             createdAt: comment.created_at

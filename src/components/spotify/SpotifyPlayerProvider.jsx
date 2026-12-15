@@ -187,6 +187,13 @@ export function SpotifyPlayerProvider({ children }) {
                         if (!isMounted) return;
 
                         setPlayerState(state);
+
+                        // A track playing means the player works, so an
+                        // earlier error no longer applies.
+                        if (state && !state.paused) {
+                            setError(null);
+                            setStatus((current) => (current === "error" ? "ready" : current));
+                        }
                     },
                     onError: handleError,
                 });

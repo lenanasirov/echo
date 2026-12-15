@@ -58,7 +58,7 @@ describe("list", () => {
 
         assert.deepEqual(notifications.map((n) => n.type), ["memory_comment", "friend_request"]);
         assert.equal(nextBefore, null);
-        assert.deepEqual(notifications[0].actor, { id: CAROL, name: "Carol Cole", username: "carol", avatar: null });
+        assert.deepEqual(notifications[0].actor, { id: CAROL, name: "Carol Cole", username: "carol", avatarUrl: null });
         assert.deepEqual(notifications[0].memory, { id: 5, songTitle: "Song", songArtist: "Artist", albumArtUrl: "art.jpg" });
         assert.deepEqual(notifications[0].comment, { id: 9, excerpt: "Nice!" });
         assert.ok(!JSON.stringify(notifications).includes("@example.com"));
@@ -160,7 +160,7 @@ describe("grouping likes", () => {
             notifications.map((n) => [n.id, n.type, n.memory?.id ?? null, n.actor.id, n.othersCount, n.secondActor?.id ?? null]),
             [[4, "friend_request", null, BOB, 0, null], [3, "memory_like", 5, CAROL, 1, BOB], [2, "memory_like", 6, CAROL, 0, null]]
         );
-        assert.deepEqual(notifications[1].secondActor, { id: BOB, name: "Bob Brown", username: "bob", avatar: null });
+        assert.deepEqual(notifications[1].secondActor, { id: BOB, name: "Bob Brown", username: "bob", avatarUrl: null });
         assert.ok(!JSON.stringify(notifications).includes("@example.com"));
         assert.deepEqual(await service.unreadCount(ALICE), { unreadCount: 3 });
     });

@@ -17,11 +17,11 @@ import {
     createFakeRepository
 } from "./testing/fakeFriendshipRepository.js";
 
-function createHarness(options) {
+function createHarness({ getCurrentCycle, ...options } = {}) {
     const fake = createFakeRepository(options);
     return {
         ...fake,
-        service: createFriendshipService({ repository: fake.repository })
+        service: createFriendshipService({ repository: fake.repository, getCurrentCycle })
     };
 }
 
@@ -252,7 +252,7 @@ describe("accept, decline, cancel, and remove", () => {
 
         const [friend] = await service.listFriends(ALICE);
 
-        assert.deepEqual(Object.keys(friend).sort(), ["avatar", "friendsSince", "id", "name", "username"]);
+        assert.deepEqual(Object.keys(friend).sort(), ["avatarUrl", "friendsSince", "id", "name", "username"]);
         assert.equal(friend.id, BOB);
     });
 });
@@ -279,7 +279,7 @@ describe("user search", () => {
         );
 
         for (const user of results) {
-            assert.deepEqual(Object.keys(user).sort(), ["avatar", "friendshipStatus", "id", "name", "username"]);
+            assert.deepEqual(Object.keys(user).sort(), ["avatarUrl", "friendshipStatus", "id", "name", "username"]);
         }
     });
 
@@ -303,15 +303,69 @@ describe("profiles", () => {
             id: BOB,
             name: "Bob Brown",
             username: "bob",
-            avatar: null,
+            avatarUrl: null,
             bio: null,
+            joinedAt: null,
+            topMood: null,
+            echoCount: 0,
+            streak: 0,
+            profileSong: null,
+            favoriteGenres: [],
             friendCount: 1,
             friendshipStatus: "friends"
         });
 
+        const alice = await service.getProfile(BOB, "alice");
+        assert.equal(alice.avatarUrl, "https://res.cloudinary.com/demo/alice.jpg");
+        assert.deepEqual(alice.profileSong, {
+            id: "4uLU6hMCjMI75M1A2tKUQC",
+            title: "Song",
+            artist: "Artist",
+            albumArtUrl: null
+        });
+        assert.deepEqual(alice.favoriteGenres, ["pop", "jazz"]);
+
         assert.equal((await service.getProfile(ALICE, "carol")).friendshipStatus, "pending_incoming");
         assert.equal((await service.getProfile(CAROL, "alice")).friendshipStatus, "pending_outgoing");
         assert.equal((await service.getProfile(ALICE, "alice")).friendshipStatus, "self");
+    });
+
+    it("shows the top mood to everyone", async () => {
+        const { service } = createHarness({ topMoods: { [BOB]: "😊 Happy" } });
+        await makeFriends(service, ALICE, BOB);
+
+        assert.equal((await service.getProfile(ALICE, "bob")).topMood, "😊 Happy");
+        assert.equal((await service.getProfile(BOB, "bob")).topMood, "😊 Happy");
+        assert.equal((await service.getProfile(CAROL, "bob")).topMood, "😊 Happy");
+        assert.equal((await service.getProfile(ALICE, "carol")).topMood, null);
+    });
+
+    it("shows the Echo count and streak to everyone, even at 0", async () => {
+        const { service } = createHarness({
+            echoCounts: { [BOB]: 7 },
+            streaks: {
+                [BOB]: { streak: 4, last_streak_cycle_id: 10 },
+                [CAROL]: { streak: 3, last_streak_cycle_id: 2 }
+            },
+            getCurrentCycle: async () => ({ id: 11, previous_cycle_id: 10 })
+        });
+        await makeFriends(service, ALICE, BOB);
+        await makeFriends(service, ALICE, CAROL);
+
+        const bob = await service.getProfile(ALICE, "bob");
+        assert.equal(bob.echoCount, 7);
+        assert.equal(bob.streak, 4);
+        assert.equal((await service.getProfile(BOB, "bob")).streak, 4);
+
+        // Carol missed a cycle, so her streak reads 0.
+        const carol = await service.getProfile(ALICE, "carol");
+        assert.equal(carol.echoCount, 0);
+        assert.equal(carol.streak, 0);
+
+        // People who aren't friends see the same numbers.
+        const stranger = await service.getProfile(CAROL, "bob");
+        assert.equal(stranger.echoCount, 7);
+        assert.equal(stranger.streak, 4);
     });
 
     it("returns 404 for unknown usernames", async () => {
