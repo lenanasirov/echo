@@ -8,6 +8,7 @@ import {
     percentOf,
     splitMood
 } from "../../utils/recap";
+import { formatMood } from "../../utils/moods";
 import { pluralize } from "../../utils/stats";
 
 const PART_OF_DAY_EMOJI = {
@@ -117,7 +118,7 @@ function RecapCard({ card, onClose, onRestart }) {
                     <SongBlock {...card.memory} />
                     <Supporting>
                         Your first Echo, on {formatDayMonth(card.memory.createdAt)}
-                        {card.memory.mood ? ` · ${card.memory.mood}` : ""}
+                        {card.memory.mood ? ` · ${formatMood(card.memory.mood)}` : ""}
                     </Supporting>
                 </>
             );

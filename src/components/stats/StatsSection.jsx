@@ -4,6 +4,7 @@ import { FiChevronRight, FiMusic } from "react-icons/fi";
 
 import { useAuth } from "../../hooks/useAuth";
 import { useRecaps } from "../../hooks/useRecaps";
+import { formatMood } from "../../utils/moods";
 import { getRecapYear } from "../../utils/recap";
 import RecordDisc from "../recap/RecordDisc";
 import ColumnChart from "./ColumnChart";
@@ -260,7 +261,7 @@ function StatsSection({ statsState }) {
                         emptyText="No moods yet."
                         items={stats.moods.map((mood) => ({
                             key: mood.mood,
-                            name: mood.mood,
+                            name: formatMood(mood.mood),
                             count: mood.count
                         }))}
                     />

@@ -13,6 +13,7 @@ import {
     getTopSongs,
     getTotals
 } from "./userStatsRules.js";
+import { toMoodId } from "./moodRules.js";
 
 /**
  * When a year's recap is available, in the server's time zone:
@@ -126,7 +127,7 @@ export function presentRecapMemory(memory) {
         artist: clean(memory.song_artist) || null,
         albumArtUrl: memory.song_album_art_url || null,
         spotifyTrackId: clean(memory.spotify_track_id) || null,
-        mood: clean(memory.mood) || null,
+        mood: toMoodId(memory.mood),
         imageUrl: memory.image_url || null,
         likes: Number(memory.like_count) || 0
     };

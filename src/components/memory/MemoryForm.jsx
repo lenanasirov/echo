@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from "react";
 
 import Button from "../common/Button";
 import SongSelector from "../memory/SongSelector";
+import MoodSelect from "./MoodSelect";
+import { getMood } from "../../utils/moods";
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
 
@@ -11,13 +13,6 @@ const ALLOWED_IMAGE_TYPES = [
     "image/webp"
 ];
 
-const moods = [
-    "😊 Happy",
-    "🌙 Nostalgic",
-    "🔥 Energetic",
-    "💙 Calm"
-];
-
 function MemoryForm({
     initialMemory = null, 
     initialImagePreview = null, 
@@ -25,7 +20,12 @@ function MemoryForm({
     onSubmit,
     error = ""
 }) {
-    const [selectedMood, setSelectedMood] = useState(initialMemory?.mood || "");
+    // The mood's ID. An Echo saved with a mood that is no longer offered
+    // starts with none, so a current one is picked.
+    const [selectedMood, setSelectedMood] = useState(() => {
+        const mood = getMood(initialMemory?.mood);
+        return mood.known ? mood.id : "";
+    });
     const [caption, setCaption] = useState(initialMemory?.caption || "");
     const [imageFile, setImageFile] = useState(null);
     const [localImagePreview, setLocalImagePreview] = useState(null);
@@ -92,7 +92,7 @@ function MemoryForm({
             await onSubmit({
                 imageFile,
                 selectedMood,
-                caption,
+                caption: caption.trim(),
                 selectedSong,
                 existingImage: initialMemory?.image || null
             });
@@ -217,55 +217,8 @@ function MemoryForm({
             </div>
 
             {/* Mood */}
-
             <div className="mt-8">
-
-                <label
-                    className="
-                        text-sm
-                        text-zinc-400
-                    "
-                >
-                    Mood
-                </label>
-
-
-                <div
-                    className="
-                        mt-3
-                        flex
-                        flex-wrap
-                        gap-3
-                    "
-                >
-
-                    {moods.map((mood) => (
-
-                        <button
-                            key={mood}
-                            type="button"
-                            onClick={() => setSelectedMood(mood)}
-                            className={`
-                                rounded-full
-                                px-4
-                                py-2
-                                text-sm
-                                transition
-
-                                ${
-                                    selectedMood === mood
-                                    ? "bg-purple-500 text-white"
-                                    : "border border-white/10 text-zinc-300 hover:border-purple-500"
-                                }
-                            `}
-                        >
-                            {mood}
-                        </button>
-
-                    ))}
-
-                </div>
-
+                <MoodSelect value={selectedMood} onChange={setSelectedMood} />
             </div>
 
             {/* Caption */}

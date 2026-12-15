@@ -20,6 +20,7 @@ import CommentsSection from "../components/memory/CommentsSection";
 import UserAvatar from "../components/friends/UserAvatar";
 import formatRelativeTime from "../utils/formatRelativeTime";
 import LikedBy from "../components/memory/LikedBy";
+import MoodBadge from "../components/memory/MoodBadge";
 import SpotifyConnectModal from "../components/spotify/SpotifyConnectModal";
 import { savePendingSpotifyPlayback } from "../services/spotifyAuthService";
 import { activateSpotifyPlayer } from "../services/spotifyPlayerService";
@@ -326,13 +327,21 @@ function MemoryDetails() {
             </button>
 
             {/* Image */}
-            <div className="overflow-hidden rounded-3xl border border-white/10">
+            <div className="relative overflow-hidden rounded-3xl border border-white/10">
                 {imageUrl ? (
-                    <img
-                        src={imageUrl}
-                        alt={memory.caption}
-                        className="aspect-video w-full object-cover transition duration-500 hover:scale-[1.02]"
-                    />
+                    <>
+                        <img
+                            src={imageUrl}
+                            alt={memory.caption || ""}
+                            className="aspect-video w-full object-cover transition duration-500 hover:scale-[1.02]"
+                        />
+                        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/50 via-transparent to-transparent" />
+                        <MoodBadge
+                            mood={memory.mood}
+                            size="lg"
+                            className="pointer-events-none absolute bottom-3 left-3 sm:bottom-4 sm:left-4"
+                        />
+                    </>
                 ) : (
                     <div className="flex aspect-video w-full items-center justify-center bg-white/5 text-zinc-500">
                         <div className="text-center">
@@ -423,12 +432,16 @@ function MemoryDetails() {
                 </div>
             )}
 
-            {/* Caption */}
-            <div className="mt-10">
-                <p className="wrap-break-word text-2xl font-medium leading-relaxed tracking-tight text-white">
-                    "{memory.caption}"
-                </p>
-            </div>
+            {/* Caption, when there is one */}
+            {memory.caption?.trim() && (
+                <div className="mt-10">
+                    <p className="whitespace-pre-line wrap-break-word text-2xl font-medium leading-relaxed tracking-tight text-white">
+                        <span aria-hidden="true" className="text-purple-300/70">“</span>
+                        {memory.caption.trim()}
+                        <span aria-hidden="true" className="text-purple-300/70">”</span>
+                    </p>
+                </div>
+            )}
 
             {/* Song */}
             <div className="mt-8 rounded-2xl border border-white/10 bg-linear-to-br from-purple-500/10 to-pink-500/5 p-6">
@@ -510,16 +523,19 @@ function MemoryDetails() {
             </div>
 
             {/* Extra information */}
-            <div className="mt-8 flex flex-wrap gap-3">
-                <span className="rounded-full border border-purple-500/20 bg-purple-500/10 px-4 py-2 text-sm text-purple-300">
-                    {memory.mood}
-                </span>
+            {/* The mood sits on the photo; here only without one. */}
+            {((!imageUrl && memory.mood) || memory.location) && (
+                <div className="mt-8 flex flex-wrap items-center gap-3">
+                    {!imageUrl && <MoodBadge mood={memory.mood} />}
 
-                <span className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-zinc-400">
-                    <FiMapPin />
-                    {memory.location}
-                </span>
-            </div>
+                    {memory.location && (
+                        <span className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-zinc-400">
+                            <FiMapPin aria-hidden="true" />
+                            {memory.location}
+                        </span>
+                    )}
+                </div>
+            )}
 
             {/* Actions */}
             <div className="mt-8 flex items-center gap-3 border-t border-white/10 pt-5">

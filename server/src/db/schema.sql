@@ -130,6 +130,7 @@ CREATE TABLE memories (
     song_artist VARCHAR(255) NULL,
     song_album_art_url VARCHAR(500) NULL,
 
+    -- The mood's ID, such as "happy" (see services/moodRules.js).
     mood VARCHAR(100) NULL,
     caption TEXT NULL,
     location VARCHAR(255) NULL,

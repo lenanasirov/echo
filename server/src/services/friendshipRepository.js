@@ -2,6 +2,8 @@
 // friendshipService.js. Every pair of users has at most one row, stored
 // with user_low_id < user_high_id.
 
+import { pickTopMood } from "./moodRules.js";
+
 const USER_FIELDS = `
     u.id,
     u.name,
@@ -132,24 +134,22 @@ export function createFriendshipRepository({ query }) {
             return rows.map((row) => row.friend_id);
         },
 
-        // The mood a user has posted most, the most recent winning a tie,
-        // or null.
+        // The mood ID a user has posted most, the most recent winning a
+        // tie, or null. Old saved moods count as their IDs.
         async findTopMood(userId) {
             const [rows] = await query(
                 `
-                SELECT mood
+                SELECT mood, COUNT(*) AS count, MAX(created_at) AS last_used_at
                 FROM memories
                 WHERE user_id = ?
                   AND mood IS NOT NULL
                   AND TRIM(mood) <> ''
                 GROUP BY mood
-                ORDER BY COUNT(*) DESC, MAX(created_at) DESC
-                LIMIT 1
                 `,
                 [userId]
             );
 
-            return rows[0]?.mood ?? null;
+            return pickTopMood(rows);
         },
 
         async countEchoes(userId) {

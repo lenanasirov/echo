@@ -4,6 +4,8 @@
 // oldest first. Dates, months and hours use the server's time zone, the
 // same as cycle end times.
 
+import { toMoodId } from "./moodRules.js";
+
 export const TOP_LIMIT = 5;
 
 function clean(value) {
@@ -104,8 +106,8 @@ export function getTopArtists(memories, limit = TOP_LIMIT) {
 export function getMoods(memories) {
     return rankBy(
         memories,
-        (memory) => clean(memory.mood) || null,
-        (memory) => ({ mood: clean(memory.mood) }),
+        (memory) => toMoodId(memory.mood),
+        (memory) => ({ mood: toMoodId(memory.mood) }),
         Infinity
     );
 }

@@ -17,6 +17,7 @@ import {
     uploadImage,
     deleteImage
 } from "../services/cloudinaryService.js";
+import { normalizeMoodInput } from "../services/moodRules.js";
 
 export async function getMemories(req, res, next) {
     try {
@@ -51,6 +52,8 @@ export async function postMemory(req, res, next) {
     let uploadedImage = null;
 
     try {
+        // Checked before the photo is uploaded, so a bad mood stores nothing.
+        const mood = normalizeMoodInput(req.body.mood);
         let imageUrl = null;
         let imagePublicId = null;
 
@@ -69,7 +72,7 @@ export async function postMemory(req, res, next) {
             songTitle: req.body.songTitle,
             songArtist: req.body.songArtist,
             songAlbumArtUrl: req.body.songAlbumArtUrl,
-            mood: req.body.mood,
+            mood,
             caption: req.body.caption,
             location: req.body.location,
             imageUrl,
@@ -122,9 +125,9 @@ export async function patchMemory(req, res, next) {
             songTitle,
             songArtist,
             songAlbumArtUrl,
-            mood,
             caption
         } = req.body;
+        const mood = normalizeMoodInput(req.body.mood);
 
         let imageUrl;
         let imagePublicId;

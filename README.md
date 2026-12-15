@@ -157,6 +157,9 @@ mysql -u root -p < server/src/db/migrations/008_profile_details.sql
 
 # Databases created before profile photo originals (run after 008)
 mysql -u root -p < server/src/db/migrations/009_profile_photo_originals.sql
+
+# Databases with Echoes saved before mood IDs
+mysql -u root -p < server/src/db/migrations/010_mood_ids.sql
 ```
 
 Migrations `002` to `005` and `007` to `009` are required:
@@ -167,6 +170,8 @@ Migrations `002` to `005` and `007` to `009` are required:
 * Without `005`, registration fails with "Field 'id' doesn't have a default value", because the server no longer sends a user ID.
 * Without `007`, likes, comments and friend requests fail, because each one also saves a notification in the missing `notifications` table. New memories are still saved, but friends aren't told about them.
 * Without `008` or `009`, signing in and loading the signed-in user fail, because those queries read the profile photo and detail columns these migrations add.
+
+Migration `010` converts moods saved as text (such as "😊 Happy") to mood IDs (`happy`). It's safe to run more than once, and the app shows and counts old moods correctly even before it runs.
 
 Migration `006` corrects data and is safe to run more than once. Cycles created before server-owned cycles were saved with start times that are 2 or 3 hours early (the UTC offset); it restores each start time from the cycle's ID. The migration file includes a query to preview the cycles it changes. A database created from `schema.sql` after that change has nothing to fix.
 

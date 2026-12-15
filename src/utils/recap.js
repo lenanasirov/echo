@@ -2,6 +2,8 @@
 // into the cards of the Sound Journey. The server chooses every value;
 // this only decides which cards have something to show and how to word it.
 
+import { getMood } from "./moods.js";
+
 const MONTH_NAMES = [
     "January", "February", "March", "April", "May", "June",
     "July", "August", "September", "October", "November", "December"
@@ -33,18 +35,14 @@ export function formatMonthName(month, { initial = false } = {}) {
 }
 
 /**
- * Splits a mood such as "😊 Happy" into its emoji and its name. Moods
- * without a leading emoji keep their whole text as the name.
+ * A mood's emoji and name, from its ID or an old saved mood such as
+ * "😊 Happy". Unknown moods without a leading emoji keep their whole text
+ * as the name.
  */
 export function splitMood(mood) {
-    const text = typeof mood === "string" ? mood.trim() : "";
-    const match = text.match(/^(\S+)\s+(.+)$/u);
+    const { emoji, name } = getMood(mood);
 
-    if (match && !/[\p{L}\p{N}]/u.test(match[1])) {
-        return { emoji: match[1], name: match[2] };
-    }
-
-    return { emoji: null, name: text };
+    return { emoji, name };
 }
 
 /** The heading and hours of a part of the day. */

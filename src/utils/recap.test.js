@@ -187,9 +187,10 @@ describe("getRecapImageUrls", () => {
 });
 
 describe("splitMood", () => {
-    it("separates a leading emoji from the mood's name", () => {
-        assert.deepEqual(splitMood("😊 Happy"), { emoji: "😊", name: "Happy" });
-        assert.deepEqual(splitMood("🌙 Nostalgic"), { emoji: "🌙", name: "Nostalgic" });
+    it("gives a mood's emoji and name, from its ID or an old saved mood", () => {
+        assert.deepEqual(splitMood("happy"), { emoji: "😄", name: "Happy" });
+        assert.deepEqual(splitMood("🌙 Nostalgic"), { emoji: "📼", name: "Nostalgic" });
+        assert.deepEqual(splitMood("🦄 Magical"), { emoji: "🦄", name: "Magical" });
     });
 
     it("keeps moods without an emoji whole", () => {
