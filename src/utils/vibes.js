@@ -203,3 +203,75 @@ export function describeVibeSummary({ vibeCounts, recentVibers, vibeCount } = {}
         text: `${lead.emoji} ${lead.text} · ${people.map((part) => part.text).join("")}`
     };
 }
+
+// The aura blends at most this many colours; more would turn to mud.
+const AURA_COLOURS = 5;
+
+/**
+ * An Echo's aura colours: its vibes' colours, most chosen first (ties in
+ * tray order), each with its share of the vibes, as [{ color, share }].
+ * Only the top 5 are kept, and their shares add up to 1. [] without
+ * vibes.
+ */
+export function getAuraColors(vibeCounts = {}) {
+    const top = getVibeTabs(vibeCounts).slice(0, AURA_COLOURS);
+    const total = top.reduce((sum, tab) => sum + tab.count, 0);
+
+    return top.map((tab) => ({ color: tab.vibe.color, share: tab.count / total }));
+}
+
+const percent = (value) => `${Number((value * 100).toFixed(2))}%`;
+
+/**
+ * The aura's colours as CSS gradient stops, left to right: each colour
+ * takes a stretch as wide as its share and fades into the next, and the
+ * last fades back into the first, so the strip can repeat without a seam
+ * as it drifts. Null without colours.
+ */
+export function getAuraStops(colors = []) {
+    if (colors.length === 0) {
+        return null;
+    }
+
+    if (colors.length === 1) {
+        return `${colors[0].color}, ${colors[0].color}`;
+    }
+
+    // Each colour sits at the middle of its stretch, measured from the
+    // first colour's middle.
+    const middles = [];
+    let start = 0;
+
+    for (const { share } of colors) {
+        middles.push(start + share / 2);
+        start += share;
+    }
+
+    const stops = colors.map(({ color }, index) => `${color} ${percent(middles[index] - middles[0])}`);
+
+    return `${stops.join(", ")}, ${colors[0].color} 100%`;
+}
+
+/**
+ * How big the aura is, from the number of vibes: { opacity, reach }, where
+ * reach is how far up the frame the glow rises (a fraction of its height).
+ * One vibe is a soft, low hint (0.4, 0.25); 10 or more glow strongly and
+ * high (0.9, 0.65): a bigger crowd, a bigger aura. Null without vibes.
+ */
+export function getAuraStrength(vibeCount = 0) {
+    const count = Math.max(0, Math.floor(Number(vibeCount) || 0));
+
+    if (count === 0) {
+        return null;
+    }
+
+    const level = (Math.min(count, 10) - 1) / 9;
+    const round = (value) => Number(value.toFixed(3));
+
+    return { opacity: round(0.4 + level * 0.5), reach: round(0.25 + level * 0.4) };
+}
+
+/** Whether an Echo glows: it isn't locked and has vibes. */
+export function hasVibeAura(memory) {
+    return Boolean(memory && !memory.locked && getAuraColors(memory.vibeCounts).length > 0 && Number(memory.vibeCount) > 0);
+}

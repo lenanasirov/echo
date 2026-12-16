@@ -349,6 +349,7 @@ The lists, with each vibe's colour, live in `server/src/services/vibeRules.js`; 
 * **Faces.** The summary line and the full list show each person's snapped selfie, else their selfie for that vibe, else their profile photo. The list marks snapped reactions with a camera.
 * **The summary line.** Under every Echo with vibes: the newest 3 people's faces, overlapping, each ringed in its vibe's colour with its emoji on the photo, then the people, such as "Ana, Ben and 3 others" ("you" for you). Screen readers hear the words: "Mostly Dying" for a clear favourite, the vibe's name for a single kind ("Love it"), or "Mixed vibes" for a tie at the top. It's hidden without vibes and on locked Echoes.
 * **The full list.** Selecting the line opens everyone who gave a vibe, newest first, 30 at a time with **Load more**, with a tab per vibe ("All 12 · 😂 5 · 😮 4"): a panel from the right on desktop and a sheet from the bottom on phones. Each person shows their face with their vibe's emoji on it (and a camera for a snapped reaction), and links to their profile. Escape closes it and returns focus.
+* **The aura.** Every Echo with vibes glows: on the Feed from the bottom of the card, where its vibes are, and on the Echo page from the bottom of the photo. The glow shows everyone's vibe colours side by side, each as wide as its share of the vibes (the top 5 colours), and fades as it rises. More vibes glow stronger and higher, up to 10, so a popular Echo stands out. The colours drift slowly sideways while the Echo is on screen and stay still with reduced motion. It sits behind the card, so it never covers the photo, buttons or text, and it's only decoration: the vibes line says the same in words. Glowing cards don't also get the purple hover border. Locked Echoes and Echoes without vibes have none.
 * Setting or removing a vibe returns the Echo's new vibe details, so the button and line update as soon as it's saved. A new vibe notifies the Echo's owner; changing it sends nothing new.
 * **Photos.** Vibe selfies and snapped selfies are cropped square around the face (512 × 512) and stored in Cloudinary (`echo/vibe-selfies` and `echo/vibe-moments`). A photo is deleted when it's replaced or removed, when a snapped reaction is changed or removed, and when its Echo is deleted.
 
@@ -3191,6 +3192,7 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] The vibe tray, and the viewer's own vibe and last-used vibe
 * [x] Vibe selfies for the 8 regular vibes, from the tray or Edit Profile
 * [x] Snap a reaction: a selfie taken right now, with one of 16 extra vibes
+* [x] The vibe aura: Echoes glow with their friends' vibe colours
 * [x] Persistent memory comments
 * [x] Comment creation
 * [x] Comment editing

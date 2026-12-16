@@ -17,6 +17,7 @@ import CommentsSection from "../components/memory/CommentsSection";
 import UserAvatar from "../components/friends/UserAvatar";
 import formatRelativeTime from "../utils/formatRelativeTime";
 import MemoryActions from "../components/memory/MemoryActions";
+import VibeAura from "../components/memory/VibeAura";
 import MoodBadge from "../components/memory/MoodBadge";
 import SpotifyConnectModal from "../components/spotify/SpotifyConnectModal";
 import { savePendingSpotifyPlayback } from "../services/spotifyAuthService";
@@ -302,8 +303,9 @@ function MemoryDetails() {
                 Back
             </button>
 
-            {/* Image */}
-            <div className="relative overflow-hidden rounded-3xl border border-white/10">
+            {/* Image, framed by the vibe aura */}
+            <VibeAura memory={memory}>
+            <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#15151D] bg-clip-padding">
                 {imageUrl ? (
                     <>
                         <img
@@ -329,6 +331,7 @@ function MemoryDetails() {
                     </div>
                 )}
             </div>
+            </VibeAura>
 
             {/* User */}
             <div className="mt-8 flex items-center justify-between">
