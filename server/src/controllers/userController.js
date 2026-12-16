@@ -82,3 +82,45 @@ export function createProfilePhotoController(profilePhotoService) {
         }
     };
 }
+
+/** Handlers for the signed-in user's vibe selfies, one per regular vibe. */
+export function createVibeSelfieController(vibeSelfieService) {
+    return {
+        async listSelfies(req, res, next) {
+            try {
+                res.status(200).json({
+                    success: true,
+                    data: await vibeSelfieService.listSelfies(req.user.id)
+                });
+            } catch (error) {
+                next(error);
+            }
+        },
+
+        // Field: "image", the square selfie.
+        async putSelfie(req, res, next) {
+            try {
+                if (!req.file) {
+                    throw createStatusError("Take or choose a selfie to save.", 400, "photo_required");
+                }
+
+                res.status(200).json({
+                    success: true,
+                    data: await vibeSelfieService.setSelfie(req.user.id, req.params.vibe, req.file)
+                });
+            } catch (error) {
+                next(error);
+            }
+        },
+
+        async deleteSelfie(req, res, next) {
+            try {
+                await vibeSelfieService.removeSelfie(req.user.id, req.params.vibe);
+
+                res.status(200).json({ success: true });
+            } catch (error) {
+                next(error);
+            }
+        }
+    };
+}

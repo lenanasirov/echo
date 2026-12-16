@@ -103,7 +103,7 @@ function describeAction(notification) {
                 action: notification.othersCount > 0
                     ? "vibed with your Echo"
                     : vibe
-                        ? `reacted ${vibe.emoji} ${vibe.label} to your Echo`
+                        ? `reacted ${vibe.emoji} to your Echo`
                         : "reacted to your Echo",
                 detail: songLine(memory),
                 href: memoryHref(memory)

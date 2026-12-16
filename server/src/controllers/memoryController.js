@@ -4,6 +4,7 @@ import {
     createMemory, 
     updateMemory,
     deleteMemory,
+    assertCanVibe,
     setMemoryVibe,
     removeMemoryVibe,
     getMemoryVibers,
@@ -18,6 +19,23 @@ import {
     deleteImage
 } from "../services/cloudinaryService.js";
 import { normalizeMoodInput } from "../services/moodRules.js";
+import { normalizeVibeInput } from "../services/vibeRules.js";
+import { VIBE_PHOTO_TRANSFORMATION } from "../services/vibeSelfies.js";
+
+/** Deletes stored images that are no longer used; failures are only logged. */
+async function deleteUnusedImages(publicIds, reason) {
+    for (const publicId of publicIds) {
+        if (!publicId) {
+            continue;
+        }
+
+        try {
+            await deleteImage(publicId);
+        } catch (cleanupError) {
+            console.error(`Failed to clean up a Cloudinary image ${reason}:`, cleanupError);
+        }
+    }
+}
 
 export async function getMemories(req, res, next) {
     try {
@@ -225,6 +243,11 @@ export async function removeMemory(req, res, next) {
             }
         }
 
+        await deleteUnusedImages(
+            result.vibePhotoPublicIds ?? [],
+            "of an in-the-moment vibe after memory deletion"
+        );
+
         res.status(200).json({
             success: true,
             message: "Echo deleted."
@@ -234,26 +257,65 @@ export async function removeMemory(req, res, next) {
     }
 }
 
+/**
+ * Sets the viewer's vibe. JSON { vibe } for a regular vibe; multipart with
+ * "vibe" and "image" (an in-the-moment selfie) for an extra vibe. The
+ * vibe and access are checked before the photo is stored, and a photo
+ * that isn't saved, or that the new vibe replaces, is deleted.
+ */
 export async function putVibe(req, res, next) {
+    let uploaded = null;
+
     try {
-        const vibes = await setMemoryVibe(req.params.memoryId, req.user.id, req.body?.vibe);
+        const { memoryId } = req.params;
+        const vibe = req.body?.vibe;
+
+        if (req.file) {
+            normalizeVibeInput(vibe, { hasPhoto: true });
+            await assertCanVibe(memoryId, req.user.id);
+
+            uploaded = await uploadImage(req.file, {
+                folder: "echo/vibe-moments",
+                transformation: VIBE_PHOTO_TRANSFORMATION
+            });
+        }
+
+        const result = await setMemoryVibe(memoryId, req.user.id, vibe, { photo: uploaded });
+        uploaded = null;
+
+        await deleteUnusedImages(
+            [result.previousPhotoPublicId],
+            "of an in-the-moment vibe after it was replaced"
+        );
 
         res.status(200).json({
             success: true,
-            data: vibes
+            data: result.vibes
         });
     } catch (error) {
+        if (uploaded) {
+            await deleteUnusedImages(
+                [uploaded.publicId],
+                "of an in-the-moment vibe after saving it failed"
+            );
+        }
+
         next(error);
     }
 }
 
 export async function deleteVibe(req, res, next) {
     try {
-        const vibes = await removeMemoryVibe(req.params.memoryId, req.user.id);
+        const result = await removeMemoryVibe(req.params.memoryId, req.user.id);
+
+        await deleteUnusedImages(
+            [result.previousPhotoPublicId],
+            "of an in-the-moment vibe after it was removed"
+        );
 
         res.status(200).json({
             success: true,
-            data: vibes
+            data: result.vibes
         });
     } catch (error) {
         next(error);

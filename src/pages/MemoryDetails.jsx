@@ -16,15 +16,13 @@ import Button from "../components/common/Button";
 import CommentsSection from "../components/memory/CommentsSection";
 import UserAvatar from "../components/friends/UserAvatar";
 import formatRelativeTime from "../utils/formatRelativeTime";
-import VibeButton from "../components/memory/VibeButton";
-import VibeSummary from "../components/memory/VibeSummary";
+import MemoryActions from "../components/memory/MemoryActions";
 import MoodBadge from "../components/memory/MoodBadge";
 import SpotifyConnectModal from "../components/spotify/SpotifyConnectModal";
 import { savePendingSpotifyPlayback } from "../services/spotifyAuthService";
 import { activateSpotifyPlayer } from "../services/spotifyPlayerService";
 
 import {
-    FiMessageCircle,
     FiMapPin,
     FiArrowLeft,
     FiEdit2,
@@ -515,31 +513,13 @@ function MemoryDetails() {
                 </div>
             )}
 
-            {/* Vibes on the left, comments on the right */}
-            <div className="mt-8 border-t border-white/10 pt-5">
-                <div className="flex items-center justify-between gap-3">
-                    {/* Your vibe, or on your own Echo, everyone's */}
-                    {isMemoryOwner(memory, user) ? (
-                        <VibeSummary memory={memory} showEmpty className="min-w-0 flex-1" />
-                    ) : (
-                        <VibeButton memory={memory} />
-                    )}
-
-                    {/* Comments */}
-                    <button
-                        type="button"
-                        onClick={scrollToComments}
-                        aria-label={`View ${memory.commentCount ?? 0} comments`}
-                        className="group flex shrink-0 items-center gap-2 rounded-full px-2 py-1.5 text-sm text-zinc-400 transition hover:bg-white/5 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50"
-                    >
-                        <FiMessageCircle className="text-lg transition duration-200 group-hover:scale-110" />
-
-                        <span>{memory.commentCount ?? 0}</span>
-                    </button>
-                </div>
-
-                {!isMemoryOwner(memory, user) && <VibeSummary memory={memory} className="mt-2" />}
-            </div>
+            {/* Who gave vibes, then React and Comment */}
+            <MemoryActions
+                memory={memory}
+                isOwnEcho={isMemoryOwner(memory, user)}
+                onComment={scrollToComments}
+                className="mt-8 border-t border-white/10 pt-5"
+            />
 
             <hr className="my-8 border-white/10" />
 

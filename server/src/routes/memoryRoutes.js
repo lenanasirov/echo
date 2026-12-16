@@ -17,7 +17,7 @@ import {
 
 import { authenticate } from "../middleware/authMiddleware.js";
 
-import { uploadMemoryImage } from "../middleware/uploadMiddleware.js";
+import { uploadMemoryImage, uploadVibePhoto } from "../middleware/uploadMiddleware.js";
 
 const router = Router();
 
@@ -29,7 +29,9 @@ router.post("/", authenticate, uploadMemoryImage, postMemory);
 router.patch("/:memoryId", authenticate, uploadMemoryImage, patchMemory);
 router.delete("/:memoryId", authenticate, removeMemory);
 
-router.put("/:memoryId/vibe", authenticate, putVibe);
+// JSON for a regular vibe; multipart with an in-the-moment photo for an
+// extra vibe.
+router.put("/:memoryId/vibe", authenticate, uploadVibePhoto, putVibe);
 router.delete("/:memoryId/vibe", authenticate, deleteVibe);
 router.get("/:memoryId/vibes", authenticate, getVibes);
 

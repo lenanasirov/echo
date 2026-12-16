@@ -1,4 +1,5 @@
 import api from "./api";
+import { mapVibeSelfiesFromApi } from "../utils/vibes";
 
 export function mapUserFromApi(user) {
     return {
@@ -54,6 +55,28 @@ export async function uploadProfilePhoto(photo, { original = null, crop = null, 
     const response = await api.put("/users/me/avatar", formData);
 
     return mapUserFromApi(response.data.data);
+}
+
+/** Your vibe selfies, as { [vibe]: photo URL }. */
+export async function getVibeSelfies() {
+    const response = await api.get("/users/me/vibe-selfies");
+
+    return mapVibeSelfiesFromApi(response.data.data);
+}
+
+/** Saves `photo` (a square JPEG Blob) as your selfie for `vibe`; returns its URL. */
+export async function saveVibeSelfie(vibe, photo) {
+    const formData = new FormData();
+    formData.append("image", photo, "selfie.jpg");
+
+    const response = await api.put(`/users/me/vibe-selfies/${encodeURIComponent(vibe)}`, formData);
+
+    return response.data.data.photo_url;
+}
+
+/** Removes your selfie for `vibe`. */
+export async function removeVibeSelfie(vibe) {
+    await api.delete(`/users/me/vibe-selfies/${encodeURIComponent(vibe)}`);
 }
 
 /** Removes the profile photo and returns the user. */

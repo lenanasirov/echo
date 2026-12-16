@@ -1,6 +1,22 @@
 import api from "./api";
 import { mapVibeSummaryFromApi, mapViberFromApi } from "../utils/vibes";
 
+/** A comment from the API, with its author. */
+function mapCommentFromApi(comment) {
+    return {
+        id: comment.id,
+        memoryId: comment.memory_id,
+        user: {
+            id: comment.user_id,
+            name: comment.user_name,
+            username: comment.user_username,
+            avatarUrl: comment.user_avatar_url ?? null
+        },
+        content: comment.content,
+        createdAt: comment.created_at
+    };
+}
+
 /**
  * Convert a backend memory object into the frontend memory format.
  */
@@ -42,6 +58,8 @@ function mapMemoryFromApi(memory) {
         // newest few people (none on locked Echoes).
         ...mapVibeSummaryFromApi(memory),
         commentCount: Number(memory.comment_count ?? 0),
+        // The newest comment, previewed under the Echo on the Feed.
+        latestComment: memory.latest_comment ? mapCommentFromApi(memory.latest_comment) : null,
         comments: []
     };
 }
@@ -58,14 +76,23 @@ export async function getMemories() {
 
 /**
  * Sets or changes your vibe on an Echo; returns its new vibe details and
- * lastVibe, the vibe your next one tap gives.
+ * lastVibe, the vibe your next one tap gives. An extra vibe is sent with
+ * `photo`, an in-the-moment selfie (a square JPEG Blob).
  */
-export async function setMemoryVibe(memoryId, vibe) {
-    const response = await api.put(`/memories/${memoryId}/vibe`, { vibe });
+export async function setMemoryVibe(memoryId, vibe, photo = null) {
+    let body = { vibe };
+
+    if (photo) {
+        body = new FormData();
+        body.append("vibe", vibe);
+        body.append("image", photo, "moment.jpg");
+    }
+
+    const response = await api.put(`/memories/${memoryId}/vibe`, body);
 
     return {
         ...mapVibeSummaryFromApi(response.data.data),
-        lastVibe: response.data.data.last_vibe ?? vibe
+        lastVibe: response.data.data.last_vibe ?? null
     };
 }
 

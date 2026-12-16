@@ -2,7 +2,6 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
 import {
-    FiMessageCircle,
     FiMapPin,
     FiMusic,
     FiLock,
@@ -17,8 +16,7 @@ import { savePendingSpotifyPlayback } from "../../services/spotifyAuthService";
 
 import useImage from "../../hooks/useImage";
 import UserAvatar from "../friends/UserAvatar";
-import VibeButton from "./VibeButton";
-import VibeSummary from "./VibeSummary";
+import MemoryActions from "./MemoryActions";
 import MoodBadge from "./MoodBadge";
 import { useAuth } from "../../hooks/useAuth";
 import { isMemoryOwner } from "../../utils/memoryUtils";
@@ -499,60 +497,14 @@ function MemoryCard({ memory, isLocked = false }) {
                                 </div>
                             )}
 
-                            {/* Vibes on the left, comments on the right */}
-                            <div className="mt-6 border-t border-white/10 pt-4">
-                                <div className="flex items-center justify-between gap-3">
-                                    {/* Your vibe, or on your own Echo, everyone's */}
-                                    {isOwnEcho ? (
-                                        <VibeSummary memory={memory} showEmpty className="min-w-0 flex-1" />
-                                    ) : (
-                                        <VibeButton memory={memory} />
-                                    )}
-
-                                    {/* Comments */}
-                                    <button
-                                        type="button"
-                                        onClick={(event) => {
-                                            event.stopPropagation();
-                                            navigate(`/memory/${memory.id}#comment-input`);
-                                        }}
-                                        aria-label={`View ${memory.commentCount ?? 0} comments`}
-                                        className="
-                                            group
-                                            flex
-                                            shrink-0
-                                            items-center
-                                            gap-2
-                                            rounded-full
-                                            px-2
-                                            py-1.5
-                                            text-sm
-                                            text-zinc-400
-                                            transition
-                                            hover:bg-white/5
-                                            hover:text-white
-                                            focus:outline-none
-                                            focus-visible:ring-2
-                                            focus-visible:ring-purple-500/50
-                                        "
-                                    >
-                                        <FiMessageCircle
-                                            className="
-                                                text-lg
-                                                transition
-                                                duration-200
-                                                group-hover:scale-110
-                                            "
-                                        />
-
-                                        <span>
-                                            {memory?.commentCount ?? 0}
-                                        </span>
-                                    </button>
-                                </div>
-
-                                {!isOwnEcho && <VibeSummary memory={memory} className="mt-2" />}
-                            </div>
+                            {/* Who gave vibes, then React and Comment */}
+                            <MemoryActions
+                                memory={memory}
+                                isOwnEcho={isOwnEcho}
+                                onComment={() => navigate(`/memory/${memory.id}#comment-input`)}
+                                onFeed
+                                className="mt-4 border-t border-white/10 pt-3"
+                            />
                         </div>
                     )}
 

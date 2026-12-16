@@ -11,7 +11,10 @@ import {
     getOneTapVibe,
     getVibe,
     getVibeTabs,
-    mapVibeSummaryFromApi
+    mapVibeSelfiesFromApi,
+    mapVibeSummaryFromApi,
+    mapViberFromApi,
+    withVibeSelfie
 } from "./vibes.js";
 import * as serverVibes from "../../server/src/services/vibeRules.js";
 
@@ -49,9 +52,48 @@ describe("vibes", () => {
             vibeCount: 2,
             viewerVibe: "aww",
             vibeCounts: { aww: 2 },
-            recentVibers: [{ id: 1, name: "Ana", username: "ana", avatarUrl: null, vibe: "aww", vibedAt: "t" }]
+            recentVibers: [{ id: 1, name: "Ana", username: "ana", avatarUrl: null, profileAvatarUrl: null, inTheMoment: false, vibe: "aww", vibedAt: "t" }]
         });
         assert.deepEqual(mapVibeSummaryFromApi(undefined), { vibeCount: 0, viewerVibe: null, vibeCounts: {}, recentVibers: [] });
+    });
+});
+
+describe("faces", () => {
+    const apiViber = (fields) => ({ id: 1, name: "Ana", username: "ana", avatar_url: "profile.jpg", vibe: "wow", vibed_at: "t", ...fields });
+
+    it("shows the in-the-moment selfie, else the vibe selfie, else the profile photo", () => {
+        const moment = mapViberFromApi(apiViber({ vibe: "party", face_url: "moment.jpg", in_the_moment: true }));
+        const selfie = mapViberFromApi(apiViber({ face_url: "selfie.jpg", in_the_moment: false }));
+        const profile = mapViberFromApi(apiViber({ face_url: null }));
+
+        assert.equal(moment.avatarUrl, "moment.jpg");
+        assert.equal(moment.inTheMoment, true);
+        assert.equal(selfie.avatarUrl, "selfie.jpg");
+        assert.equal(selfie.inTheMoment, false);
+        assert.equal(profile.avatarUrl, "profile.jpg");
+        assert.equal(profile.profileAvatarUrl, "profile.jpg");
+    });
+
+    it("reads your vibe selfies, keeping regular vibes only", () => {
+        assert.deepEqual(mapVibeSelfiesFromApi([
+            { vibe: "wow", photo_url: "wow.jpg" },
+            { vibe: "party", photo_url: "party.jpg" },
+            { vibe: "nope", photo_url: "x.jpg" },
+            { vibe: "aww", photo_url: null }
+        ]), { wow: "wow.jpg" });
+        assert.deepEqual(mapVibeSelfiesFromApi(undefined), {});
+    });
+
+    it("updates your face after a selfie changes, only for that vibe", () => {
+        const viber = mapViberFromApi(apiViber({ face_url: null }));
+
+        assert.equal(withVibeSelfie(viber, 1, "wow", "new.jpg").avatarUrl, "new.jpg");
+        assert.equal(withVibeSelfie({ ...viber, avatarUrl: "old.jpg" }, "1", "wow", null).avatarUrl, "profile.jpg");
+        assert.equal(withVibeSelfie(viber, 2, "wow", "new.jpg"), viber);
+        assert.equal(withVibeSelfie(viber, 1, "aww", "new.jpg"), viber);
+
+        const moment = mapViberFromApi(apiViber({ vibe: "party", face_url: "moment.jpg", in_the_moment: true }));
+        assert.equal(withVibeSelfie(moment, 1, "party", "new.jpg"), moment);
     });
 });
 

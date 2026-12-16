@@ -56,22 +56,60 @@ export function isVibeId(value) {
     return REGULAR_IDS.has(value) || EXTRA_IDS.has(value);
 }
 
+export function isRegularVibeId(value) {
+    return REGULAR_IDS.has(value);
+}
+
 /**
- * The vibe a reaction asks for, as a regular vibe's ID. Extra vibes need
- * an in-the-moment photo, so on their own they are refused.
+ * The vibe a reaction asks for, as its ID. Without a photo it must be a
+ * regular vibe: extra vibes need an in-the-moment photo. With one
+ * (`hasPhoto`), it must be an extra vibe: regular vibes use the person's
+ * vibe selfie instead.
  */
-export function normalizeVibeInput(value) {
+export function normalizeVibeInput(value, { hasPhoto = false } = {}) {
+    const id = typeof value === "string" ? value.trim() : "";
+
+    if (REGULAR_IDS.has(id)) {
+        if (hasPhoto) {
+            throw statusError(
+                "Snapped selfies go with the extra vibes. Regular vibes use your vibe selfie.",
+                400,
+                "vibe_photo_not_allowed"
+            );
+        }
+
+        return id;
+    }
+
+    if (EXTRA_IDS.has(id)) {
+        if (!hasPhoto) {
+            throw statusError("That vibe needs a snapped selfie.", 400, "vibe_photo_required");
+        }
+
+        return id;
+    }
+
+    throw statusError("Pick one of the vibes.", 400, "invalid_vibe");
+}
+
+/** A vibe selfie's vibe: one of the 8 regular vibes. */
+export function normalizeSelfieVibe(value) {
     const id = typeof value === "string" ? value.trim() : "";
 
     if (REGULAR_IDS.has(id)) {
         return id;
     }
 
-    if (EXTRA_IDS.has(id)) {
-        throw statusError("That vibe needs an in-the-moment photo.", 400, "vibe_photo_required");
-    }
+    throw statusError("Vibe selfies are for the 8 regular vibes.", 400, "invalid_vibe");
+}
 
-    throw statusError("Pick one of the vibes.", 400, "invalid_vibe");
+/** A saved vibe selfie, as the API returns it. */
+export function presentVibeSelfie(row) {
+    return {
+        vibe: row.vibe,
+        photo_url: row.photo_url,
+        updated_at: row.updated_at ?? null
+    };
 }
 
 /** Reads `?vibe=`: null for everyone, else any vibe's ID. */
@@ -117,14 +155,22 @@ export function parseVibesCursor(value) {
     return { vibedAtMs: Number(match[1]), userId: match[2] };
 }
 
-/** A person and their vibe, as the API returns them. */
+/**
+ * A person and their vibe, as the API returns them. `face_url` is the
+ * photo to show for them: the in-the-moment selfie, else their vibe selfie
+ * for that vibe, else null (the app then shows their profile photo).
+ */
 export function presentViber(row) {
+    const momentUrl = row.photo_url ?? null;
+
     return {
         id: row.user_id,
         name: row.user_name,
         username: row.user_username,
         avatar_url: row.user_avatar_url ?? null,
         vibe: row.vibe,
+        face_url: momentUrl ?? row.selfie_url ?? null,
+        in_the_moment: Boolean(momentUrl),
         vibed_at: row.vibed_at ?? null
     };
 }

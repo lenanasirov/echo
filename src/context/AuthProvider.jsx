@@ -3,7 +3,10 @@ import { useState, useEffect, useCallback } from "react";
 import { AuthContext } from "./AuthContext";
 
 import {
+    getVibeSelfies,
     removeProfilePhoto,
+    removeVibeSelfie,
+    saveVibeSelfie,
     updateUser,
     uploadProfilePhoto
 } from "../services/userService";
@@ -51,6 +54,42 @@ export function AuthProvider({ children }) {
 
     const [user, setUser] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
+    // Your vibe selfies, as { [vibe]: photo URL }, for the tray and Edit
+    // Profile. Kept with the user they belong to, so another account never
+    // sees them.
+    const [selfiesState, setSelfiesState] = useState({ userId: null, selfies: {} });
+    const userId = user?.id ?? null;
+    const vibeSelfies = selfiesState.userId === userId ? selfiesState.selfies : {};
+
+    const setVibeSelfies = useCallback((update) => {
+        setSelfiesState((current) => ({
+            ...current,
+            selfies: update(current.selfies)
+        }));
+    }, []);
+
+    useEffect(() => {
+        if (userId === null) {
+            return undefined;
+        }
+
+        let active = true;
+
+        getVibeSelfies()
+            .then((selfies) => {
+                if (active) {
+                    setSelfiesState({ userId, selfies });
+                }
+            })
+            .catch((error) => {
+                // Reactions still work; your profile photo is shown instead.
+                console.error("Failed to load vibe selfies:", error);
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [userId]);
 
     // A change to the shared HttpOnly Echo cookie in another tab does not
     // automatically update this tab's React state or cached Spotify token.
@@ -241,6 +280,55 @@ export function AuthProvider({ children }) {
         setUser((current) => current && { ...current, lastVibe });
     }, []);
 
+    // Saves `photo` as your selfie for `vibe`, or removes it when photo is
+    // null. Returns { success, selfieUrl } or { success: false, message }.
+    const changeVibeSelfie = useCallback(async (vibe, photo) => {
+        try {
+            const selfieUrl = photo ? await saveVibeSelfie(vibe, photo) : null;
+
+            if (!photo) {
+                await removeVibeSelfie(vibe);
+            }
+
+            setVibeSelfies((current) => {
+                const next = { ...current };
+
+                if (selfieUrl) {
+                    next[vibe] = selfieUrl;
+                } else {
+                    delete next[vibe];
+                }
+
+                return next;
+            });
+
+            return { success: true, selfieUrl };
+        } catch (error) {
+            console.error("Failed to change vibe selfie:", error);
+
+            // Already gone (removed in another tab): show it as removed.
+            if (!photo && error.response?.status === 404) {
+                setVibeSelfies((current) => {
+                    const next = { ...current };
+                    delete next[vibe];
+                    return next;
+                });
+
+                return { success: true, selfieUrl: null };
+            }
+
+            return {
+                success: false,
+                message: getProfileErrorMessage(
+                    error,
+                    photo
+                        ? "Couldn't save your selfie. Please try again."
+                        : "Couldn't remove your selfie. Please try again."
+                )
+            };
+        }
+    }, [setVibeSelfies]);
+
     const refreshUser = useCallback(async () => {
         try {
             const response = await getCurrentUser();
@@ -296,6 +384,8 @@ export function AuthProvider({ children }) {
                 changeProfilePhoto,
                 applyStreak,
                 rememberLastVibe,
+                vibeSelfies,
+                changeVibeSelfie,
                 refreshUser,
                 logout
             }}
