@@ -1,43 +1,52 @@
 import { Router } from "express";
 
-import { 
-    getMemories, 
-    getMemory,
-    postMemory,
-    patchMemory,
-    removeMemory,
-    putVibe,
-    deleteVibe,
-    getVibes,
-    getComments,
-    postComment,
-    patchComment,
-    deleteComment
-} from "../controllers/memoryController.js";
-
-import { authenticate } from "../middleware/authMiddleware.js";
-
+import * as defaultHandlers from "../controllers/memoryController.js";
+import { authenticate as defaultAuthenticate } from "../middleware/authMiddleware.js";
 import { uploadMemoryImage, uploadVibePhoto } from "../middleware/uploadMiddleware.js";
 
-const router = Router();
+/**
+ * The memory routes. `handlers` replaces any of the controller's handlers
+ * and `authenticate` the session check, so tests can run the routes over
+ * fakes.
+ */
+export function createMemoryRouter({ handlers = {}, authenticate = defaultAuthenticate } = {}) {
+    const {
+        getMemories,
+        getMemory,
+        postMemory,
+        patchMemory,
+        removeMemory,
+        putVibe,
+        deleteVibe,
+        getVibes,
+        getComments,
+        postComment,
+        patchComment,
+        deleteComment
+    } = { ...defaultHandlers, ...handlers };
 
-// Every memory route requires a signed-in viewer: the backend decides
-// which memories, and which parts of them, the viewer may see.
-router.get("/", authenticate, getMemories);
-router.get("/:memoryId", authenticate, getMemory);
-router.post("/", authenticate, uploadMemoryImage, postMemory);
-router.patch("/:memoryId", authenticate, uploadMemoryImage, patchMemory);
-router.delete("/:memoryId", authenticate, removeMemory);
+    const router = Router();
 
-// JSON for a regular vibe; multipart with an in-the-moment photo for an
-// extra vibe.
-router.put("/:memoryId/vibe", authenticate, uploadVibePhoto, putVibe);
-router.delete("/:memoryId/vibe", authenticate, deleteVibe);
-router.get("/:memoryId/vibes", authenticate, getVibes);
+    // Every memory route requires a signed-in viewer: the backend decides
+    // which memories, and which parts of them, the viewer may see.
+    router.get("/", authenticate, getMemories);
+    router.get("/:memoryId", authenticate, getMemory);
+    router.post("/", authenticate, uploadMemoryImage, postMemory);
+    router.patch("/:memoryId", authenticate, uploadMemoryImage, patchMemory);
+    router.delete("/:memoryId", authenticate, removeMemory);
 
-router.get("/:memoryId/comments", authenticate, getComments);
-router.post("/:memoryId/comments", authenticate, postComment);
-router.patch("/:memoryId/comments/:commentId", authenticate, patchComment);
-router.delete("/:memoryId/comments/:commentId", authenticate, deleteComment);
+    // JSON for a regular vibe; multipart with an in-the-moment photo for an
+    // extra vibe.
+    router.put("/:memoryId/vibe", authenticate, uploadVibePhoto, putVibe);
+    router.delete("/:memoryId/vibe", authenticate, deleteVibe);
+    router.get("/:memoryId/vibes", authenticate, getVibes);
 
-export default router;
+    router.get("/:memoryId/comments", authenticate, getComments);
+    router.post("/:memoryId/comments", authenticate, postComment);
+    router.patch("/:memoryId/comments/:commentId", authenticate, patchComment);
+    router.delete("/:memoryId/comments/:commentId", authenticate, deleteComment);
+
+    return router;
+}
+
+export default createMemoryRouter();
