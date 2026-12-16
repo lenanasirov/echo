@@ -228,7 +228,10 @@ Echo uses Node's built-in test runner. No extra test framework is required.
 | `npm test`            | Frontend tests in `src/**/*.test.js`    |
 | `npm run test:server` | Backend tests in `server/src/**/*.test.js` |
 | `npm run test:all`    | Both suites                             |
+| `npm run test:server:migrations` | Migration `011` on a real MySQL server (see below) |
 | `npm run lint`        | ESLint                                  |
+
+The migration test creates a throwaway database, loads the schema as it was before migration `011`, adds sample users, Echoes and likes, runs the migration and checks that every like from a friend became a 🥰 Love it vibe at the time it was liked, with counts unchanged except likes on your own Echo. It then drops the database. Your own database is not touched, but the `DB_USER` in `server/.env` must be allowed to create and drop databases, so this test is not part of `test:all`.
 
 Tests focus on the logic where mistakes are most costly:
 

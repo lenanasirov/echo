@@ -10,6 +10,7 @@
     "test": "node --test \"src/**/*.test.js\"",
     "test:server": "npm --prefix server test",
     "test:all": "npm test && npm run test:server",
+    "test:server:migrations": "npm --prefix server run test:migrations",
     "preview": "vite preview"
   },
   "dependencies": {
