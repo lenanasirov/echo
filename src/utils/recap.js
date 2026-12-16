@@ -3,6 +3,8 @@
 // this only decides which cards have something to show and how to word it.
 
 import { getMood } from "./moods.js";
+import { pluralize } from "./stats.js";
+import { getVibe } from "./vibes.js";
 
 const MONTH_NAMES = [
     "January", "February", "March", "April", "May", "June",
@@ -53,6 +55,33 @@ export function describePartOfDay(part) {
 /** A whole-number percentage, or 0 without a total. */
 export function percentOf(count, total) {
     return total > 0 ? Math.round((count / total) * 100) : 0;
+}
+
+/**
+ * The words for the top-vibe card: the vibe ({ emoji, label, ... }) and
+ * how much of the year's vibes it was, e.g. "14 times: 40% of the vibes
+ * your Echoes got". Null for an unknown vibe.
+ */
+export function describeTopVibe({ vibe: vibeId, count, total } = {}) {
+    const vibe = getVibe(vibeId);
+
+    if (!vibe) {
+        return null;
+    }
+
+    if (count >= total) {
+        return {
+            vibe,
+            text: total === 1
+                ? "The one vibe your Echoes got"
+                : `Every one of the ${total} vibes your Echoes got`
+        };
+    }
+
+    return {
+        vibe,
+        text: `${pluralize(count, "time")}: ${percentOf(count, total)}% of the vibes your Echoes got`
+    };
 }
 
 /**
@@ -183,8 +212,12 @@ export function buildRecapCards(recap) {
         });
     }
 
-    if (recap.mostLikedMemory) {
-        cards.push({ id: "most-loved", memory: recap.mostLikedMemory });
+    if (recap.biggestAuraMemory) {
+        cards.push({ id: "biggest-aura", memory: recap.biggestAuraMemory });
+    }
+
+    if (recap.topVibe && getVibe(recap.topVibe.vibe)) {
+        cards.push({ id: "top-vibe", ...recap.topVibe });
     }
 
     cards.push({

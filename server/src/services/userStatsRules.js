@@ -5,6 +5,7 @@
 // same as cycle end times.
 
 import { toMoodId } from "./moodRules.js";
+import { EXTRA_VIBES, VIBES } from "./vibeRules.js";
 
 export const TOP_LIMIT = 5;
 
@@ -115,10 +116,33 @@ export function getMoods(memories) {
 export function getTotals(memories) {
     return {
         memories: memories.length,
-        likesReceived: memories.reduce((sum, memory) => sum + (Number(memory.like_count) || 0), 0),
+        vibesReceived: memories.reduce((sum, memory) => sum + (Number(memory.vibe_count) || 0), 0),
         commentsReceived: memories.reduce((sum, memory) => sum + (Number(memory.comment_count) || 0), 0),
         cyclesPosted: new Set(memories.map((memory) => String(memory.cycle_id))).size
     };
+}
+
+// Vibes in tray order: regular first, then extra. Ties are listed in it.
+const VIBE_ORDER = new Map([...VIBES, ...EXTRA_VIBES].map((vibe, index) => [vibe.id, index]));
+
+/**
+ * Every vibe friends gave the memories, most given first (ties in tray
+ * order), as [{ vibe, count }]. Unknown vibe IDs are left out.
+ */
+export function getVibesReceived(memories) {
+    const totals = new Map();
+
+    memories.forEach((memory) => {
+        Object.entries(memory.vibe_counts ?? {}).forEach(([vibe, count]) => {
+            if (VIBE_ORDER.has(vibe) && Number(count) > 0) {
+                totals.set(vibe, (totals.get(vibe) ?? 0) + Number(count));
+            }
+        });
+    });
+
+    return [...totals.entries()]
+        .map(([vibe, count]) => ({ vibe, count }))
+        .sort((a, b) => b.count - a.count || VIBE_ORDER.get(a.vibe) - VIBE_ORDER.get(b.vibe));
 }
 
 /**
@@ -253,6 +277,7 @@ export function calculateStats(allMemories, { year = null } = {}) {
         topSongs: getTopSongs(memories),
         topArtists: getTopArtists(memories),
         moods: getMoods(memories),
+        vibesReceived: getVibesReceived(memories),
         activity: {
             byMonth: getMonthlyActivity(memories, year),
             byHour: getHourlyActivity(memories)

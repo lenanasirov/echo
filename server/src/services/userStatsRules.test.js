@@ -13,8 +13,10 @@ import {
     getSongKey,
     getTopArtists,
     getTopSongs,
-    getTotals
+    getTotals,
+    getVibesReceived
 } from "./userStatsRules.js";
+import { attachVibeCounts } from "./userStatsRepository.js";
 
 // Dates are built in local time, so the tests pass in any time zone.
 let nextId = 1;
@@ -31,7 +33,8 @@ function memory(fields = {}) {
         song_artist: null,
         song_album_art_url: null,
         mood: null,
-        like_count: 0,
+        vibe_count: 0,
+        vibe_counts: {},
         comment_count: 0,
         ...fields
     };
@@ -161,16 +164,16 @@ describe("getMoods", () => {
 });
 
 describe("getTotals", () => {
-    it("counts memories, likes, comments and distinct cycles, including memories without a song", () => {
+    it("counts memories, vibes, comments and distinct cycles, including memories without a song", () => {
         const memories = [
-            memory({ cycle_id: "cycle-1", like_count: 2, comment_count: 1 }),
-            memory({ cycle_id: "cycle-1", like_count: 1 }),
+            memory({ cycle_id: "cycle-1", vibe_count: 2, comment_count: 1 }),
+            memory({ cycle_id: "cycle-1", vibe_count: 1 }),
             memory({ cycle_id: "cycle-2", comment_count: "3" })
         ];
 
         assert.deepEqual(getTotals(memories), {
             memories: 3,
-            likesReceived: 3,
+            vibesReceived: 3,
             commentsReceived: 4,
             cyclesPosted: 2
         });
@@ -179,7 +182,7 @@ describe("getTotals", () => {
     it("is all zeros without memories", () => {
         assert.deepEqual(getTotals([]), {
             memories: 0,
-            likesReceived: 0,
+            vibesReceived: 0,
             commentsReceived: 0,
             cyclesPosted: 0
         });
@@ -306,8 +309,8 @@ describe("years", () => {
 describe("calculateStats", () => {
     it("limits every statistic to the chosen year but lists all years", () => {
         const memories = [
-            memory({ created_at: new Date(2025, 5, 1, 12), cycle_id: "old", song_title: "Old", mood: "💙 Calm", like_count: 5 }),
-            memory({ created_at: new Date(2026, 5, 1, 12), cycle_id: "new", song_title: "New", mood: "😊 Happy", like_count: 1 })
+            memory({ created_at: new Date(2025, 5, 1, 12), cycle_id: "old", song_title: "Old", mood: "💙 Calm", vibe_count: 5, vibe_counts: { wow: 5 } }),
+            memory({ created_at: new Date(2026, 5, 1, 12), cycle_id: "new", song_title: "New", mood: "😊 Happy", vibe_count: 1, vibe_counts: { love: 1 } })
         ];
 
         const stats = calculateStats(memories, { year: 2026 });
@@ -315,7 +318,8 @@ describe("calculateStats", () => {
         assert.equal(stats.year, 2026);
         assert.deepEqual(stats.availableYears, [2026, 2025]);
         assert.equal(stats.totals.memories, 1);
-        assert.equal(stats.totals.likesReceived, 1);
+        assert.equal(stats.totals.vibesReceived, 1);
+        assert.deepEqual(stats.vibesReceived, [{ vibe: "love", count: 1 }]);
         assert.deepEqual(stats.topSongs.map(({ title }) => title), ["New"]);
         assert.deepEqual(stats.moods, [{ mood: "happy", count: 1 }]);
         assert.equal(stats.activity.byMonth.length, 12);
@@ -326,16 +330,54 @@ describe("calculateStats", () => {
         assert.deepEqual(calculateStats([]), {
             year: null,
             availableYears: [],
-            totals: { memories: 0, likesReceived: 0, commentsReceived: 0, cyclesPosted: 0 },
+            totals: { memories: 0, vibesReceived: 0, commentsReceived: 0, cyclesPosted: 0 },
             longestStreak: 0,
             topSongs: [],
             topArtists: [],
             moods: [],
+            vibesReceived: [],
             activity: {
                 byMonth: [],
                 byHour: Array.from({ length: 24 }, (_, hour) => ({ hour, count: 0 }))
             },
             averageMinutesToFirstPost: null
         });
+    });
+});
+
+describe("getVibesReceived", () => {
+    it("adds up each vibe across memories, most given first, ties in tray order", () => {
+        const received = getVibesReceived([
+            memory({ vibe_counts: { wow: 1, love: 2 } }),
+            memory({ vibe_counts: { wow: 1, omg: "3" } }),
+            memory({ vibe_counts: { nope: 9, dying: 0 } })
+        ]);
+
+        assert.deepEqual(received, [
+            { vibe: "omg", count: 3 },
+            { vibe: "love", count: 2 },
+            { vibe: "wow", count: 2 }
+        ]);
+    });
+
+    it("is empty without vibes", () => {
+        assert.deepEqual(getVibesReceived([memory(), memory({ vibe_counts: undefined })]), []);
+    });
+});
+
+describe("attachVibeCounts", () => {
+    it("gives each memory its vibe counts, and {} without vibes", () => {
+        const memories = attachVibeCounts(
+            [{ id: 1 }, { id: "2" }],
+            [
+                { memory_id: "1", vibe: "love", count: "2" },
+                { memory_id: 1, vibe: "wow", count: 1 }
+            ]
+        );
+
+        assert.deepEqual(memories, [
+            { id: 1, vibe_counts: { love: 2, wow: 1 } },
+            { id: "2", vibe_counts: {} }
+        ]);
     });
 });

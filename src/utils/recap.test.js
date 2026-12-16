@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
     buildRecapCards,
     describePartOfDay,
+    describeTopVibe,
     getFeedBannerKey,
     resetFeedBannerReveal,
     getFeedBannerState,
@@ -25,7 +26,8 @@ function song(fields = {}) {
         spotifyTrackId: null,
         mood: null,
         imageUrl: null,
-        likes: 0,
+        vibes: 0,
+        vibeCounts: {},
         ...fields
     };
 }
@@ -34,7 +36,7 @@ function recap(fields = {}) {
     return {
         year: 2026,
         isComplete: false,
-        totals: { memories: 3, likesReceived: 1, commentsReceived: 0, cyclesPosted: 3 },
+        totals: { memories: 3, vibesReceived: 1, commentsReceived: 0, cyclesPosted: 3 },
         longestStreak: 2,
         topSong: { title: "Top", artist: "A", albumArtUrl: null, spotifyTrackId: "t", count: 2 },
         topArtist: { artist: "A", count: 2 },
@@ -47,7 +49,8 @@ function recap(fields = {}) {
         })),
         partsOfDay: [],
         topPartOfDay: { part: "evening", count: 2 },
-        mostLikedMemory: song({ likes: 1 }),
+        biggestAuraMemory: song({ vibes: 1, vibeCounts: { love: 1 } }),
+        topVibe: { vibe: "love", count: 1, total: 1 },
         ...fields
     };
 }
@@ -62,7 +65,8 @@ describe("buildRecapCards", () => {
             "top-song",
             "moods",
             "part-of-day",
-            "most-loved",
+            "biggest-aura",
+            "top-vibe",
             "closing"
         ]);
     });
@@ -75,18 +79,26 @@ describe("buildRecapCards", () => {
             lastMemory: song({ title: null })
         })).map(({ id }) => id);
 
-        assert.deepEqual(ids, ["intro", "numbers", "moods", "part-of-day", "most-loved", "closing"]);
+        assert.deepEqual(ids, ["intro", "numbers", "moods", "part-of-day", "biggest-aura", "top-vibe", "closing"]);
         assert.equal(buildRecapCards(recap({ lastMemory: song({ title: null }) })).at(-1).lastMemory, null);
     });
 
-    it("skips the mood and most-loved cards without moods or likes", () => {
+    it("skips the mood and vibe cards without moods or vibes", () => {
         const ids = buildRecapCards(recap({
             moodByMonth: recap().moodByMonth.map((month) => ({ ...month, mood: null, count: 0 })),
-            mostLikedMemory: null
+            biggestAuraMemory: null,
+            topVibe: null
         })).map(({ id }) => id);
 
         assert.ok(!ids.includes("moods"));
-        assert.ok(!ids.includes("most-loved"));
+        assert.ok(!ids.includes("biggest-aura"));
+        assert.ok(!ids.includes("top-vibe"));
+    });
+
+    it("skips the top-vibe card for a vibe the app doesn't know", () => {
+        const ids = buildRecapCards(recap({ topVibe: { vibe: "nope", count: 2, total: 2 } })).map(({ id }) => id);
+
+        assert.ok(!ids.includes("top-vibe"));
     });
 
     it("has no cards for a year without memories", () => {
@@ -179,7 +191,7 @@ describe("getRecapImageUrls", () => {
         const cards = buildRecapCards(recap({
             firstMemory: song({ title: "First", albumArtUrl: "a.jpg" }),
             topSong: { title: "Top", artist: "A", albumArtUrl: "a.jpg", spotifyTrackId: "t", count: 2 },
-            mostLikedMemory: song({ likes: 1, imageUrl: "photo.jpg", albumArtUrl: "b.jpg" })
+            biggestAuraMemory: song({ vibes: 1, imageUrl: "photo.jpg", albumArtUrl: "b.jpg" })
         }));
 
         assert.deepEqual(getRecapImageUrls(cards), ["a.jpg", "photo.jpg", "b.jpg"]);
@@ -217,5 +229,24 @@ describe("formatting", () => {
     it("rounds percentages and handles no total", () => {
         assert.equal(percentOf(9, 14), 64);
         assert.equal(percentOf(1, 0), 0);
+    });
+});
+
+describe("describeTopVibe", () => {
+    it("says how much of the year's vibes it was", () => {
+        const described = describeTopVibe({ vibe: "dying", count: 14, total: 35 });
+
+        assert.equal(described.vibe.emoji, "😂");
+        assert.equal(described.text, "14 times: 40% of the vibes your Echoes got");
+    });
+
+    it("words it when it was every vibe, or the only one", () => {
+        assert.equal(describeTopVibe({ vibe: "wow", count: 3, total: 3 }).text, "Every one of the 3 vibes your Echoes got");
+        assert.equal(describeTopVibe({ vibe: "wow", count: 1, total: 1 }).text, "The one vibe your Echoes got");
+    });
+
+    it("is null for an unknown vibe", () => {
+        assert.equal(describeTopVibe({ vibe: "nope", count: 1, total: 1 }), null);
+        assert.equal(describeTopVibe(), null);
     });
 });

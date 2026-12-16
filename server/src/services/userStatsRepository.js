@@ -1,9 +1,28 @@
 // MySQL queries for a user's statistics.
 
+/**
+ * Each memory row with `vibe_counts` ({ vibeId: count }) from rows of
+ * { memory_id, vibe, count }. A memory without vibes gets {}.
+ */
+export function attachVibeCounts(memories, vibeRows) {
+    const byMemory = new Map();
+
+    vibeRows.forEach((row) => {
+        const key = String(row.memory_id);
+        const counts = byMemory.get(key) ?? {};
+
+        counts[row.vibe] = Number(row.count) || 0;
+        byMemory.set(key, counts);
+    });
+
+    return memories.map((memory) => ({ ...memory, vibe_counts: byMemory.get(String(memory.id)) ?? {} }));
+}
+
 export function createUserStatsRepository({ query }) {
     return {
         /**
-         * The user's memories, oldest first, with their cycle and counts.
+         * The user's memories, oldest first, with their cycle, counts, and
+         * `vibe_counts`: how many of each vibe the memory got, by vibe ID.
          * Used by both the statistics and the recap.
          */
         async findMemories(userId) {
@@ -21,12 +40,11 @@ export function createUserStatsRepository({ query }) {
                     m.image_url,
                     c.started_at AS cycle_started_at,
                     c.previous_cycle_id AS cycle_previous_cycle_id,
-                    -- Vibes took the place of likes (issue #55).
                     (
                         SELECT COUNT(*)
                         FROM memory_vibes v
                         WHERE v.memory_id = m.id
-                    ) AS like_count,
+                    ) AS vibe_count,
                     (
                         SELECT COUNT(*)
                         FROM memory_comments mc
@@ -40,7 +58,21 @@ export function createUserStatsRepository({ query }) {
                 [userId]
             );
 
-            return rows;
+            const [vibeRows] = await query(
+                `
+                SELECT
+                    v.memory_id,
+                    v.vibe,
+                    COUNT(*) AS count
+                FROM memory_vibes v
+                JOIN memories m ON m.id = v.memory_id
+                WHERE m.user_id = ?
+                GROUP BY v.memory_id, v.vibe
+                `,
+                [userId]
+            );
+
+            return attachVibeCounts(rows, vibeRows);
         },
 
         async findStreak(userId) {

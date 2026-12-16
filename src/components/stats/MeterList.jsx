@@ -5,9 +5,11 @@ import { pluralize } from "../../utils/stats";
  * baseline so the rows compare at a glance. The count is always printed,
  * so nothing depends on reading the bar.
  *
- * items: [{ key, name, detail, leading, count }]
+ * items: [{ key, name, detail, leading, count, color }]; `color` paints
+ * that row's bar (purple otherwise). `unit` names what is counted, for
+ * screen readers: [singular, plural], Echoes by default.
  */
-function MeterList({ title, items, emptyText }) {
+function MeterList({ title, items, emptyText, unit = ["Echo", "Echoes"] }) {
     if (items.length === 0) {
         return <p className="py-6 text-center text-sm text-zinc-500">{emptyText}</p>;
     }
@@ -20,7 +22,7 @@ function MeterList({ title, items, emptyText }) {
                 <li
                     key={item.key}
                     className="flex items-center gap-3"
-                    aria-label={`${item.name}${item.detail ? `, ${item.detail}` : ""}: ${pluralize(item.count, "Echo", "Echoes")}`}
+                    aria-label={`${item.name}${item.detail ? `, ${item.detail}` : ""}: ${pluralize(item.count, unit[0], unit[1])}`}
                 >
                     {item.leading}
 
@@ -43,7 +45,7 @@ function MeterList({ title, items, emptyText }) {
                         <div className="mt-1.5 h-1.5 rounded-full bg-white/5">
                             <div
                                 className="h-full rounded-full bg-purple-500"
-                                style={{ width: `${(item.count / max) * 100}%` }}
+                                style={{ width: `${(item.count / max) * 100}%`, backgroundColor: item.color }}
                             />
                         </div>
                     </div>
