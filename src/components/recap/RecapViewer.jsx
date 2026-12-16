@@ -153,9 +153,10 @@ function RecapViewer({ cards, year, onClose }) {
                 </div>
             </div>
 
-            {/* Card */}
+            {/* Card. On a short screen a tall card scrolls here instead of
+                running into the buttons below. */}
             <div
-                className="relative z-0 flex flex-1 cursor-pointer touch-pan-y select-none items-center justify-center px-6"
+                className="relative z-0 flex min-h-0 flex-1 cursor-pointer touch-pan-y select-none overflow-y-auto px-6 py-4"
                 onPointerDown={handlePointerDown}
                 onPointerUp={handlePointerUp}
                 onPointerCancel={() => {
@@ -171,7 +172,9 @@ function RecapViewer({ cards, year, onClose }) {
                         animate="center"
                         exit="exit"
                         transition={{ duration: reduceMotion ? 0.2 : 0.35, ease: "easeOut" }}
-                        className="w-full max-w-md text-center"
+                        // Auto margins centre the card, and keep its top
+                        // reachable when it's taller than the space.
+                        className="m-auto w-full max-w-md text-center"
                         aria-roledescription="card"
                         aria-label={`${index + 1} of ${cards.length}`}
                     >
@@ -181,7 +184,7 @@ function RecapViewer({ cards, year, onClose }) {
             </div>
 
             {/* Buttons for keyboard and screen reader users */}
-            <div className="relative z-10 flex justify-center gap-4 pb-6">
+            <div className="relative z-10 flex justify-center gap-4 pb-6 pt-3">
                 <button
                     type="button"
                     onClick={previous}

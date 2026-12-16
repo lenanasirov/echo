@@ -6,6 +6,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { useRecaps } from "../../hooks/useRecaps";
 import { formatMood } from "../../utils/moods";
 import { getRecapYear } from "../../utils/recap";
+import { getVibe } from "../../utils/vibes";
 import RecordDisc from "../recap/RecordDisc";
 import ColumnChart from "./ColumnChart";
 import MeterList from "./MeterList";
@@ -213,7 +214,7 @@ function StatsSection({ statsState }) {
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     <StatTile label="Echoes" value={stats.totals.memories} />
                     <StatTile label="Days you posted" value={stats.totals.cyclesPosted} />
-                    <StatTile label="Likes received" value={stats.totals.likesReceived} />
+                    <StatTile label="Vibes received" value={stats.totals.vibesReceived} />
                     <StatTile label="Comments received" value={stats.totals.commentsReceived} />
                     <StatTile
                         label="Longest streak"
@@ -255,17 +256,36 @@ function StatsSection({ statsState }) {
                     </Card>
                 </div>
 
-                <Card title="Moods" subtitle={period}>
-                    <MeterList
-                        title="Moods"
-                        emptyText="No moods yet."
-                        items={stats.moods.map((mood) => ({
-                            key: mood.mood,
-                            name: formatMood(mood.mood),
-                            count: mood.count
-                        }))}
-                    />
-                </Card>
+                <div className="grid gap-4 md:grid-cols-2">
+                    <Card title="Moods" subtitle={period}>
+                        <MeterList
+                            title="Moods"
+                            emptyText="No moods yet."
+                            items={stats.moods.map((mood) => ({
+                                key: mood.mood,
+                                name: formatMood(mood.mood),
+                                count: mood.count
+                            }))}
+                        />
+                    </Card>
+
+                    <Card title="Vibes you received" subtitle={period}>
+                        <MeterList
+                            title="Vibes you received"
+                            emptyText="No vibes yet."
+                            unit={["vibe", "vibes"]}
+                            items={(stats.vibesReceived ?? [])
+                                .map(({ vibe: vibeId, count }) => ({ vibe: getVibe(vibeId), count }))
+                                .filter(({ vibe }) => vibe)
+                                .map(({ vibe, count }) => ({
+                                    key: vibe.id,
+                                    name: `${vibe.emoji} ${vibe.label}`,
+                                    count,
+                                    color: vibe.color
+                                }))}
+                        />
+                    </Card>
+                </div>
 
                 <div className="grid gap-4 md:grid-cols-2">
                     <Card title="Echoes per month" subtitle={period}>

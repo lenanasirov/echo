@@ -326,7 +326,7 @@ function NotificationList({ onNavigate }) {
                 </div>
                 <p className="mt-4 font-semibold text-white">No notifications yet</p>
                 <p className="mt-1 max-w-xs text-sm text-zinc-400 text-pretty">
-                    Friend requests, likes, comments and your friends' new Echoes will show up here.
+                    Friend requests, vibes, comments and your friends' new Echoes will show up here.
                 </p>
             </div>
         );

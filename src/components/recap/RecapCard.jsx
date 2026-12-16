@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
 import { FiMusic } from "react-icons/fi";
 
+import VibeAura from "../memory/VibeAura";
 import {
     describePartOfDay,
+    describeTopVibe,
     formatDayMonth,
     formatMonthName,
     percentOf,
@@ -10,6 +12,7 @@ import {
 } from "../../utils/recap";
 import { formatMood } from "../../utils/moods";
 import { pluralize } from "../../utils/stats";
+import { getVibeTabs } from "../../utils/vibes";
 
 const PART_OF_DAY_EMOJI = {
     morning: "🌅",
@@ -38,7 +41,9 @@ function Supporting({ children }) {
     return <p className="mt-3 text-base text-zinc-300">{children}</p>;
 }
 
-function Artwork({ url, label, size = "h-56 w-56" }) {
+// On short screens (under 900px tall) pictures shrink, so a card still
+// fits above the buttons.
+function Artwork({ url, label, size = "h-56 w-56 [@media(max-height:900px)]:h-40 [@media(max-height:900px)]:w-40" }) {
     if (!url) {
         return (
             <div className={`${size} flex items-center justify-center rounded-3xl bg-white/5 text-5xl text-zinc-500`}>
@@ -191,19 +196,23 @@ function RecapCard({ card, onClose, onRestart }) {
             );
         }
 
-        case "most-loved": {
+        case "biggest-aura": {
             const { memory } = card;
             const picture = memory.imageUrl || memory.albumArtUrl;
+            const topVibes = getVibeTabs(memory.vibeCounts).slice(0, 3);
 
             return (
                 <>
-                    <Eyebrow>Your most-loved Echo</Eyebrow>
+                    <Eyebrow>Your Echo with the biggest aura</Eyebrow>
                     <div className="mt-8 flex justify-center">
-                        <Artwork
-                            url={picture}
-                            label={memory.imageUrl ? "Your most-loved Echo" : `Album art for ${memory.title ?? "the song"}`}
-                            size="h-64 w-64"
-                        />
+                        {/* Glowing with the vibes it got, as in the Feed */}
+                        <VibeAura memory={{ vibeCount: memory.vibes, vibeCounts: memory.vibeCounts }}>
+                            <Artwork
+                                url={picture}
+                                label={memory.imageUrl ? "Your Echo with the biggest aura" : `Album art for ${memory.title ?? "the song"}`}
+                                size="h-64 w-64 [@media(max-height:900px)]:h-44 [@media(max-height:900px)]:w-44"
+                            />
+                        </VibeAura>
                     </div>
                     {memory.title && (
                         <p className="mt-6 text-xl font-bold text-white">
@@ -212,7 +221,15 @@ function RecapCard({ card, onClose, onRestart }) {
                         </p>
                     )}
                     <Supporting>
-                        {pluralize(memory.likes, "like")} · {formatDayMonth(memory.createdAt)}
+                        {topVibes.length > 0 && (
+                            <>
+                                <span aria-hidden="true">{topVibes.map(({ vibe }) => vibe.emoji).join(" ")} </span>
+                                <span className="sr-only">
+                                    {topVibes.map(({ vibe, count }) => `${count} ${vibe.label}`).join(", ")}.{" "}
+                                </span>
+                            </>
+                        )}
+                        {pluralize(memory.vibes, "vibe")} · {formatDayMonth(memory.createdAt)}
                     </Supporting>
                     <Link
                         to={`/memory/${memory.id}`}
@@ -220,6 +237,19 @@ function RecapCard({ card, onClose, onRestart }) {
                     >
                         Open Echo
                     </Link>
+                </>
+            );
+        }
+
+        case "top-vibe": {
+            const described = describeTopVibe(card);
+
+            return (
+                <>
+                    <Eyebrow>The vibe your friends gave you most</Eyebrow>
+                    <p className="mt-8 text-8xl leading-none" aria-hidden="true">{described.vibe.emoji}</p>
+                    <Headline>{described.vibe.label}</Headline>
+                    <Supporting>{described.text}</Supporting>
                 </>
             );
         }

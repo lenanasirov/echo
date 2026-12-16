@@ -4,11 +4,12 @@ import { describe, it } from "node:test";
 import {
     calculateRecap,
     getMoodByMonth,
-    getMostLikedMemory,
+    getBiggestAuraMemory,
     getPartOfDay,
     getPartsOfDay,
     getRecapRelease,
     listRecaps,
+    getTopVibeReceived,
     presentRecapMemory
 } from "./recapRules.js";
 
@@ -28,7 +29,8 @@ function memory(fields = {}) {
         song_album_art_url: null,
         mood: null,
         image_url: null,
-        like_count: 0,
+        vibe_count: 0,
+        vibe_counts: {},
         comment_count: 0,
         ...fields
     };
@@ -153,25 +155,46 @@ describe("getMoodByMonth", () => {
     });
 });
 
-describe("getMostLikedMemory", () => {
-    it("picks the memory with the most likes, ties going to the most recent", () => {
+describe("getBiggestAuraMemory", () => {
+    it("picks the memory with the most vibes, ties going to the most recent", () => {
         const memories = [
-            memory({ id: 10, like_count: 3 }),
-            memory({ id: 11, like_count: 5, image_url: "a.jpg" }),
-            memory({ id: 12, like_count: 5, image_url: null, song_title: "Tied" })
+            memory({ id: 10, vibe_count: 3, vibe_counts: { love: 3 } }),
+            memory({ id: 11, vibe_count: 5, vibe_counts: { dying: 5 }, image_url: "a.jpg" }),
+            memory({ id: 12, vibe_count: 5, vibe_counts: { wow: 2, dying: 3 }, image_url: null, song_title: "Tied" })
         ];
 
-        const best = getMostLikedMemory(memories);
+        const best = getBiggestAuraMemory(memories);
 
         assert.equal(best.id, 12);
-        assert.equal(best.likes, 5);
+        assert.equal(best.vibes, 5);
+        assert.deepEqual(best.vibeCounts, { dying: 3, wow: 2 });
         assert.equal(best.imageUrl, null);
         assert.equal(best.title, "Tied");
     });
 
-    it("is null when no memory has a like", () => {
-        assert.equal(getMostLikedMemory([memory(), memory({ like_count: "0" })]), null);
-        assert.equal(getMostLikedMemory([]), null);
+    it("is null when no memory has a vibe", () => {
+        assert.equal(getBiggestAuraMemory([memory(), memory({ vibe_count: "0" })]), null);
+        assert.equal(getBiggestAuraMemory([]), null);
+    });
+});
+
+describe("getTopVibeReceived", () => {
+    it("is the vibe given most across all memories, with the total", () => {
+        const top = getTopVibeReceived([
+            memory({ vibe_counts: { dying: 2, wow: 1 } }),
+            memory({ vibe_counts: { wow: 2, omg: 1 } })
+        ]);
+
+        assert.deepEqual(top, { vibe: "wow", count: 3, total: 6 });
+    });
+
+    it("breaks ties in tray order", () => {
+        assert.equal(getTopVibeReceived([memory({ vibe_counts: { "spill-it": 2, love: 2 } })]).vibe, "love");
+    });
+
+    it("is null without vibes", () => {
+        assert.equal(getTopVibeReceived([memory()]), null);
+        assert.equal(getTopVibeReceived([]), null);
     });
 });
 
@@ -186,7 +209,8 @@ describe("presentRecapMemory", () => {
             song_album_art_url: "art.jpg",
             mood: "💙 Calm",
             image_url: "photo.jpg",
-            like_count: "2",
+            vibe_count: "2",
+            vibe_counts: { love: 1, dying: 1, unknown: 4 },
             comment_count: 4
         }));
 
@@ -199,7 +223,8 @@ describe("presentRecapMemory", () => {
             spotifyTrackId: "abc",
             mood: "calm",
             imageUrl: "photo.jpg",
-            likes: 2
+            vibes: 2,
+            vibeCounts: { love: 1, dying: 1 }
         });
     });
 
@@ -210,9 +235,9 @@ describe("presentRecapMemory", () => {
 
 describe("calculateRecap", () => {
     const memories = [
-        memory({ created_at: new Date(2025, 11, 31, 23), song_title: "Last year", like_count: 9 }),
+        memory({ created_at: new Date(2025, 11, 31, 23), song_title: "Last year", vibe_count: 9, vibe_counts: { wow: 9 } }),
         memory({ created_at: at(0, 1, 9), song_title: "First", spotify_track_id: "a", song_artist: "A", mood: "😊 Happy" }),
-        memory({ created_at: at(5, 1, 19), song_title: "First", spotify_track_id: "a", song_artist: "A", like_count: 2 }),
+        memory({ created_at: at(5, 1, 19), song_title: "First", spotify_track_id: "a", song_artist: "A", vibe_count: 2, vibe_counts: { dying: 2 } }),
         memory({ created_at: at(11, 31, 23, 30), song_title: "Last", song_artist: "B" }),
         memory({ created_at: new Date(2027, 0, 1, 0, 30), song_title: "Next year" })
     ];
@@ -226,7 +251,8 @@ describe("calculateRecap", () => {
         assert.equal(recap.lastMemory.title, "Last");
         assert.deepEqual(recap.topSong, { title: "First", artist: "A", albumArtUrl: null, spotifyTrackId: "a", count: 2 });
         assert.deepEqual(recap.topArtist, { artist: "A", count: 2 });
-        assert.equal(recap.mostLikedMemory.likes, 2);
+        assert.equal(recap.biggestAuraMemory.vibes, 2);
+        assert.deepEqual(recap.topVibe, { vibe: "dying", count: 2, total: 2 });
         assert.equal(recap.moodByMonth[0].mood, "happy");
         assert.equal(recap.partsOfDay.length, 4);
         assert.deepEqual(recap.topPartOfDay, { part: "night", count: 1 });
@@ -247,7 +273,8 @@ describe("calculateRecap", () => {
         assert.equal(recap.topArtist, null);
         assert.equal(recap.firstMemory, null);
         assert.equal(recap.lastMemory, null);
-        assert.equal(recap.mostLikedMemory, null);
+        assert.equal(recap.biggestAuraMemory, null);
+        assert.equal(recap.topVibe, null);
         assert.equal(recap.topPartOfDay, null);
         assert.ok(recap.moodByMonth.every(({ mood }) => mood === null));
     });

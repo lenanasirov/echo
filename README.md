@@ -171,7 +171,7 @@ Migrations `002` to `005`, `007` to `009`, and `011` are required:
 * Without `003`, every memory read fails because the `friendships` table is missing.
 * Without `004`, two requests starting the next cycle at the same moment could split it in two. The migration file includes a query to check existing data first.
 * Without `005`, registration fails with "Field 'id' doesn't have a default value", because the server no longer sends a user ID.
-* Without `007`, likes, comments and friend requests fail, because each one also saves a notification in the missing `notifications` table. New memories are still saved, but friends aren't told about them.
+* Without `007`, vibes, comments and friend requests fail, because each one also saves a notification in the missing `notifications` table. New memories are still saved, but friends aren't told about them.
 * Without `008` or `009`, signing in and loading the signed-in user fail, because those queries read the profile photo and detail columns these migrations add.
 * Without `011`, signing in and every memory read fail, because they read `users.last_vibe` and the `memory_vibes` table. Run it once: it copies existing likes as 🥰 Love it vibes (except likes on your own Echo, since vibes can't go there) and leaves `memory_likes` in place, unused.
 
@@ -239,16 +239,16 @@ Tests focus on the logic where mistakes are most costly:
 * Pause verification so only Echo's own player is paused
 * Song search: result normalization, app-token caching, and error, timeout, and rate-limit handling
 * Spotify routes: login required on every endpoint, and the `spotify_not_configured` mode
-* Memory visibility: own, friends', non-friends', past-cycle, locked, and unlocked memories, locked previews, and like/comment access
+* Memory visibility: own, friends', non-friends', past-cycle, locked, and unlocked memories, locked previews, and vibe/comment access
 * Memory routes: login required on every endpoint
 * Echo cycles: end-time window, lazy rotation, one successor under concurrent requests, past-cycle edits rejected, and login required on the cycle endpoint
 * Streaks: consecutive cycles, a second post in the same cycle, restarting after a missed cycle, the effective streak, and that clients can't set streak fields
 * Friendships: requests, crossed and concurrent requests, who may accept, decline, or cancel, removal, search, and profiles
 * Friend and user routes: login required, error codes, and no email addresses in responses
 * Statistics: matching songs and artists, moods, totals, longest streak, monthly and hourly activity, time to first post, year filtering in any time zone, and that only the signed-in user's memories count
-* Sound Journey recap: first and last memory, each month's mood, parts of the day, the most-liked memory, whether the year has ended, a required `year`, the December 1 release and the Feed window, and which cards and Feed banner to show
+* Sound Journey recap: first and last memory, each month's mood, parts of the day, the Echo with the biggest aura and the vibe given most, whether the year has ended, a required `year`, the December 1 release and the Feed window, and which cards and Feed banner to show
 * Registration: the database assigns the user ID, concurrent registrations get different IDs, and only the password hash is stored
-* Notifications: who is told about friend requests, acceptances, likes, comments and friends' posts (never about their own actions), one post notification per friend per cycle, grouping likes on the same memory, removal when an action is undone or fails, paging, unread counts, marking as read, the 90-day cleanup, and login required on every endpoint
+* Notifications: who is told about friend requests, acceptances, vibes, comments and friends' posts (never about their own actions), one post notification per friend per cycle, grouping vibes on the same memory, removal when an action is undone or fails, paging, unread counts, marking as read, the 90-day cleanup, and login required on every endpoint
 * Profiles: bio, signature song and genre validation (including clearing each one), profile responses without email addresses or storage IDs, photo framing, and replacing or removing a photo and its original, including cleanup when an upload or save fails
 * Vibes: the 8 regular and 16 extra vibes and their match between server and app, which vibes a reaction accepts (extra vibes only with an in-the-moment photo, regular vibes never with one), no vibes on your own Echo, the paging cursor, page size and order, the vibe filter, the 5-person preview and counts per vibe, nothing on locked memories, the summary line ("Mostly", a single vibe, ties) and its names, and login required on the vibe endpoints
 * Vibe selfies and faces: saving, replacing and removing a selfie for each regular vibe (never an extra one), deleting replaced photos and new photos whose save failed, which face a person shows (in-the-moment selfie, else vibe selfie, else profile photo), your faces updating after a selfie changes, and the camera's messages when it can't be opened
@@ -533,7 +533,7 @@ Persistent application data is stored in MySQL:
 * Echo cycles
 * Memories
 * Memory metadata
-* Likes
+* Vibes and vibe selfies
 * Comments
 * Friendships and friend requests
 * Notifications
@@ -1106,7 +1106,7 @@ The frontend then:
 * Hides Play buttons and the Spotify player status
 * Shows "Spotify isn't set up on this Echo server" on Profile
 
-Everything else — memories, likes, comments, cycles, and streaks — works as usual. Memories that already have a Spotify song keep displaying their title, artist, and artwork.
+Everything else — memories, vibes, comments, cycles, and streaks — works as usual. Memories that already have a Spotify song keep displaying their title, artist, and artwork.
 
 A `SPOTIFY_TOKEN_ENCRYPTION_KEY` that is present but invalid is still a configuration error, and the server refuses to start.
 
@@ -1196,7 +1196,7 @@ server/
 │   │   ├── friendships.js                # the app's friendship service
 │   │   ├── notificationRules.js          # types, paging, retention, presenting
 │   │   ├── notificationEvents.js         # what each action does to notifications
-│   │   ├── notificationRepository.js     # MySQL queries, like groups, post counts
+│   │   ├── notificationRepository.js     # MySQL queries, vibe groups, post counts
 │   │   ├── notificationService.js        # list, unread count, mark as read
 │   │   ├── notifications.js              # the app's notification service
 │   │   ├── echoCycleService.js           # cycle rotation rules
@@ -1578,7 +1578,7 @@ Stores what each user is told about. Added by migration `007`.
 | `user_id`    | The user who is told                                                        |
 | `actor_id`   | The user who did it; for a group, the newest one                            |
 | `type`       | `friend_request`, `friend_accepted`, `memory_like`, `memory_comment` or `friends_posted` |
-| `memory_id`  | The recipient's memory that was liked or commented on                       |
+| `memory_id`  | The recipient's memory that got a vibe or a comment                         |
 | `comment_id` | The comment, for `memory_comment`                                           |
 | `cycle_id`   | The cycle, for `friends_posted`                                             |
 | `created_at` | When it was created                                                         |
@@ -1588,15 +1588,15 @@ When notifications are created and removed:
 
 * **Friend request:** created when a request is sent. Removed when it is accepted, declined or cancelled.
 * **Accepted request:** created for the requester when the request is accepted. Removed when either user removes the other.
-* **Like:** created for the memory's owner, one row per like. Removed when the like is removed.
+* **Vibe** (stored as `memory_like`, the type likes had): created for the memory's owner, one row per person. Removed when the vibe is removed; changing a vibe sends nothing new.
 * **Comment:** created for the memory's owner. Editing the comment changes nothing; deleting it removes the notification.
 * **Friends posted:** when a user posts a memory, each of their friends has one notification for the cycle. Any earlier one for that cycle is replaced by a new, unread one naming the latest poster, so it moves to the top. Removed when the two users stop being friends.
-* Nobody is told about their own actions. Likes, comments and friendship notifications are saved in the same transaction as the action, so a failed action creates nothing. Friends' posts are saved right after the memory, in a transaction of their own, so that two friends posting at the same moment can never make a post fail.
+* Nobody is told about their own actions. Vibe, comment and friendship notifications are saved in the same transaction as the action, so a failed action creates nothing. Friends' posts are saved right after the memory, in a transaction of their own, so that two friends posting at the same moment can never make a post fail.
 * Read notifications older than 90 days are deleted when the list is loaded. Unread ones are kept.
 
 Grouping happens when notifications are read, so undoing one action only removes its own row:
 
-* Likes on the same memory that are unread, or that were marked read together, are shown as one notification: the newest like, with `othersCount` for the rest and `secondActor` for the next newest. They count once in the unread count.
+* Vibes on the same memory that are unread, or that were marked read together, are shown as one notification: the newest vibe, with `othersCount` for the rest and `secondActor` for the next newest. They count once in the unread count.
 * For `friends_posted`, `othersCount` is how many of the recipient's other friends have posted in that cycle, and `secondActor` is the latest of them to post.
 * Comments are not grouped: each one has its own text and opens its own comment.
 
@@ -1604,7 +1604,7 @@ Grouping happens when notifications are read, so undoing one action only removes
 
 ## Relationships
 
-The database uses foreign keys to maintain relationships between users, memories, Echo cycles, likes, and comments.
+The database uses foreign keys to maintain relationships between users, memories, Echo cycles, vibes, vibe selfies, and comments.
 
 ```text
 users
@@ -1660,8 +1660,8 @@ memories
 
 The schema uses cascading deletes where appropriate:
 
-* Deleting a user removes their memories, likes, comments, friendships and friend requests, Spotify connection, and pending Spotify OAuth state.
-* Deleting a memory removes its associated likes, comments and notifications.
+* Deleting a user removes their memories, vibes, vibe selfies, comments, friendships and friend requests, Spotify connection, and pending Spotify OAuth state.
+* Deleting a memory removes its associated vibes, comments and notifications.
 * Deleting a comment removes its notification.
 * Deleting an Echo cycle removes its associated memories and `friends_posted` notifications.
 * Deleting a user removes the notifications they received and the ones they caused.
@@ -1678,7 +1678,7 @@ Indexes are defined on fields used for lookups, filtering, relationships, and so
 * Memory creation timestamps
 * Combined `user_id` and `cycle_id` lookups
 * Unique `user_id` and `client_request_id` pairs for duplicate-save protection
-* Like and comment relationships
+* Vibe and comment relationships
 * Unique Spotify OAuth state values and their expiry times
 * Friendship pairs, and each user's friendships by status
 * Each user's notifications by ID and by read state, and notifications by actor and type
@@ -1953,7 +1953,7 @@ Returns the signed-in user's own statistics. Stats are private: there is no endp
     "availableYears": [2026],
     "totals": {
       "memories": 13,
-      "likesReceived": 2,
+      "vibesReceived": 4,
       "commentsReceived": 2,
       "cyclesPosted": 7
     },
@@ -1968,7 +1968,8 @@ Returns the signed-in user's own statistics. Stats are private: there is no endp
       }
     ],
     "topArtists": [{ "artist": "Radiohead", "count": 3 }],
-    "moods": [{ "mood": "😊 Happy", "count": 6 }],
+    "moods": [{ "mood": "happy", "count": 6 }],
+    "vibesReceived": [{ "vibe": "love", "count": 2 }, { "vibe": "hyped", "count": 1 }, { "vibe": "omg", "count": 1 }],
     "activity": {
       "byMonth": [{ "month": "2026-12", "count": 7 }],
       "byHour": [{ "hour": 0, "count": 0 }]
@@ -2001,16 +2002,17 @@ Returns the signed-in user's Sound Journey for one calendar year: the highlights
   "data": {
     "year": 2026,
     "isComplete": false,
-    "totals": { "memories": 14, "likesReceived": 3, "commentsReceived": 2, "cyclesPosted": 8 },
+    "totals": { "memories": 14, "vibesReceived": 4, "commentsReceived": 2, "cyclesPosted": 8 },
     "longestStreak": 6,
     "topSong": { "title": "Great Expectation", "artist": "SIENNA SPIRO", "albumArtUrl": "https://...", "spotifyTrackId": "7ujApz6iFP3PmKIDGcaGbe", "count": 3 },
     "topArtist": { "artist": "SIENNA SPIRO", "count": 3 },
-    "firstMemory": { "id": 1, "createdAt": "2026-10-23T10:41:41.242Z", "title": "...", "artist": "...", "albumArtUrl": "...", "spotifyTrackId": "...", "mood": "🌙 Nostalgic", "imageUrl": "...", "likes": 0 },
+    "firstMemory": { "id": 1, "createdAt": "2026-10-23T10:41:41.242Z", "title": "...", "artist": "...", "albumArtUrl": "...", "spotifyTrackId": "...", "mood": "nostalgic", "imageUrl": "...", "vibes": 0, "vibeCounts": {} },
     "lastMemory": { "id": 2, "createdAt": "2026-12-10T12:18:10.785Z", "...": "same fields as firstMemory" },
     "moodByMonth": [{ "month": "2026-01", "mood": null, "count": 0 }],
     "partsOfDay": [{ "part": "morning", "count": 0 }],
     "topPartOfDay": { "part": "evening", "count": 9 },
-    "mostLikedMemory": { "id": 2, "likes": 1, "...": "same fields as firstMemory" }
+    "biggestAuraMemory": { "id": 2, "vibes": 2, "vibeCounts": { "love": 1, "hyped": 1 }, "...": "same fields as firstMemory" },
+    "topVibe": { "vibe": "love", "count": 2, "total": 4 }
   }
 }
 ```
@@ -2019,7 +2021,8 @@ Returns the signed-in user's Sound Journey for one calendar year: the highlights
 * `firstMemory` and `lastMemory` are the year's first and last memories, with or without a song.
 * `moodByMonth` has all 12 months; each month's most common mood, ties going to the mood used most recently, or `null`.
 * `partsOfDay` counts memories by part of the day in the server's time zone: morning 05–12, afternoon 12–17, evening 17–22, night 22–05. `topPartOfDay` has the most, ties going to the part of the most recent memory.
-* `mostLikedMemory` has the most likes, ties going to the most recent. It is `null` when no memory that year has a like.
+* `biggestAuraMemory` has the most vibes, ties going to the most recent; `vibeCounts` gives each of its vibes, most given first, for its aura. It is `null` when no memory that year has a vibe.
+* `topVibe` is the vibe friends gave most that year (ties in tray order), with `total`, all the vibes the year's memories got. It is `null` without vibes.
 * `topSong`, `topArtist`, `firstMemory`, `lastMemory` and `topPartOfDay` are `null` for a year without memories.
 
 **Possible errors:**
@@ -2154,7 +2157,7 @@ Declines a request from `:userId`, or cancels one sent to `:userId`. Returns `{ 
 
 ### `DELETE /api/friends/:userId`
 
-Removes a friend. Their memories are hidden from both users immediately; existing likes and comments stay stored. Returns `{ "status": "none" }`.
+Removes a friend. Their memories are hidden from both users immediately; existing vibes and comments stay stored. Returns `{ "status": "none" }`.
 
 ### Friend Errors
 
@@ -2178,7 +2181,7 @@ All notification endpoints require authentication and only ever return or change
 
 ### `GET /api/notifications?before=:id`
 
-The newest 30 notifications, newest first. Pass the previous response's `nextBefore` as `before` for the next page; `nextBefore` is `null` when there are no more. Each like group appears once.
+The newest 30 notifications, newest first. Pass the previous response's `nextBefore` as `before` for the next page; `nextBefore` is `null` when there are no more. Each vibe group appears once.
 
 ```json
 {
@@ -2209,12 +2212,12 @@ The newest 30 notifications, newest first. Pass the previous response's `nextBef
 * `comment` is `{ "id", "excerpt" }` for `memory_comment`: the comment shortened to 120 characters.
 * `cycleId` is set for `friends_posted`.
 * `vibe` is the vibe the newest person gives the memory now, for `memory_like` (vibes kept the type likes had); otherwise `null`.
-* `othersCount` is how many other people are in a like group, or how many other friends posted in the cycle; otherwise `0`.
+* `othersCount` is how many other people are in a vibe group, or how many other friends posted in the cycle; otherwise `0`.
 * `secondActor` is the most recent of those others (the next newest like, or the latest other friend to post), so two people can be named; `null` when there are none. Like `actor`, it never includes an email address.
 
 ### `GET /api/notifications/unread-count`
 
-Returns `{ "unreadCount": 3 }`. A like group counts once.
+Returns `{ "unreadCount": 3 }`. A vibe group counts once.
 
 ### `POST /api/notifications/read`
 
@@ -2407,7 +2410,7 @@ The backend:
 5. Attempts to delete the associated Cloudinary image using its public ID.
 6. Returns a successful response.
 
-Associated likes and comments are automatically removed through the database's cascading foreign key relationships.
+Associated vibes and comments are automatically removed through the database's cascading foreign key relationships.
 
 Cloudinary cleanup occurs after successful database deletion. If cloud image deletion fails, the database deletion remains successful, although the image may remain in Cloudinary.
 
@@ -2723,11 +2726,12 @@ The frontend shows the streak returned after a post, and reloads the user when t
 * **Private.** Only the signed-in user's own memories count, and only they can see them. Friends' past-cycle memories are hidden even from friends, so sharing stats would reveal them.
 * **Year.** With `year`, every statistic covers memories created in that year. `availableYears` lists the years that have memories, newest first.
 * **Time zone.** Years, months and hours use the server's time zone, the same as cycle end times.
-* **Totals.** Memories, likes and comments received on them, and the number of distinct cycles posted in. Memories without a song or mood still count here.
+* **Totals.** Memories, vibes and comments received on them, and the number of distinct cycles posted in. Memories without a song or mood still count here.
 * **Same song.** The same Spotify track, or, for songs typed by hand, the same title and artist ignoring case and surrounding spaces. Each entry shows the details of its most recent memory.
 * **Artists.** The artist text as saved, ignoring case. Songs with several artists (`"A, B"`) count as one artist entry.
 * **Top songs and artists.** The top 5 by number of memories; ties go to the one posted most recently.
 * **Moods.** Every mood used, with its count, most used first.
+* **Vibes received.** `vibesReceived` lists every vibe friends gave the memories, with its count, most given first; ties go in tray order. Vibes the app no longer knows are left out.
 * **Streaks.** `current` is the streak as of now (see [Streaks](#streaks)), whichever year is shown. `longest` is the longest run of consecutive cycles with a post, following `previous_cycle_id`, within the chosen year.
 * **Activity.** `byMonth` lists every month of the chosen year, or every month from the first to the last memory, including months with none. `byHour` counts memories by hour of the day.
 * **Time to first post.** `averageMinutesToFirstPost` averages, over the cycles posted in, the time from the cycle's start to the user's first memory in it. It is `null` without memories.
@@ -2736,10 +2740,10 @@ The frontend shows the streak returned after a post, and reloads the user when t
 
 Profile has two tabs under the profile card: **Echoes** (the default) and **Stats** (`/profile?tab=stats`, so a reload or the back button keeps it). The Stats tab is built from `src/components/stats/` and loaded by `src/hooks/useMyStats.js`.
 
-* **Profile counts.** The Memories and Likes counts in the profile card come from the all-time statistics, so they cover every memory, not only the ones loaded on the page.
+* **Profile counts.** The Echoes count in the profile card comes from the all-time statistics, so they cover every memory, not only the ones loaded on the page.
 * **Year selector.** "All time" or a year that has memories. Each year is loaded once per visit; while a new year loads, the previous one stays shown, faded.
-* **Tiles.** Memories, cycles posted in, likes and comments received, longest streak (with the current one), and the average time to first post.
-* **Lists.** Top songs (with album art), top artists, and moods, each with a bar and its count.
+* **Tiles.** Memories, cycles posted in, vibes and comments received, longest streak (with the current one), and the average time to first post.
+* **Lists.** Top songs (with album art), top artists, moods, and **Vibes you received** (each vibe's emoji and name, with a bar in its colour), each with a bar and its count.
 * **Charts.** Memories per month and by hour of the day, in Echo's purple. Each column shows its value on hover or keyboard focus, and the **Table** switch shows every chart as a table.
 * **Sound Journey.** A card at the top, with the same record as the Feed banner, opens the yearly recap for the year shown, or for "All time" the latest year with memories. Before December 1 it only says when the recap unlocks, such as "December 1, 2027". See [Sound Journey](#-sound-journey).
 * **States.** A loading placeholder, an error with **Try again**, and a short note for users with no memories yet.
@@ -2776,7 +2780,8 @@ In this order, each left out when it has nothing to show:
 | Your song of the year | The song in the most memories, with album art | no memory has a song |
 | How your year felt | Each month's most common mood, as twelve months | no memory has a mood |
 | When you post | The part of the day with the most memories, and its share | never, with memories |
-| Your most-loved memory | The memory with the most likes, its photo (or album art), and a link to it | no memory that year has a like |
+| Your Echo with the biggest aura | The memory with the most vibes, its photo (or album art) glowing with its aura, its top vibes' emoji, and a link to it | no memory that year has a vibe |
+| The vibe your friends gave you most | That vibe's emoji and name, and how much of the year's vibes it was ("14 times: 40% of the vibes your Echoes got") | no memory that year has a vibe |
 | Closing | The latest song, a summary, **Watch again** and **Back to Profile** | never |
 
 A year without memories shows "No memories in <year>" instead of cards, a year not released yet shows when it unlocks, and a path that isn't a year shows "That isn't a year".
@@ -2784,7 +2789,7 @@ A year without memories shows "No memories in <year>" instead of cards, a year n
 ## Moving through it
 
 * **Tap** the right two-thirds of the screen to go forward and the left third to go back, or **swipe**, or use the **arrow keys**. Previous and next buttons at the bottom serve keyboard and screen-reader users. Cards never advance on a timer.
-* A progress bar at the top shows one segment per card, and an "N of 9" counter is announced to screen readers.
+* A progress bar at the top shows one segment per card, and an "N of M" counter is announced to screen readers.
 * **Escape**, the close button, and the browser's **Back** leave the recap: back to where it was opened from, or to `/profile?tab=stats` when it was opened directly. A reload starts again on the first card.
 * Cards slide with framer-motion. When the user prefers reduced motion (an operating-system setting), they only fade.
 * Every picture starts loading with the recap, so each is ready when its card appears.
@@ -2984,7 +2989,7 @@ Disconnects Spotify by deleting the user's saved connection and cached access to
 
 ## Memory Visibility
 
-The backend decides which memories each user may see. The rules live in `server/src/services/memoryVisibility.js` and apply to every memory read, like, and comment:
+The backend decides which memories each user may see. The rules live in `server/src/services/memoryVisibility.js` and apply to every memory read, vibe, and comment:
 
 | Memory                                         | Viewer has posted this cycle | Viewer has not posted |
 | ---------------------------------------------- | ---------------------------- | --------------------- |
@@ -3198,7 +3203,7 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] Comment editing
 * [x] Comment deletion
 * [x] Comment ownership and authorization
-* [x] Like and comment counts
+* [x] Vibe and comment counts
 * [x] Loading and error states for social interactions
 * [x] Backend-enforced memory visibility and locked previews
 * [x] Friends: requests, accept, decline, cancel, and remove
@@ -3207,7 +3212,8 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] Friends-only Feed
 * [x] Personal music statistics on Profile
 * [x] Yearly Sound Journey recap, released every December 1 with a Feed banner
-* [x] Notifications for friend requests, likes, comments and friends' posts, with an unread badge
+* [x] Vibes in Stats and the Sound Journey: vibes received, the Echo with the biggest aura, and the vibe friends gave most
+* [x] Notifications for friend requests, vibes, comments and friends' posts, with an unread badge
 * [x] The vibe summary line on every Echo, with the full list and a tab per vibe
 * [ ] Social/OAuth authentication
 
@@ -3253,7 +3259,7 @@ The main experience:
 6. Add friends and share the moment with them through the Echo feed
 7. Connect Spotify once and play the song behind any memory
 8. React to friends' memories with vibes and comments, and see who gave each vibe
-9. Get notified about friend requests, likes, comments and friends' posts, and accept requests right from the notification
+9. Get notified about friend requests, vibes, comments and friends' posts, and accept requests right from the notification
 10. Edit or delete your own memories
 11. See your music statistics in Profile's Stats tab
 12. Every December, watch your yearly Sound Journey: your year in songs, moods and moments
@@ -3287,7 +3293,7 @@ The application uses **React, Redux Toolkit, Node.js, Express, and MySQL**, with
 * Friends: requests, user search, public profiles, and a friends-only Feed
 * Personal music statistics on Profile: top songs, artists and moods, streaks, and activity by month and hour
 * A yearly *Sound Journey* recap: a full-screen sequence of cards about the user's year, released on December 1 and announced in the Feed
-* Notifications: friend requests, acceptances, likes, comments and friends' posts in the current cycle, with an unread badge, grouped likes, and links to the right memory, comment, profile or Feed
+* Notifications: friend requests, acceptances, vibes, comments and friends' posts in the current cycle, with an unread badge, grouped vibes, and links to the right memory, comment, profile or Feed
 * Vibes, comments, and interaction counts, with the vibe summary line and the full list of vibes
 * Redux-based state management and loading/error handling
 * Spotify song search, account connection, and in-browser playback

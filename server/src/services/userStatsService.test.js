@@ -15,7 +15,8 @@ const memoriesByUser = {
             cycle_started_at: new Date(2026, 11, 3, 10),
             created_at: new Date(2026, 11, 3, 12),
             song_title: "Mine",
-            like_count: 1,
+            vibe_count: 1,
+            vibe_counts: { dying: 1 },
             comment_count: 0
         }
     ],
@@ -27,7 +28,8 @@ const memoriesByUser = {
             cycle_started_at: new Date(2026, 11, 3, 10),
             created_at: new Date(2026, 11, 3, 13),
             song_title: "Someone else's",
-            like_count: 9,
+            vibe_count: 9,
+            vibe_counts: { love: 9 },
             comment_count: 9
         }
     ]
@@ -94,7 +96,7 @@ describe("createUserStatsService", () => {
 
         assert.deepEqual(requestedUsers, [1]);
         assert.equal(stats.totals.memories, 1);
-        assert.equal(stats.totals.likesReceived, 1);
+        assert.equal(stats.totals.vibesReceived, 1);
         assert.deepEqual(stats.topSongs.map(({ title }) => title), ["Mine"]);
     });
 

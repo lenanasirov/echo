@@ -11,7 +11,8 @@ import {
     getMoods,
     getTopArtists,
     getTopSongs,
-    getTotals
+    getTotals,
+    getVibesReceived
 } from "./userStatsRules.js";
 import { toMoodId } from "./moodRules.js";
 
@@ -129,26 +130,46 @@ export function presentRecapMemory(memory) {
         spotifyTrackId: clean(memory.spotify_track_id) || null,
         mood: toMoodId(memory.mood),
         imageUrl: memory.image_url || null,
-        likes: Number(memory.like_count) || 0
+        vibes: Number(memory.vibe_count) || 0,
+        // For its aura: how many of each vibe, most given first.
+        vibeCounts: Object.fromEntries(getVibesReceived([memory]).map(({ vibe, count }) => [vibe, count]))
     };
 }
 
 /**
- * The memory with the most likes; ties go to the most recent. Null when
- * no memory has a like.
+ * The memory with the biggest aura: the most vibes, ties going to the
+ * most recent. Null when no memory has a vibe.
  */
-export function getMostLikedMemory(memories) {
+export function getBiggestAuraMemory(memories) {
     let best = null;
 
     memories.forEach((memory) => {
-        const likes = Number(memory.like_count) || 0;
+        const vibes = Number(memory.vibe_count) || 0;
 
-        if (likes > 0 && (!best || likes >= (Number(best.like_count) || 0))) {
+        if (vibes > 0 && (!best || vibes >= (Number(best.vibe_count) || 0))) {
             best = memory;
         }
     });
 
     return presentRecapMemory(best);
+}
+
+/**
+ * The vibe friends gave most across the memories: { vibe, count, total },
+ * where total is all vibes received. Ties go in tray order. Null without
+ * vibes.
+ */
+export function getTopVibeReceived(memories) {
+    const received = getVibesReceived(memories);
+
+    if (received.length === 0) {
+        return null;
+    }
+
+    return {
+        ...received[0],
+        total: received.reduce((sum, entry) => sum + entry.count, 0)
+    };
 }
 
 /** The recap of one calendar year. `now` decides whether the year has ended. */
@@ -170,6 +191,7 @@ export function calculateRecap(allMemories, { year, now = new Date() }) {
         moodByMonth: getMoodByMonth(memories, year),
         partsOfDay: partsOfDay.parts,
         topPartOfDay: partsOfDay.top,
-        mostLikedMemory: getMostLikedMemory(memories)
+        biggestAuraMemory: getBiggestAuraMemory(memories),
+        topVibe: getTopVibeReceived(memories)
     };
 }
