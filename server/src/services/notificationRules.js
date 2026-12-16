@@ -108,6 +108,8 @@ export function presentNotification(row) {
                 excerpt: toExcerpt(row.comment_content)
             },
         cycleId: row.cycle_id ?? null,
+        // On a vibe notification, the vibe the newest person gave.
+        vibe: row.actor_vibe ?? null,
         // Others in a like group, or other friends who posted in the cycle,
         // and the most recent of them.
         othersCount: Number(row.others_count ?? 0),

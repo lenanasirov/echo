@@ -48,9 +48,9 @@ describe("describeNotification", () => {
         assert.equal(noUsername.profileHref, null);
     });
 
-    it("shows the song for a like and opens the memory", () => {
-        const result = describeNotification({ type: "memory_like", actor, memory });
-        assert.equal(result.text, "Dana liked your Echo");
+    it("names the vibe, shows the song and opens the memory", () => {
+        const result = describeNotification({ type: "memory_like", actor, memory, vibe: "dying" });
+        assert.equal(result.text, "Dana reacted 😂 Dying to your Echo");
         assert.equal(result.detail, "Holocene · Bon Iver");
         assert.equal(result.href, "/memory/7");
     });
@@ -76,15 +76,15 @@ describe("describeNotification", () => {
     it("names both people when two liked, and counts the rest beyond two", () => {
         assert.equal(
             describeNotification({ type: "memory_like", actor, memory, othersCount: 1, secondActor: eli }).text,
-            "Dana and Eli liked your Echo"
+            "Dana and Eli vibed with your Echo"
         );
         assert.equal(
             describeNotification({ type: "memory_like", actor, memory, othersCount: 2, secondActor: eli }).text,
-            "Dana, Eli and 1 other liked your Echo"
+            "Dana, Eli and 1 other vibed with your Echo"
         );
         assert.equal(
             describeNotification({ type: "memory_like", actor, memory, othersCount: 4, secondActor: eli }).text,
-            "Dana, Eli and 3 others liked your Echo"
+            "Dana, Eli and 3 others vibed with your Echo"
         );
     });
 
@@ -121,11 +121,15 @@ describe("describeNotification", () => {
     it("names the actor by username, then Someone", () => {
         assert.equal(
             describeNotification({ type: "memory_like", actor: { name: " ", username: "dana.k" }, memory }).text,
-            "dana.k liked your Echo"
+            "dana.k reacted to your Echo"
         );
         assert.equal(
             describeNotification({ type: "memory_like", actor: null, memory: null }).text,
-            "Someone liked your Echo"
+            "Someone reacted to your Echo"
+        );
+        assert.equal(
+            describeNotification({ type: "memory_like", actor, memory, vibe: "gone" }).text,
+            "Dana reacted to your Echo"
         );
         assert.equal(describeNotification({ type: "memory_like", actor, memory: null }).href, "/feed");
     });

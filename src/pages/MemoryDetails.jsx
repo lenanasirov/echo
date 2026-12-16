@@ -7,10 +7,7 @@ import { isMemoryOwner } from "../utils/memoryUtils";
 import { useAuth } from "../hooks/useAuth";
 import {
     deleteMemory,
-    fetchMemories,
-    likeMemory,
-    unlikeMemory,
-    selectLikeLoading
+    fetchMemories
 } from "../store/slices/memoriesSlice";
 import { canEditMemory } from "../utils/memoryAccess";
 import useImage from "../hooks/useImage";
@@ -19,14 +16,14 @@ import Button from "../components/common/Button";
 import CommentsSection from "../components/memory/CommentsSection";
 import UserAvatar from "../components/friends/UserAvatar";
 import formatRelativeTime from "../utils/formatRelativeTime";
-import LikedBy from "../components/memory/LikedBy";
+import VibeButton from "../components/memory/VibeButton";
+import VibeSummary from "../components/memory/VibeSummary";
 import MoodBadge from "../components/memory/MoodBadge";
 import SpotifyConnectModal from "../components/spotify/SpotifyConnectModal";
 import { savePendingSpotifyPlayback } from "../services/spotifyAuthService";
 import { activateSpotifyPlayer } from "../services/spotifyPlayerService";
 
 import {
-    FiHeart,
     FiMessageCircle,
     FiMapPin,
     FiArrowLeft,
@@ -95,13 +92,6 @@ function MemoryDetails() {
     const canEdit = canEditMemory(memory, user, cycle);
 
     const { imageUrl, isLoading } = useImage(memory?.image);
-
-    // Check if the user has liked this memory
-    const liked = memory?.likedByCurrentUser;
-
-    const isLikeLoading = useSelector(
-        (state) => selectLikeLoading(state, memory?.id)
-    );
 
     // Determine whether this memory's song is playing
     const currentTrackId =
@@ -200,18 +190,6 @@ function MemoryDetails() {
 
         return () => clearTimeout(timeout);
     }, [memory]);
-
-    const handleLike = () => {
-        if (!user || !memory || isLikeLoading) {
-            return;
-        }
-
-        if (memory.likedByCurrentUser) {
-            dispatch(unlikeMemory(memory.id));
-        } else {
-            dispatch(likeMemory(memory.id));
-        }
-    };
 
     const handleDelete = async () => {
         if (!isOwner || isDeleting) {
@@ -537,43 +515,31 @@ function MemoryDetails() {
                 </div>
             )}
 
-            {/* Actions */}
-            <div className="mt-8 flex items-center gap-3 border-t border-white/10 pt-5">
-                {/* Like */}
-                <button
-                    type="button"
-                    disabled={isLikeLoading}
-                    onClick={handleLike}
-                    aria-label={liked ? "Unlike Echo" : "Like Echo"}
-                    className="group flex items-center gap-2 rounded-full px-2 py-1.5 text-sm text-zinc-400 transition hover:bg-white/5 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50"
-                >
-                    {isLikeLoading ? (
-                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-purple-400" />
+            {/* Vibes on the left, comments on the right */}
+            <div className="mt-8 border-t border-white/10 pt-5">
+                <div className="flex items-center justify-between gap-3">
+                    {/* Your vibe, or on your own Echo, everyone's */}
+                    {isMemoryOwner(memory, user) ? (
+                        <VibeSummary memory={memory} showEmpty className="min-w-0 flex-1" />
                     ) : (
-                        <FiHeart
-                            className={`text-lg transition duration-200 group-hover:scale-110 ${
-                                liked ? "fill-pink-500 text-pink-500" : ""
-                            }`}
-                        />
+                        <VibeButton memory={memory} />
                     )}
 
-                    <span>{memory.likes}</span>
-                </button>
+                    {/* Comments */}
+                    <button
+                        type="button"
+                        onClick={scrollToComments}
+                        aria-label={`View ${memory.commentCount ?? 0} comments`}
+                        className="group flex shrink-0 items-center gap-2 rounded-full px-2 py-1.5 text-sm text-zinc-400 transition hover:bg-white/5 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50"
+                    >
+                        <FiMessageCircle className="text-lg transition duration-200 group-hover:scale-110" />
 
-                {/* Comments */}
-                <button
-                    type="button"
-                    onClick={scrollToComments}
-                    aria-label={`View ${memory.commentCount ?? 0} comments`}
-                    className="group flex items-center gap-2 rounded-full px-2 py-1.5 text-sm text-zinc-400 transition hover:bg-white/5 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50"
-                >
-                    <FiMessageCircle className="text-lg transition duration-200 group-hover:scale-110" />
+                        <span>{memory.commentCount ?? 0}</span>
+                    </button>
+                </div>
 
-                    <span>{memory.commentCount ?? 0}</span>
-                </button>
+                {!isMemoryOwner(memory, user) && <VibeSummary memory={memory} className="mt-2" />}
             </div>
-
-            <LikedBy memory={memory} className="mt-3" />
 
             <hr className="my-8 border-white/10" />
 

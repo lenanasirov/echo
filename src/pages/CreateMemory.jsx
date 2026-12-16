@@ -64,8 +64,10 @@ function CreateMemory() {
             caption,
             location: "Ashdod, Israel",
             createdAt: new Date().toISOString(),
-            likes: 0,
-            likedBy: [],
+            vibeCount: 0,
+            viewerVibe: null,
+            vibeCounts: {},
+            recentVibers: [],
             comments: []
         };
 

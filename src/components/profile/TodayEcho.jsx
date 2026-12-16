@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
-import { FiArrowRight, FiHeart, FiLock, FiMapPin, FiMessageCircle } from "react-icons/fi";
+import { FiArrowRight, FiLock, FiMapPin, FiMessageCircle } from "react-icons/fi";
 
 import ProfileSong from "./ProfileSong";
+import VibeCount from "../memory/VibeCount";
 import formatRelativeTime from "../../utils/formatRelativeTime";
 import { getMood } from "../../utils/moods";
 
@@ -38,7 +39,7 @@ function EchoPicture({ image, mood, blurred = false }) {
 
 /**
  * A friend's Echo from today on their profile, laid out as a spread: the
- * photo (or mood) beside the mood, caption, place and song, with likes,
+ * photo (or mood) beside the mood, caption, place and song, with vibes,
  * comments and a link to the Echo. A locked Echo (you haven't posted
  * today) shows only its mood and time, with a way to post yours.
  */
@@ -103,11 +104,7 @@ function TodayEcho({ memory }) {
                 )}
 
                 <div className="mt-auto flex items-center gap-5 pt-5 text-sm text-zinc-400">
-                    <span className="inline-flex items-center gap-1.5">
-                        <FiHeart size={15} aria-hidden="true" className={memory.likedByCurrentUser ? "fill-pink-500 text-pink-500" : ""} />
-                        {memory.likes}
-                        <span className="sr-only">{memory.likes === 1 ? "like" : "likes"}</span>
-                    </span>
+                    <VibeCount memory={memory} />
                     <span className="inline-flex items-center gap-1.5">
                         <FiMessageCircle size={15} aria-hidden="true" />
                         {memory.commentCount}

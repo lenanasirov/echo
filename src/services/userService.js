@@ -15,6 +15,8 @@ export function mapUserFromApi(user) {
         favoriteGenres: user.favorite_genres ?? [],
         streak: user.streak,
         lastStreakCycleId: user.last_streak_cycle_id,
+        // The vibe a one-tap reaction gives next; null until the first one.
+        lastVibe: user.last_vibe ?? null,
         createdAt: user.created_at
     };
 }

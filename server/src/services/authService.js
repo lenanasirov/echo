@@ -51,6 +51,7 @@ export async function findUserByEmail(email) {
             bio,
             streak,
             last_streak_cycle_id,
+            last_vibe,
             created_at,
             ${PROFILE_COLUMNS}
         FROM users
@@ -70,6 +71,7 @@ export async function getUserById(userId) {
             bio,
             streak,
             last_streak_cycle_id,
+            last_vibe,
             created_at,
             ${PROFILE_COLUMNS}
         FROM users

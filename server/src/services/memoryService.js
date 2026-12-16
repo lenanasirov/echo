@@ -24,13 +24,17 @@ import {
     normalizeClientRequestId
 } from "./memoryVisibility.js";
 import {
-    LIKERS_PAGE_SIZE,
-    LIKERS_PREVIEW_SIZE,
-    groupRecentLikers,
-    parseLikesCursor,
-    toLikersPage,
-    withRecentLikers
-} from "./likeRules.js";
+    VIBERS_PAGE_SIZE,
+    VIBERS_PREVIEW_SIZE,
+    assertNotOwnMemory,
+    groupRecentVibers,
+    groupVibeCounts,
+    normalizeVibeInput,
+    parseVibeFilter,
+    parseVibesCursor,
+    toVibersPage,
+    withVibes
+} from "./vibeRules.js";
 
 
 // Full memory row with author and engagement. Callers add WHERE.
@@ -55,9 +59,9 @@ const MEMORY_SELECT = `
 
         (
             SELECT COUNT(*)
-            FROM memory_likes ml
-            WHERE ml.memory_id = m.id
-        ) AS like_count,
+            FROM memory_vibes mv
+            WHERE mv.memory_id = m.id
+        ) AS vibe_count,
 
         (
             SELECT COUNT(*)
@@ -65,12 +69,12 @@ const MEMORY_SELECT = `
             WHERE mc.memory_id = m.id
         ) AS comment_count,
 
-        EXISTS (
-            SELECT 1
-            FROM memory_likes current_user_like
-            WHERE current_user_like.memory_id = m.id
-              AND current_user_like.user_id = ?
-        ) AS liked_by_current_user
+        (
+            SELECT viewer_vibe.vibe
+            FROM memory_vibes viewer_vibe
+            WHERE viewer_vibe.memory_id = m.id
+              AND viewer_vibe.user_id = ?
+        ) AS viewer_vibe
 
     FROM memories m
 
@@ -78,20 +82,22 @@ const MEMORY_SELECT = `
         ON m.user_id = u.id
 `;
 
-// A like with its liker, for the likers list and preview. liked_at_ms is
-// the like's time as epoch milliseconds, for the paging cursor.
-const LIKER_COLUMNS = `
-    ml.memory_id,
-    ml.user_id,
+// A vibe with its person, for the vibes list and the newest few. vibed_at
+// is when the vibe was last set; vibed_at_ms is that time as epoch
+// milliseconds, for the paging cursor.
+const VIBER_COLUMNS = `
+    mv.memory_id,
+    mv.user_id,
+    mv.vibe,
     u.name AS user_name,
     u.username AS user_username,
     u.avatar_url AS user_avatar_url,
-    ml.created_at AS liked_at,
-    ROUND(UNIX_TIMESTAMP(ml.created_at) * 1000) AS liked_at_ms
+    mv.updated_at AS vibed_at,
+    ROUND(UNIX_TIMESTAMP(mv.updated_at) * 1000) AS vibed_at_ms
 `;
 
-/** The newest likers of each of these Echoes, for their previews. */
-async function getRecentLikers(memoryIds) {
+/** The newest people to give a vibe to each of these Echoes. */
+async function getRecentVibers(memoryIds) {
     if (memoryIds.length === 0) {
         return new Map();
     }
@@ -101,29 +107,49 @@ async function getRecentLikers(memoryIds) {
         SELECT *
         FROM (
             SELECT
-                ${LIKER_COLUMNS},
+                ${VIBER_COLUMNS},
                 ROW_NUMBER() OVER (
-                    PARTITION BY ml.memory_id
-                    ORDER BY ml.created_at DESC, ml.user_id DESC
+                    PARTITION BY mv.memory_id
+                    ORDER BY mv.updated_at DESC, mv.user_id DESC
                 ) AS position
-            FROM memory_likes ml
+            FROM memory_vibes mv
             INNER JOIN users u
-                ON ml.user_id = u.id
-            WHERE ml.memory_id IN (?)
+                ON mv.user_id = u.id
+            WHERE mv.memory_id IN (?)
         ) ranked
         WHERE position <= ?
         `,
-        [memoryIds, LIKERS_PREVIEW_SIZE]
+        [memoryIds, VIBERS_PREVIEW_SIZE]
     );
 
-    return groupRecentLikers(rows);
+    return groupRecentVibers(rows);
 }
 
-/** Adds the likers preview to the Echoes the viewer can fully see. */
-async function addRecentLikers(memories) {
-    const ids = memories.filter((memory) => !memory.locked).map((memory) => memory.id);
+/** How many chose each vibe, for each of these Echoes. */
+async function getVibeCounts(memoryIds) {
+    if (memoryIds.length === 0) {
+        return new Map();
+    }
 
-    return withRecentLikers(memories, await getRecentLikers(ids));
+    const [rows] = await pool.query(
+        `
+        SELECT memory_id, vibe, COUNT(*) AS count
+        FROM memory_vibes
+        WHERE memory_id IN (?)
+        GROUP BY memory_id, vibe
+        `,
+        [memoryIds]
+    );
+
+    return groupVibeCounts(rows);
+}
+
+/** Adds the vibe details to the Echoes the viewer can fully see. */
+async function addVibes(memories) {
+    const ids = memories.filter((memory) => !memory.locked).map((memory) => memory.id);
+    const [counts, recent] = await Promise.all([getVibeCounts(ids), getRecentVibers(ids)]);
+
+    return withVibes(memories, { counts, recent });
 }
 
 /**
@@ -183,7 +209,7 @@ export async function getVisibleMemories(viewerId) {
         ]
     );
 
-    return addRecentLikers(presentMemories(rows, context));
+    return addVibes(presentMemories(rows, context));
 }
 
 /**
@@ -207,9 +233,9 @@ export async function getVisibleMemory(memoryId, viewerId) {
         throw memoryNotFoundError();
     }
 
-    const [withLikers] = await addRecentLikers([memory]);
+    const [withVibeDetails] = await addVibes([memory]);
 
-    return withLikers;
+    return withVibeDetails;
 }
 
 /**
@@ -502,119 +528,147 @@ export async function deleteMemory({ memoryId, userId }) {
 }
 
 /**
- * The like count, the viewer's own like and the likers preview, returned
- * after a like or unlike so the Echo's preview updates straight away.
+ * The Echo's vibe details after a vibe is set or removed, so it updates
+ * straight away: the total, the viewer's vibe, the count per vibe and the
+ * newest people.
  */
-async function getLikeSummary(memoryId, viewerId) {
-    const [rows] = await pool.query(
-        `
-        SELECT
-            COUNT(*) AS like_count,
-            COALESCE(SUM(user_id = ?), 0) > 0 AS liked_by_current_user
-        FROM memory_likes
-        WHERE memory_id = ?
-        `,
-        [viewerId, memoryId]
-    );
-    const recentLikers = await getRecentLikers([memoryId]);
+async function getVibeSummary(memoryId, viewerId) {
+    const [[rows], counts, recent] = await Promise.all([
+        pool.query(
+            `
+            SELECT
+                COUNT(*) AS vibe_count,
+                MAX(CASE WHEN user_id = ? THEN vibe END) AS viewer_vibe
+            FROM memory_vibes
+            WHERE memory_id = ?
+            `,
+            [viewerId, memoryId]
+        ),
+        getVibeCounts([memoryId]),
+        getRecentVibers([memoryId])
+    ]);
 
     return {
-        like_count: Number(rows[0]?.like_count ?? 0),
-        liked_by_current_user: Boolean(Number(rows[0]?.liked_by_current_user ?? 0)),
-        recent_likers: recentLikers.get(String(memoryId)) ?? []
+        vibe_count: Number(rows[0]?.vibe_count ?? 0),
+        viewer_vibe: rows[0]?.viewer_vibe ?? null,
+        vibe_counts: counts.get(String(memoryId)) ?? {},
+        recent_vibers: recent.get(String(memoryId)) ?? []
     };
 }
 
 /**
- * Who liked an Echo, newest first, LIKERS_PAGE_SIZE at a time. `before` is
- * the previous page's next_cursor. The same access rules as liking apply:
- * 404 when hidden or missing, 403 memory_locked when locked.
+ * Who gave an Echo a vibe, newest first, VIBERS_PAGE_SIZE at a time,
+ * optionally only one vibe. `before` is the previous page's next_cursor.
+ * The same access rules as reacting apply: 404 when hidden or missing,
+ * 403 memory_locked when locked. The Echo's owner sees everyone.
  */
-export async function getMemoryLikers(memoryId, viewerId, before) {
+export async function getMemoryVibers(memoryId, viewerId, { vibe, before } = {}) {
+    const vibeFilter = parseVibeFilter(vibe);
+    const cursor = parseVibesCursor(before);
+
     await requireInteractableMemory(memoryId, viewerId);
 
-    const cursor = parseLikesCursor(before);
-    const likedAtMs = "ROUND(UNIX_TIMESTAMP(ml.created_at) * 1000)";
+    const vibedAtMs = "ROUND(UNIX_TIMESTAMP(mv.updated_at) * 1000)";
+    const params = [memoryId];
+
+    if (vibeFilter) {
+        params.push(vibeFilter);
+    }
+
+    if (cursor) {
+        params.push(cursor.vibedAtMs, cursor.vibedAtMs, cursor.userId);
+    }
+
+    params.push(VIBERS_PAGE_SIZE + 1);
 
     const [rows] = await pool.query(
         `
-        SELECT ${LIKER_COLUMNS}
-        FROM memory_likes ml
+        SELECT ${VIBER_COLUMNS}
+        FROM memory_vibes mv
         INNER JOIN users u
-            ON ml.user_id = u.id
-        WHERE ml.memory_id = ?
-        ${cursor ? `AND (${likedAtMs} < ? OR (${likedAtMs} = ? AND ml.user_id < ?))` : ""}
-        ORDER BY ml.created_at DESC, ml.user_id DESC
+            ON mv.user_id = u.id
+        WHERE mv.memory_id = ?
+        ${vibeFilter ? "AND mv.vibe = ?" : ""}
+        ${cursor ? `AND (${vibedAtMs} < ? OR (${vibedAtMs} = ? AND mv.user_id < ?))` : ""}
+        ORDER BY mv.updated_at DESC, mv.user_id DESC
         LIMIT ?
         `,
-        cursor
-            ? [memoryId, cursor.likedAtMs, cursor.likedAtMs, cursor.userId, LIKERS_PAGE_SIZE + 1]
-            : [memoryId, LIKERS_PAGE_SIZE + 1]
+        params
     );
 
-    return toLikersPage(rows);
+    return toVibersPage(rows);
 }
 
-export async function likeMemory(memoryId, userId) {
+/**
+ * Sets or changes the viewer's vibe on a friend's Echo, and remembers it
+ * as their next one-tap vibe. Only a new vibe notifies the Echo's owner;
+ * changing it sends nothing new. Returns the Echo's vibe details and
+ * `last_vibe`.
+ */
+export async function setMemoryVibe(memoryId, userId, vibeInput) {
+    const vibe = normalizeVibeInput(vibeInput);
     const memory = await requireInteractableMemory(memoryId, userId);
 
-    try {
-        await withNotifications(async (query, notifications) => {
-            await query(
-                `
-                    INSERT INTO memory_likes (
-                        memory_id,
-                        user_id
-                    )
-                    VALUES (?, ?)
-                `,
-                [
-                    memoryId,
-                    userId
-                ]
-            );
+    assertNotOwnMemory(memory, userId);
 
+    await withNotifications(async (query, notifications) => {
+        // A regular vibe never carries an in-the-moment photo.
+        const [result] = await query(
+            `
+            INSERT INTO memory_vibes (memory_id, user_id, vibe)
+            VALUES (?, ?, ?)
+            ON DUPLICATE KEY UPDATE
+                vibe = VALUES(vibe),
+                photo_url = NULL,
+                photo_public_id = NULL,
+                updated_at = CURRENT_TIMESTAMP(3)
+            `,
+            [memoryId, userId, vibe]
+        );
+
+        await query(
+            `
+            UPDATE users
+            SET last_vibe = ?
+            WHERE id = ?
+            `,
+            [vibe, userId]
+        );
+
+        // 1 is a new row; 2 is an existing one that was changed.
+        if (result.affectedRows === 1) {
             await memoryLiked(notifications, { memory, likerId: userId });
-        });
-    } catch (error) {
-        if (error.code === "ER_DUP_ENTRY") {
-            const duplicateError = new Error("You already liked this Echo.");
-            duplicateError.status = 409;
-            throw duplicateError;
         }
+    });
 
-        throw error;        
-    }
-
-    return getLikeSummary(memoryId, userId);
+    return { ...(await getVibeSummary(memoryId, userId)), last_vibe: vibe };
 }
 
-export async function unlikeMemory(memoryId, userId) {
+/** Removes the viewer's vibe from an Echo, and its notification. */
+export async function removeMemoryVibe(memoryId, userId) {
     const memory = await requireInteractableMemory(memoryId, userId);
 
     await withNotifications(async (query, notifications) => {
         const [result] = await query(
             `
-                DELETE FROM memory_likes
-                WHERE memory_id = ?
-                AND user_id = ?
+            DELETE FROM memory_vibes
+            WHERE memory_id = ?
+              AND user_id = ?
             `,
-            [
-                memoryId,
-                userId
-            ]
+            [memoryId, userId]
         );
 
         if (result.affectedRows === 0) {
-            const error = new Error("You haven't liked this Echo.");
+            const error = new Error("You haven't given this Echo a vibe.");
             error.status = 404;
+            error.code = "vibe_not_found";
             throw error;
         }
 
         await memoryUnliked(notifications, { memory, likerId: userId });
     });
 
-    return getLikeSummary(memoryId, userId);
+    return getVibeSummary(memoryId, userId);
 }
 
 export async function getMemoryComments(memoryId, viewerId) {

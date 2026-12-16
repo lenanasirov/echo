@@ -1,5 +1,5 @@
 import api from "./api";
-import { mapLikeSummaryFromApi, mapLikerFromApi } from "../utils/likes";
+import { mapVibeSummaryFromApi, mapViberFromApi } from "../utils/vibes";
 
 /**
  * Convert a backend memory object into the frontend memory format.
@@ -38,10 +38,9 @@ function mapMemoryFromApi(memory) {
 
         createdAt: memory.created_at,
 
-        likes: Number(memory.like_count ?? 0),
-        likedByCurrentUser: Boolean(memory.liked_by_current_user),
-        // The newest few likers, for "Liked by ..." (none on locked Echoes).
-        recentLikers: (memory.recent_likers ?? []).map(mapLikerFromApi),
+        // The vibe total, the viewer's vibe, the count per vibe and the
+        // newest few people (none on locked Echoes).
+        ...mapVibeSummaryFromApi(memory),
         commentCount: Number(memory.comment_count ?? 0),
         comments: []
     };
@@ -57,32 +56,47 @@ export async function getMemories() {
     };
 }
 
-/** Likes an Echo; returns its new like count, your like and likers preview. */
-export async function likeMemory(memoryId) {
-    const response = await api.post(`/memories/${memoryId}/like`);
+/**
+ * Sets or changes your vibe on an Echo; returns its new vibe details and
+ * lastVibe, the vibe your next one tap gives.
+ */
+export async function setMemoryVibe(memoryId, vibe) {
+    const response = await api.put(`/memories/${memoryId}/vibe`, { vibe });
 
-    return mapLikeSummaryFromApi(response.data.data);
+    return {
+        ...mapVibeSummaryFromApi(response.data.data),
+        lastVibe: response.data.data.last_vibe ?? vibe
+    };
 }
 
-/** Unlikes an Echo; returns the same summary as likeMemory. */
-export async function unlikeMemory(memoryId) {
-    const response = await api.delete(`/memories/${memoryId}/like`);
+/** Removes your vibe from an Echo; returns its new vibe details. */
+export async function removeMemoryVibe(memoryId) {
+    const response = await api.delete(`/memories/${memoryId}/vibe`);
 
-    return mapLikeSummaryFromApi(response.data.data);
+    return mapVibeSummaryFromApi(response.data.data);
 }
 
 /**
- * One page of who liked an Echo, newest first. `before` is the previous
- * page's nextCursor; nextCursor is null on the last page.
+ * One page of who gave an Echo a vibe, newest first, optionally only one
+ * vibe. `before` is the previous page's nextCursor, which is null on the
+ * last page.
  */
-export async function getMemoryLikers(memoryId, before = null) {
-    const response = await api.get(`/memories/${memoryId}/likes`, {
-        params: before ? { before } : undefined
-    });
+export async function getMemoryVibers(memoryId, { vibe = null, before = null } = {}) {
+    const params = {};
+
+    if (vibe) {
+        params.vibe = vibe;
+    }
+
+    if (before) {
+        params.before = before;
+    }
+
+    const response = await api.get(`/memories/${memoryId}/vibes`, { params });
     const page = response.data.data;
 
     return {
-        likers: page.likers.map(mapLikerFromApi),
+        vibers: page.vibers.map(mapViberFromApi),
         nextCursor: page.next_cursor ?? null
     };
 }

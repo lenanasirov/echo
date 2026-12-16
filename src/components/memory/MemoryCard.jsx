@@ -1,9 +1,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
-import { useSelector, useDispatch } from "react-redux";
 import {
-    FiHeart,
     FiMessageCircle,
     FiMapPin,
     FiMusic,
@@ -17,24 +15,19 @@ import { activateSpotifyPlayer } from "../../services/spotifyPlayerService";
 import SpotifyConnectModal from "../spotify/SpotifyConnectModal";
 import { savePendingSpotifyPlayback } from "../../services/spotifyAuthService";
 
-import { useAuth } from "../../hooks/useAuth";
-
-import { 
-    likeMemory, 
-    unlikeMemory,
-    selectLikeLoading
-} from "../../store/slices/memoriesSlice";
-
 import useImage from "../../hooks/useImage";
 import UserAvatar from "../friends/UserAvatar";
-import LikedBy from "./LikedBy";
+import VibeButton from "./VibeButton";
+import VibeSummary from "./VibeSummary";
 import MoodBadge from "./MoodBadge";
+import { useAuth } from "../../hooks/useAuth";
+import { isMemoryOwner } from "../../utils/memoryUtils";
 
 function MemoryCard({ memory, isLocked = false }) {
     const navigate = useNavigate();
-    const dispatch = useDispatch();
 
     const { user } = useAuth();
+    const isOwnEcho = isMemoryOwner(memory, user);
     const { imageUrl, isLoading } = useImage(memory?.image);
     const {
         playerState,
@@ -47,10 +40,6 @@ function MemoryCard({ memory, isLocked = false }) {
         pause,
         resume,
     } = useSpotifyPlayer();
-
-    const isLikeLoading = useSelector(
-        (state) => selectLikeLoading(state, memory?.id)
-    );
 
     const [isPlaybackLoading, setIsPlaybackLoading] = useState(false);
     const [playbackError, setPlaybackError] = useState("");
@@ -126,20 +115,6 @@ function MemoryCard({ memory, isLocked = false }) {
         }
 
         navigate(`/memory/${memory.id}`);
-    };
-
-    const handleLike = (event) => {
-        event.stopPropagation();
-
-        if (!user || isLikeLoading) {
-            return;
-        }
-        
-        if(memory.likedByCurrentUser) {
-            dispatch(unlikeMemory(memory.id));
-        } else {
-            dispatch(likeMemory(memory.id));
-        }
     };
 
     return(
@@ -524,121 +499,60 @@ function MemoryCard({ memory, isLocked = false }) {
                                 </div>
                             )}
 
-                            {/* Actions */}
-                            <div
-                                className="
-                                    mt-6
-                                    flex
-                                    items-center
-                                    gap-5
-                                    border-t
-                                    border-white/10
-                                    pt-5
-                                "
-                            >
-                                {/* Like */}
-                                <button
-                                    type="button"
-                                    onClick={handleLike}
-                                    disabled={isLikeLoading}
-                                    aria-label={
-                                        memory.likedByCurrentUser
-                                            ? "Unlike Echo"
-                                            : "Like Echo"
-                                    }
-                                    className="
-                                        group
-                                        flex
-                                        items-center
-                                        gap-2
-                                        rounded-full
-                                        px-2
-                                        py-1.5
-                                        text-sm
-                                        text-zinc-400
-                                        transition
-                                        hover:bg-white/5
-                                        hover:text-white
-                                        focus:outline-none
-                                        focus-visible:ring-2
-                                        focus-visible:ring-purple-500/50
-                                    "
-                                >
-                                    {isLikeLoading ? (
-                                        <span
-                                            className="
-                                                h-4
-                                                w-4
-                                                animate-spin
-                                                rounded-full
-                                                border-2
-                                                border-white/20
-                                                border-t-purple-400
-                                            "
-                                        />
+                            {/* Vibes on the left, comments on the right */}
+                            <div className="mt-6 border-t border-white/10 pt-4">
+                                <div className="flex items-center justify-between gap-3">
+                                    {/* Your vibe, or on your own Echo, everyone's */}
+                                    {isOwnEcho ? (
+                                        <VibeSummary memory={memory} showEmpty className="min-w-0 flex-1" />
                                     ) : (
-                                        <FiHeart
-                                            className={`
+                                        <VibeButton memory={memory} />
+                                    )}
+
+                                    {/* Comments */}
+                                    <button
+                                        type="button"
+                                        onClick={(event) => {
+                                            event.stopPropagation();
+                                            navigate(`/memory/${memory.id}#comment-input`);
+                                        }}
+                                        aria-label={`View ${memory.commentCount ?? 0} comments`}
+                                        className="
+                                            group
+                                            flex
+                                            shrink-0
+                                            items-center
+                                            gap-2
+                                            rounded-full
+                                            px-2
+                                            py-1.5
+                                            text-sm
+                                            text-zinc-400
+                                            transition
+                                            hover:bg-white/5
+                                            hover:text-white
+                                            focus:outline-none
+                                            focus-visible:ring-2
+                                            focus-visible:ring-purple-500/50
+                                        "
+                                    >
+                                        <FiMessageCircle
+                                            className="
                                                 text-lg
                                                 transition
                                                 duration-200
                                                 group-hover:scale-110
-                                                ${
-                                                    memory.likedByCurrentUser
-                                                        ? "fill-pink-500 text-pink-500"
-                                                        : ""
-                                                }
-                                            `}
+                                            "
                                         />
-                                    )}
 
-                                    <span>
-                                        {memory.likes}
-                                    </span>
-                                </button>
+                                        <span>
+                                            {memory?.commentCount ?? 0}
+                                        </span>
+                                    </button>
+                                </div>
 
-                                {/* Comments */}
-                                <button
-                                    type="button"
-                                    onClick={(event) => {
-                                        event.stopPropagation();
-                                        navigate(`/memory/${memory.id}#comment-input`);
-                                    }}
-                                    aria-label={`View ${memory.commentCount ?? 0} comments`}
-                                    className="
-                                        group
-                                        flex
-                                        items-center
-                                        gap-2
-                                        rounded-full
-                                        px-2
-                                        py-1.5
-                                        text-sm
-                                        text-zinc-400
-                                        transition
-                                        hover:bg-white/5
-                                        hover:text-white
-                                        focus:outline-none
-                                        focus-visible:ring-2
-                                        focus-visible:ring-purple-500/50
-                                    "
-                                >
-                                    <FiMessageCircle
-                                        className="
-                                            text-lg
-                                            transition
-                                            duration-200
-                                            group-hover:scale-110
-                                        "
-                                    />
-
-                                    <span>
-                                        {memory?.commentCount ?? 0}
-                                    </span>
-                                </button>
+                                {!isOwnEcho && <VibeSummary memory={memory} className="mt-2" />}
                             </div>
-
-                            <LikedBy memory={memory} className="mt-3" />
                         </div>
                     )}
 

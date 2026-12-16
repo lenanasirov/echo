@@ -1,5 +1,7 @@
 // Pure helpers for the notification bell and list (issue #45).
 
+import { getVibe } from "./vibes.js";
+
 export const NOTIFICATION_POLL_MS = 60_000;
 
 // Focus and visibilitychange often fire together; refresh once.
@@ -93,12 +95,20 @@ function describeAction(notification) {
                 href: profileHref(notification.actor) ?? "/friends"
             };
 
-        case "memory_like":
+        // Vibes took the place of likes (issue #55), under the same type.
+        case "memory_like": {
+            const vibe = getVibe(notification.vibe);
+
             return {
-                action: "liked your Echo",
+                action: notification.othersCount > 0
+                    ? "vibed with your Echo"
+                    : vibe
+                        ? `reacted ${vibe.emoji} ${vibe.label} to your Echo`
+                        : "reacted to your Echo",
                 detail: songLine(memory),
                 href: memoryHref(memory)
             };
+        }
 
         case "memory_comment":
             return {

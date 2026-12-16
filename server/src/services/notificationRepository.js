@@ -161,6 +161,8 @@ export function createNotificationRepository({ query }) {
                     m.song_artist AS memory_song_artist,
                     m.song_album_art_url AS memory_album_art_url,
                     c.content AS comment_content,
+                    -- The vibe the newest person gave, for "reacted 😂 Dying".
+                    v.vibe AS actor_vibe,
                     CASE n.type
                         WHEN 'memory_like' THEN (
                             SELECT COUNT(*)
@@ -213,6 +215,10 @@ export function createNotificationRepository({ query }) {
                     ON m.id = n.memory_id
                 LEFT JOIN memory_comments c
                     ON c.id = n.comment_id
+                LEFT JOIN memory_vibes v
+                    ON n.type = 'memory_like'
+                   AND v.memory_id = n.memory_id
+                   AND v.user_id = n.actor_id
                 WHERE n.user_id = ?
                   AND (? IS NULL OR n.id < ?)
                   AND NOT (

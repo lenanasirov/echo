@@ -17,7 +17,7 @@ const SIZES = {
  * have none (or it fails to load). Decorative: the user's name is always
  * shown next to it.
  */
-function UserAvatar({ user, size = "md", className = "" }) {
+function UserAvatar({ user, size = "md", className = "", style }) {
     const [failedUrl, setFailedUrl] = useState(null);
     const photoUrl = user?.avatarUrl && user.avatarUrl !== failedUrl
         ? user.avatarUrl
@@ -27,6 +27,7 @@ function UserAvatar({ user, size = "md", className = "" }) {
     return (
         <div
             aria-hidden="true"
+            style={style}
             className={`
                 flex
                 shrink-0

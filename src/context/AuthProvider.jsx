@@ -232,6 +232,15 @@ export function AuthProvider({ children }) {
         });
     }, []);
 
+    // After a vibe is saved, so the next one tap gives the same vibe.
+    const rememberLastVibe = useCallback((lastVibe) => {
+        if (!lastVibe) {
+            return;
+        }
+
+        setUser((current) => current && { ...current, lastVibe });
+    }, []);
+
     const refreshUser = useCallback(async () => {
         try {
             const response = await getCurrentUser();
@@ -286,6 +295,7 @@ export function AuthProvider({ children }) {
                 updateProfile,
                 changeProfilePhoto,
                 applyStreak,
+                rememberLastVibe,
                 refreshUser,
                 logout
             }}
