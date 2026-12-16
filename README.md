@@ -250,7 +250,8 @@ Tests focus on the logic where mistakes are most costly:
 * Registration: the database assigns the user ID, concurrent registrations get different IDs, and only the password hash is stored
 * Notifications: who is told about friend requests, acceptances, likes, comments and friends' posts (never about their own actions), one post notification per friend per cycle, grouping likes on the same memory, removal when an action is undone or fails, paging, unread counts, marking as read, the 90-day cleanup, and login required on every endpoint
 * Profiles: bio, signature song and genre validation (including clearing each one), profile responses without email addresses or storage IDs, photo framing, and replacing or removing a photo and its original, including cleanup when an upload or save fails
-* Vibes: the 8 regular and 16 extra vibes and their match between server and app, which vibes a reaction accepts, no vibes on your own Echo, the paging cursor, page size and order, the vibe filter, the 5-person preview and counts per vibe, nothing on locked memories, the summary line ("Mostly", a single vibe, ties) and its names, and login required on the vibe endpoints
+* Vibes: the 8 regular and 16 extra vibes and their match between server and app, which vibes a reaction accepts (extra vibes only with an in-the-moment photo, regular vibes never with one), no vibes on your own Echo, the paging cursor, page size and order, the vibe filter, the 5-person preview and counts per vibe, nothing on locked memories, the summary line ("Mostly", a single vibe, ties) and its names, and login required on the vibe endpoints
+* Vibe selfies and faces: saving, replacing and removing a selfie for each regular vibe (never an extra one), deleting replaced photos and new photos whose save failed, which face a person shows (in-the-moment selfie, else vibe selfie, else profile photo), your faces updating after a selfie changes, and the camera's messages when it can't be opened
 * Notification text and links: naming one person, two ("Dana and Eli"), or two and the rest ("Dana, Eli and 2 others"), where each notification leads, comment anchors, and the unread badge
 
 ---
@@ -336,14 +337,20 @@ Every vibe is a facial expression, so a vibe selfie is you pulling that face.
 | 😮 Wow | `wow` | mouth open | 🤩 Hyped | `hyped` | starstruck |
 | 😍 Obsessed | `obsessed` | heart eyes | 😏 Spill it | `spill-it` | smirk, eyebrow up |
 
-The 16 extra vibes, for in-the-moment reactions only, are faces too: 🤯 Mind blown, 😱 Screaming, 😳 Flushed, 🫣 Cringe, 🤭 OMG, 😬 Yikes, 🙄 Eye roll, 🤔 Hmm, 😎 Cool, 🥳 Party, 🤤 Craving, 🫡 Respect, 😌 Chill, 🤪 Unhinged, 😒 Jealous and 🥺 Miss you.
+The 16 extra vibes, only for snapped reactions, are faces too: 🤯 Mind blown, 😱 Screaming, 😳 Flushed, 🫣 Cringe, 🤭 OMG, 😬 Yikes, 🙄 Eye roll, 🤔 Hmm, 😎 Cool, 🥳 Party, 🤤 Craving, 🫡 Respect, 😌 Chill, 🤪 Unhinged, 😒 Jealous and 🥺 Miss you.
 
 The lists, with each vibe's colour, live in `server/src/services/vibeRules.js`; the app keeps a copy in `src/utils/vibes.js`, and a test checks they match.
 
-* **The vibe button.** One tap gives your last-used vibe (🥰 Love it the first time). Holding the button, or the arrow beside it, opens the tray of 8 vibes; picking another changes your vibe. Once you've given one, the button shows it, and tapping it (or picking it again in the tray) removes it. The tray works with the arrow keys, Enter and Escape. On your own Echo the button is replaced by the vibe count.
-* **The summary line.** Under every Echo with vibes: the newest people's photos, ringed in their vibe's colour, and a line such as "😂 Mostly Dying · Ana, Ben and 3 others". A single kind of vibe is named ("🥰 Love it"), and a tie at the top shows "Mixed vibes" with the tied emoji. It's hidden without vibes and on locked Echoes.
-* **The full list.** Selecting the line opens everyone who gave a vibe, newest first, 30 at a time with **Load more**, with a tab per vibe ("All 12 · ⚡ 5 · 🌀 4"): a panel from the right on desktop and a sheet from the bottom on phones. Each person shows their vibe and links to their profile. Escape closes it and returns focus.
+* **Emoji first.** Vibes are shown as their emoji, without words: in the tray, the snap picker, Vibe selfies, the summary line, the full list and notifications. Each vibe's name is still its accessible name for screen readers, and its tooltip on hover.
+* **The vibe button.** One tap gives your last-used regular vibe (🥰 Love it the first time). Holding the button on a phone, resting the mouse on it on a computer, or the arrow beside it opens the tray of 8 vibes, each showing your vibe selfie when you have one; picking another changes your vibe. Once you've given one, the button shows it, and tapping it (or picking it again in the tray) removes it. A tray opened by hovering closes when the mouse leaves it, unless you click inside it; one opened by a click stays until you pick or close it. The tray works with the arrow keys, Enter and Escape.
+* **Under an Echo.** On the Feed and the Echo page, one light row: on the left your vibe emoji (grey until you react, with an arrow for the tray) and the vibes line, and on the right a comment bubble with the count, which opens or scrolls to the comments. On your own Echo there's nothing to react with, so the row starts with the vibes line, which says "No vibes yet" until someone reacts. On the Feed, the latest comment follows ("**Ana** so good"), with "View all N comments" when there are more; both open the Echo at its comments. Last comes an "Add a comment…" box with your photo: type and press Enter (or Post, which shows once there's text) to comment without leaving the Feed.
+* **Vibe selfies.** Each of the 8 regular vibes can have one saved selfie: you making that face, taken with the camera or chosen and framed from your photos. It's shown whenever you react with that vibe, on every Echo, and changing it updates them all. Set them from the tray (the **My selfies** circle switches it to selfie mode, where tapping an emoji opens its selfie instead of reacting, so it works on phones) or from **Vibe selfies** in Edit Profile, where you can also replace or remove them. Without one, your profile photo shows.
+* **Snap a reaction.** The tray's camera circle (dashed, next to the vibes) takes a selfie of your reaction right now (the front camera on phones, the webcam on a computer; no gallery) and sends it with one of the 16 extra vibes. The photo belongs to that one reaction (an "in-the-moment" reaction in the API). When the camera can't be used (no camera, access blocked, or a page that isn't secure), the dialog says why. Extra vibes never become your one-tap vibe.
+* **Faces.** The summary line and the full list show each person's snapped selfie, else their selfie for that vibe, else their profile photo. The list marks snapped reactions with a camera.
+* **The summary line.** Under every Echo with vibes: the newest 3 people's faces, overlapping, each ringed in its vibe's colour with its emoji on the photo, then the people, such as "Ana, Ben and 3 others" ("you" for you). Screen readers hear the words: "Mostly Dying" for a clear favourite, the vibe's name for a single kind ("Love it"), or "Mixed vibes" for a tie at the top. It's hidden without vibes and on locked Echoes.
+* **The full list.** Selecting the line opens everyone who gave a vibe, newest first, 30 at a time with **Load more**, with a tab per vibe ("All 12 · 😂 5 · 😮 4"): a panel from the right on desktop and a sheet from the bottom on phones. Each person shows their face with their vibe's emoji on it (and a camera for a snapped reaction), and links to their profile. Escape closes it and returns focus.
 * Setting or removing a vibe returns the Echo's new vibe details, so the button and line update as soon as it's saved. A new vibe notifies the Echo's owner; changing it sends nothing new.
+* **Photos.** Vibe selfies and snapped selfies are cropped square around the face (512 × 512) and stored in Cloudinary (`echo/vibe-selfies` and `echo/vibe-moments`). A photo is deleted when it's replaced or removed, when a snapped reaction is changed or removed, and when its Echo is deleted.
 
 ## Friends
 
@@ -372,13 +379,13 @@ A bell in the navigation shows how many notifications are unread (up to "9+"). I
 * **Polling:** the unread count is fetched when the app opens, every 60 seconds while the tab is visible, and when the user returns to the tab or window. There is no real-time connection.
 * **Marking read:** opening the list loads the newest 30 and marks everything up to the newest one as read, so notifications that arrive later stay unread. The ones that were unread stay highlighted until the list closes. **Load more** fetches older ones.
 * **Each row** shows the person's avatar and their name in bold, which opens their profile. The rest of the row opens the notification.
-* **Grouped notifications** name up to two people, each in bold and linking to their profile: "Dana reacted 😂 Dying to your Echo", "Dana and Eli vibed with your Echo", or "Dana, Eli and 2 others vibed with your Echo". A single vibe names the vibe the person gives now, so changing it updates the notification without sending a new one.
+* **Grouped notifications** name up to two people, each in bold and linking to their profile: "Dana reacted 😂 to your Echo", "Dana and Eli vibed with your Echo", or "Dana, Eli and 2 others vibed with your Echo". A single vibe names the vibe the person gives now, so changing it updates the notification without sending a new one.
 
 | Type              | Text                                             | Opens                                     |
 | ----------------- | ------------------------------------------------ | ----------------------------------------- |
 | `friend_request`  | Dana sent you a friend request                   | Friends, on the Requests tab              |
 | `friend_accepted` | Dana accepted your friend request                | Dana's profile                            |
-| `memory_like`     | Dana reacted 😂 Dying to your Echo / Dana, Eli and 2 others vibed with your Echo | The memory |
+| `memory_like`     | Dana reacted 😂 to your Echo / Dana, Eli and 2 others vibed with your Echo | The memory |
 | `memory_comment`  | Dana commented on your Echo, with an excerpt     | The memory, scrolled to that comment      |
 | `friends_posted`  | Dana posted an Echo / Dana and Eli posted Echoes | The Feed                                  |
 
@@ -857,6 +864,9 @@ PATCH /api/users/me
 GET   /api/users/me/stats
 GET   /api/users/me/recaps
 GET   /api/users/me/recap
+GET    /api/users/me/vibe-selfies
+PUT    /api/users/me/vibe-selfies/:vibe
+DELETE /api/users/me/vibe-selfies/:vibe
 GET   /api/users/search
 GET   /api/users/:username
 
@@ -1476,7 +1486,7 @@ The combination of `memory_id` and `user_id` forms the primary key, so each pers
 
 ### `vibe_selfies`
 
-Each person's saved selfie for a regular vibe: `user_id`, `vibe`, `photo_url`, `photo_public_id`, `created_at` and `updated_at`, with (`user_id`, `vibe`) as the primary key.
+Each person's saved selfie for a regular vibe: `user_id`, `vibe`, `photo_url`, `photo_public_id` (its Cloudinary ID), `created_at` and `updated_at`, with (`user_id`, `vibe`) as the primary key. Deleting a user deletes their selfies' rows (`ON DELETE CASCADE`).
 
 `users.last_vibe` holds the vibe a person's next one-tap reaction gives.
 
@@ -1901,6 +1911,29 @@ Without `original` or `keepOriginal`, the photo is saved without an original. Ne
 
 Removes the photo and its original, and deletes both from Cloudinary. The app shows the first letter of the name instead. Returns the user.
 
+### `GET /api/users/me/vibe-selfies`
+
+The signed-in user's vibe selfies, one per regular vibe they have saved one for:
+
+```json
+{
+  "success": true,
+  "data": [
+    { "vibe": "dying", "photo_url": "https://res.cloudinary.com/.../echo/vibe-selfies/abc.jpg", "updated_at": "2026-12-16T09:00:00.000Z" }
+  ]
+}
+```
+
+### `PUT /api/users/me/vibe-selfies/:vibe`
+
+Saves the selfie for one of the 8 regular vibes, replacing any saved one. The request is `multipart/form-data` with the square photo as `image` (JPEG, PNG or WebP, up to 5 MB); it's stored at 512 × 512, cropped around the face. The new photo is stored first; the one it replaces is deleted from Cloudinary only after the save works, and if saving fails, the new upload is deleted. Returns the saved selfie, as in the list.
+
+**Possible errors:** `400` with `invalid_vibe` (an extra or unknown vibe, checked before anything is stored), `photo_required`, `invalid_image_type`, `image_too_large` or `invalid_upload`.
+
+### `DELETE /api/users/me/vibe-selfies/:vibe`
+
+Removes the selfie for a vibe and deletes it from Cloudinary; reactions with that vibe show the profile photo again. Without one: `404 Not Found` with `vibe_selfie_not_found`.
+
 ### `GET /api/users/me/stats`
 
 Returns the signed-in user's own statistics. Stats are private: there is no endpoint for another user's stats, and any user ID in the request is ignored.
@@ -2235,7 +2268,8 @@ Unlocked memories include `"locked": false` and:
 * Comment count
 * `viewer_vibe`: the viewer's own vibe, or `null`
 * `vibe_counts`: how many chose each vibe
-* `recent_vibers`: the newest 5 people and their vibes, newest first, for the summary line
+* `latest_comment`: the newest comment, in the same shape as the comments list, or `null`; previewed under the Echo on the Feed
+* `recent_vibers`: the newest 5 people and their vibes, newest first, for the summary line, each with `face_url` and `in_the_moment` (see [the vibes list](#get-apimemoriesmemoryidvibesvibevibebeforecursor))
 
 ```json
 {
@@ -2244,7 +2278,7 @@ Unlocked memories include `"locked": false` and:
   "viewer_vibe": "dying",
   "vibe_counts": { "dying": 5, "wow": 4, "aww": 3 },
   "recent_vibers": [
-    { "id": 7, "name": "Ana", "username": "ana", "avatar_url": null, "vibe": "dying", "vibed_at": "2026-12-15T10:02:11.120Z" }
+    { "id": 7, "name": "Ana", "username": "ana", "avatar_url": null, "vibe": "dying", "face_url": null, "in_the_moment": false, "vibed_at": "2026-12-15T10:02:11.120Z" }
   ],
   "locked": false
 }
@@ -2436,15 +2470,17 @@ Vibes replace likes: each person gives an Echo at most one vibe. Setting, removi
 
 ### `PUT /api/memories/:memoryId/vibe`
 
-Sets or changes the authenticated user's vibe on a friend's memory, and remembers it as their next one-tap vibe (`users.last_vibe`).
+Sets or changes the authenticated user's vibe on a friend's memory. A regular vibe is remembered as their next one-tap vibe (`users.last_vibe`).
 
 **Authentication:** Required
 
-**Body:**
+**Body:** JSON for one of the 8 regular vibes:
 
 ```json
 { "vibe": "dying" }
 ```
+
+Or, for an in-the-moment reaction, `multipart/form-data` with `vibe` (one of the 16 extra vibes) and `image`, the selfie taken now (JPEG, PNG or WebP, up to 5 MB). The vibe and access are checked before the photo is stored; it's cropped to 512 × 512 around the face and deleted again if saving fails. Changing or removing an in-the-moment reaction deletes its photo.
 
 **Response — `200 OK`**
 
@@ -2458,7 +2494,7 @@ The memory's new vibe details, so the button and summary line can update straigh
     "viewer_vibe": "dying",
     "vibe_counts": { "dying": 6, "wow": 4, "aww": 3 },
     "recent_vibers": [
-      { "id": 101, "name": "Lena", "username": "lena", "avatar_url": null, "vibe": "dying", "vibed_at": "2026-12-15T10:05:00.000Z" }
+      { "id": 101, "name": "Lena", "username": "lena", "avatar_url": null, "vibe": "dying", "face_url": "https://res.cloudinary.com/.../echo/vibe-selfies/abc.jpg", "in_the_moment": false, "vibed_at": "2026-12-15T10:05:00.000Z" }
     ],
     "last_vibe": "dying"
   }
@@ -2467,8 +2503,10 @@ The memory's new vibe details, so the button and summary line can update straigh
 
 * Only a new vibe notifies the memory's owner; changing it sends nothing new, and moves the person to the top of the list.
 * Your own memory: `403 Forbidden` with `own_memory`.
-* A vibe that isn't one of the 8: `400 Bad Request` with `invalid_vibe`.
-* One of the 16 extra vibes: `400 Bad Request` with `vibe_photo_required`, since those need an in-the-moment photo.
+* A vibe that isn't one of the 24: `400 Bad Request` with `invalid_vibe`.
+* One of the 16 extra vibes without a photo: `400 Bad Request` with `vibe_photo_required`.
+* A photo with one of the 8 regular vibes: `400 Bad Request` with `vibe_photo_not_allowed`, since those use the person's vibe selfie.
+* `last_vibe` stays the person's last regular vibe after an in-the-moment reaction.
 
 ### `DELETE /api/memories/:memoryId/vibe`
 
@@ -2496,12 +2534,14 @@ Who gave a memory a vibe, newest first, 30 at a time. The memory's owner sees ev
   "success": true,
   "data": {
     "vibers": [
-      { "id": 7, "name": "Ana", "username": "ana", "avatar_url": null, "vibe": "dying", "vibed_at": "2026-12-15T10:02:11.120Z" }
+      { "id": 7, "name": "Ana", "username": "ana", "avatar_url": null, "vibe": "party", "face_url": "https://res.cloudinary.com/.../echo/vibe-moments/xyz.jpg", "in_the_moment": true, "vibed_at": "2026-12-15T10:02:11.120Z" }
     ],
     "next_cursor": "1797328931120_7"
   }
 }
 ```
+
+`face_url` is the photo to show for the person: their in-the-moment selfie, else their selfie for that vibe, else `null` (show `avatar_url`). `in_the_moment` is `true` when it's an in-the-moment selfie. The same fields are on `recent_vibers`. Storage IDs are never returned.
 
 `next_cursor` is `null` on the last page. Vibes set in the same millisecond are ordered by user ID, so paging never repeats or skips anyone.
 
@@ -3149,6 +3189,8 @@ The API is designed to maintain consistent response and error formats as additio
 
 * [x] Vibes instead of likes: one per person per Echo, set, changed or removed in one tap
 * [x] The vibe tray, and the viewer's own vibe and last-used vibe
+* [x] Vibe selfies for the 8 regular vibes, from the tray or Edit Profile
+* [x] Snap a reaction: a selfie taken right now, with one of 16 extra vibes
 * [x] Persistent memory comments
 * [x] Comment creation
 * [x] Comment editing

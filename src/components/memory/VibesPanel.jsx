@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { FiX } from "react-icons/fi";
+import { FiCamera, FiX } from "react-icons/fi";
 
 import UserAvatar from "../friends/UserAvatar";
 import { useAuth } from "../../hooks/useAuth";
@@ -142,13 +142,14 @@ function VibersList({ memoryId, vibe, onNavigate }) {
                                 <span className="relative shrink-0">
                                     <UserAvatar
                                         user={viber}
-                                        size="sm"
+                                        size="md"
                                         style={viberVibe ? { boxShadow: `0 0 0 2px #15151D, 0 0 0 4px ${viberVibe.color}` } : undefined}
                                     />
                                     {viberVibe && (
                                         <span
                                             aria-hidden="true"
-                                            className="absolute -bottom-1 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#15151D] text-xs leading-none"
+                                            title={viberVibe.label}
+                                            className="absolute -bottom-1.5 -right-2 flex h-7 w-7 items-center justify-center rounded-full bg-[#15151D] text-lg leading-none"
                                         >
                                             {viberVibe.emoji}
                                         </span>
@@ -162,9 +163,16 @@ function VibersList({ memoryId, vibe, onNavigate }) {
                                     <span className="block truncate text-sm text-zinc-500">@{viber.username}</span>
                                 </span>
                                 <span className="flex shrink-0 flex-col items-end gap-0.5">
+                                    {/* The emoji is on the photo; screen readers hear its name here. */}
                                     {viberVibe && (
-                                        <span className="text-sm text-zinc-200">
-                                            {viberVibe.label}
+                                        <span className="flex items-center">
+                                            {viber.inTheMoment && (
+                                                <FiCamera aria-hidden="true" title="Snapped" className="text-sm text-zinc-400" />
+                                            )}
+                                            <span className="sr-only">
+                                                {viberVibe.label}
+                                                {viber.inTheMoment ? ", snapped" : ""}
+                                            </span>
                                         </span>
                                     )}
                                     {viber.vibedAt && (

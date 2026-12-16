@@ -12,6 +12,7 @@ import {
     updateMemoryComment as updateMemoryCommentRequest,
     deleteMemoryComment as deleteMemoryCommentRequest
 } from "../../services/memoryService";
+import { withVibeSelfie } from "../../utils/vibes";
 
 
 const initialState = {
@@ -121,12 +122,15 @@ function applyVibeSummary(state, { memoryId, vibeCount, viewerVibe, vibeCounts, 
 const notWhileSavingVibe = (memoryId, { getState }) =>
     getState().memories.interactionStatus.vibes[memoryId] !== "loading";
 
-/** Sets or changes your vibe: dispatch with { memoryId, vibe }. */
+/**
+ * Sets or changes your vibe: dispatch with { memoryId, vibe }, plus
+ * `photo` (an in-the-moment selfie) for an extra vibe.
+ */
 export const setMemoryVibe = createAsyncThunk(
     "memories/setMemoryVibe",
-    async ({ memoryId, vibe }, { rejectWithValue }) => {
+    async ({ memoryId, vibe, photo = null }, { rejectWithValue }) => {
         try {
-            return { memoryId, ...(await setMemoryVibeRequest(memoryId, vibe)) };
+            return { memoryId, ...(await setMemoryVibeRequest(memoryId, vibe, photo)) };
         } catch (error) {
             return rejectWithValue(
                 error.response?.data?.message ||
@@ -296,6 +300,23 @@ const memoriesSlice = createSlice({
 
     initialState,
 
+    reducers: {
+        // After you save or remove the selfie for a vibe, your faces on
+        // Echoes you gave that vibe change straight away.
+        // Payload: { userId, vibe, selfieUrl } (selfieUrl null when removed).
+        vibeSelfieChanged(state, action) {
+            const { userId, vibe, selfieUrl } = action.payload;
+
+            for (const memory of state.memories) {
+                if (memory.recentVibers?.length) {
+                    memory.recentVibers = memory.recentVibers.map((viber) =>
+                        withVibeSelfie(viber, userId, vibe, selfieUrl)
+                    );
+                }
+            }
+        }
+    },
+
     extraReducers: (builder) => {
         builder
             .addCase(fetchMemories.pending, (state) => {
@@ -363,6 +384,7 @@ const memoriesSlice = createSlice({
                     vibeCounts: existingMemory.vibeCounts,
                     recentVibers: existingMemory.recentVibers,
                     commentCount: existingMemory.commentCount,
+                    latestComment: existingMemory.latestComment,
                     comments: existingMemory.comments
                 };
             })
@@ -470,6 +492,7 @@ const memoriesSlice = createSlice({
 
                 memory.comments.push(comment);
                 memory.commentCount += 1;
+                memory.latestComment = comment;
             })
 
             .addCase(createMemoryComment.rejected, (state, action) => {
@@ -508,6 +531,10 @@ const memoriesSlice = createSlice({
                 }
 
                 memory.comments[commentIndex] = comment;
+
+                if (memory.latestComment?.id === comment.id) {
+                    memory.latestComment = comment;
+                }
             })
 
             .addCase(editMemoryComment.rejected, (state, action) => {
@@ -551,6 +578,10 @@ const memoriesSlice = createSlice({
                 );
 
                 memory.commentCount -= 1;
+
+                if (memory.latestComment?.id === commentId) {
+                    memory.latestComment = memory.comments.at(-1) ?? null;
+                }
             })
             
             .addCase(removeMemoryComment.rejected, (state, action) => {
@@ -582,5 +613,7 @@ export const selectDeleteCommentLoading = (state, memoryId, commentId) =>
     ] === "loading";
 
 
+
+export const { vibeSelfieChanged } = memoriesSlice.actions;
 
 export const memoriesReducer = memoriesSlice.reducer;

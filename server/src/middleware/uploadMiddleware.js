@@ -67,6 +67,10 @@ function singleImage(field) {
 
 export const uploadMemoryImage = singleImage("image");
 
+// A vibe selfie, or an in-the-moment photo sent with a vibe: one square
+// photo as "image". A request without a file (plain JSON) passes through.
+export const uploadVibePhoto = singleImage("image");
+
 // A profile photo: the square crop as "image", and optionally the original
 // it was cropped from as "original".
 const profilePhotoHandler = upload.fields([

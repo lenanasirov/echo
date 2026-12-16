@@ -10,6 +10,7 @@ import { createSpotifyRouter } from "./routes/spotifyRoutes.js";
 import friendshipService from "./services/friendships.js";
 import userStatsService from "./services/userStats.js";
 import profilePhotoService from "./services/profilePhotos.js";
+import vibeSelfieService from "./services/vibeSelfies.js";
 import notificationService from "./services/notifications.js";
 import { createUserRouter } from "./routes/userRoutes.js";
 import { createFriendRouter } from "./routes/friendRoutes.js";
@@ -85,7 +86,8 @@ if (env.spotify.configured) {
 app.use("/api/users", createUserRouter({
     friendshipService,
     userStatsService,
-    profilePhotoService
+    profilePhotoService,
+    vibeSelfieService
 }));
 app.use("/api/friends", createFriendRouter({ friendshipService }));
 app.use("/api/notifications", createNotificationRouter({ notificationService }));

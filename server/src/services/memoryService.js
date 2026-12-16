@@ -28,6 +28,7 @@ import {
     VIBERS_PREVIEW_SIZE,
     assertNotOwnMemory,
     groupRecentVibers,
+    isRegularVibeId,
     groupVibeCounts,
     normalizeVibeInput,
     parseVibeFilter,
@@ -35,6 +36,7 @@ import {
     toVibersPage,
     withVibes
 } from "./vibeRules.js";
+import { groupLatestComments, withLatestComments } from "./commentPreview.js";
 
 
 // Full memory row with author and engagement. Callers add WHERE.
@@ -84,16 +86,28 @@ const MEMORY_SELECT = `
 
 // A vibe with its person, for the vibes list and the newest few. vibed_at
 // is when the vibe was last set; vibed_at_ms is that time as epoch
-// milliseconds, for the paging cursor.
+// milliseconds, for the paging cursor. photo_url is an in-the-moment
+// selfie and selfie_url the person's vibe selfie for that vibe, from
+// VIBER_JOINS.
 const VIBER_COLUMNS = `
     mv.memory_id,
     mv.user_id,
     mv.vibe,
+    mv.photo_url,
+    vs.photo_url AS selfie_url,
     u.name AS user_name,
     u.username AS user_username,
     u.avatar_url AS user_avatar_url,
     mv.updated_at AS vibed_at,
     ROUND(UNIX_TIMESTAMP(mv.updated_at) * 1000) AS vibed_at_ms
+`;
+
+const VIBER_JOINS = `
+    INNER JOIN users u
+        ON mv.user_id = u.id
+    LEFT JOIN vibe_selfies vs
+        ON vs.user_id = mv.user_id
+        AND vs.vibe = mv.vibe
 `;
 
 /** The newest people to give a vibe to each of these Echoes. */
@@ -113,8 +127,7 @@ async function getRecentVibers(memoryIds) {
                     ORDER BY mv.updated_at DESC, mv.user_id DESC
                 ) AS position
             FROM memory_vibes mv
-            INNER JOIN users u
-                ON mv.user_id = u.id
+            ${VIBER_JOINS}
             WHERE mv.memory_id IN (?)
         ) ranked
         WHERE position <= ?
@@ -144,12 +157,55 @@ async function getVibeCounts(memoryIds) {
     return groupVibeCounts(rows);
 }
 
-/** Adds the vibe details to the Echoes the viewer can fully see. */
+/** The newest comment on each of these Echoes, with its author. */
+async function getLatestComments(memoryIds) {
+    if (memoryIds.length === 0) {
+        return new Map();
+    }
+
+    const [rows] = await pool.query(
+        `
+        SELECT *
+        FROM (
+            SELECT
+                mc.id,
+                mc.memory_id,
+                mc.user_id,
+                mc.content,
+                mc.created_at,
+                u.name AS user_name,
+                u.username AS user_username,
+                u.avatar_url AS user_avatar_url,
+                ROW_NUMBER() OVER (
+                    PARTITION BY mc.memory_id
+                    ORDER BY mc.created_at DESC, mc.id DESC
+                ) AS position
+            FROM memory_comments mc
+            INNER JOIN users u
+                ON mc.user_id = u.id
+            WHERE mc.memory_id IN (?)
+        ) ranked
+        WHERE position = 1
+        `,
+        [memoryIds]
+    );
+
+    return groupLatestComments(rows);
+}
+
+/**
+ * Adds the vibe details and the latest comment to the Echoes the viewer
+ * can fully see.
+ */
 async function addVibes(memories) {
     const ids = memories.filter((memory) => !memory.locked).map((memory) => memory.id);
-    const [counts, recent] = await Promise.all([getVibeCounts(ids), getRecentVibers(ids)]);
+    const [counts, recent, latest] = await Promise.all([
+        getVibeCounts(ids),
+        getRecentVibers(ids),
+        getLatestComments(ids)
+    ]);
 
-    return withVibes(memories, { counts, recent });
+    return withLatestComments(withVibes(memories, { counts, recent }), latest);
 }
 
 /**
@@ -514,6 +570,18 @@ export async function deleteMemory({ memoryId, userId }) {
 
     await requireOwnMemory(memoryRows[0], userId);
 
+    // Its vibes go with it (ON DELETE CASCADE), so their in-the-moment
+    // photos are collected first, to be deleted from storage.
+    const [vibePhotoRows] = await pool.query(
+        `
+        SELECT photo_public_id
+        FROM memory_vibes
+        WHERE memory_id = ?
+          AND photo_public_id IS NOT NULL
+        `,
+        [memoryId]
+    );
+
     await pool.query(
         `
         DELETE FROM memories
@@ -523,8 +591,9 @@ export async function deleteMemory({ memoryId, userId }) {
     );
 
     return {
-        imagePublicId: memoryRows[0].image_public_id
-    }
+        imagePublicId: memoryRows[0].image_public_id,
+        vibePhotoPublicIds: vibePhotoRows.map((row) => row.photo_public_id)
+    };
 }
 
 /**
@@ -585,8 +654,7 @@ export async function getMemoryVibers(memoryId, viewerId, { vibe, before } = {})
         `
         SELECT ${VIBER_COLUMNS}
         FROM memory_vibes mv
-        INNER JOIN users u
-            ON mv.user_id = u.id
+        ${VIBER_JOINS}
         WHERE mv.memory_id = ?
         ${vibeFilter ? "AND mv.vibe = ?" : ""}
         ${cursor ? `AND (${vibedAtMs} < ? OR (${vibedAtMs} = ? AND mv.user_id < ?))` : ""}
@@ -600,56 +668,120 @@ export async function getMemoryVibers(memoryId, viewerId, { vibe, before } = {})
 }
 
 /**
- * Sets or changes the viewer's vibe on a friend's Echo, and remembers it
- * as their next one-tap vibe. Only a new vibe notifies the Echo's owner;
- * changing it sends nothing new. Returns the Echo's vibe details and
- * `last_vibe`.
+ * Throws unless the viewer may give this Echo a vibe: it must be one they
+ * can interact with, and not their own. Checked before an in-the-moment
+ * photo is uploaded.
  */
-export async function setMemoryVibe(memoryId, userId, vibeInput) {
-    const vibe = normalizeVibeInput(vibeInput);
+export async function assertCanVibe(memoryId, userId) {
     const memory = await requireInteractableMemory(memoryId, userId);
 
     assertNotOwnMemory(memory, userId);
 
+    return memory;
+}
+
+function vibeNotFoundError() {
+    const error = new Error("You haven't given this Echo a vibe.");
+    error.status = 404;
+    error.code = "vibe_not_found";
+    return error;
+}
+
+/**
+ * Sets or changes the viewer's vibe on a friend's Echo. A regular vibe
+ * becomes their next one-tap vibe. An extra vibe comes with `photo`, an
+ * in-the-moment selfie already stored ({ url, publicId }); a regular vibe
+ * never has one. Only a new vibe notifies the Echo's owner; changing it
+ * sends nothing new.
+ *
+ * Returns { vibes, previousPhotoPublicId }: the Echo's vibe details with
+ * `last_vibe`, and the in-the-moment photo this replaced (to delete), or
+ * null.
+ */
+export async function setMemoryVibe(memoryId, userId, vibeInput, { photo = null } = {}) {
+    const vibe = normalizeVibeInput(vibeInput, { hasPhoto: Boolean(photo) });
+    const memory = await assertCanVibe(memoryId, userId);
+    let previousPhotoPublicId = null;
+
     await withNotifications(async (query, notifications) => {
-        // A regular vibe never carries an in-the-moment photo.
-        const [result] = await query(
+        const [previous] = await query(
             `
-            INSERT INTO memory_vibes (memory_id, user_id, vibe)
-            VALUES (?, ?, ?)
-            ON DUPLICATE KEY UPDATE
-                vibe = VALUES(vibe),
-                photo_url = NULL,
-                photo_public_id = NULL,
-                updated_at = CURRENT_TIMESTAMP(3)
+            SELECT photo_public_id
+            FROM memory_vibes
+            WHERE memory_id = ?
+              AND user_id = ?
+            FOR UPDATE
             `,
-            [memoryId, userId, vibe]
+            [memoryId, userId]
         );
 
-        await query(
+        const [result] = await query(
             `
-            UPDATE users
-            SET last_vibe = ?
-            WHERE id = ?
+            INSERT INTO memory_vibes (memory_id, user_id, vibe, photo_url, photo_public_id)
+            VALUES (?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE
+                vibe = VALUES(vibe),
+                photo_url = VALUES(photo_url),
+                photo_public_id = VALUES(photo_public_id),
+                updated_at = CURRENT_TIMESTAMP(3)
             `,
-            [vibe, userId]
+            [memoryId, userId, vibe, photo?.url ?? null, photo?.publicId ?? null]
         );
+
+        // Only regular vibes are given with one tap.
+        if (isRegularVibeId(vibe)) {
+            await query(
+                `
+                UPDATE users
+                SET last_vibe = ?
+                WHERE id = ?
+                `,
+                [vibe, userId]
+            );
+        }
 
         // 1 is a new row; 2 is an existing one that was changed.
         if (result.affectedRows === 1) {
             await memoryLiked(notifications, { memory, likerId: userId });
         }
+
+        previousPhotoPublicId = previous[0]?.photo_public_id ?? null;
     });
 
-    return { ...(await getVibeSummary(memoryId, userId)), last_vibe: vibe };
+    const [users] = await pool.query("SELECT last_vibe FROM users WHERE id = ?", [userId]);
+
+    return {
+        vibes: { ...(await getVibeSummary(memoryId, userId)), last_vibe: users[0]?.last_vibe ?? null },
+        previousPhotoPublicId
+    };
 }
 
-/** Removes the viewer's vibe from an Echo, and its notification. */
+/**
+ * Removes the viewer's vibe from an Echo, and its notification. Returns
+ * { vibes, previousPhotoPublicId }: the Echo's vibe details, and its
+ * in-the-moment photo (to delete), or null.
+ */
 export async function removeMemoryVibe(memoryId, userId) {
     const memory = await requireInteractableMemory(memoryId, userId);
+    let previousPhotoPublicId = null;
 
     await withNotifications(async (query, notifications) => {
-        const [result] = await query(
+        const [previous] = await query(
+            `
+            SELECT photo_public_id
+            FROM memory_vibes
+            WHERE memory_id = ?
+              AND user_id = ?
+            FOR UPDATE
+            `,
+            [memoryId, userId]
+        );
+
+        if (previous.length === 0) {
+            throw vibeNotFoundError();
+        }
+
+        await query(
             `
             DELETE FROM memory_vibes
             WHERE memory_id = ?
@@ -658,17 +790,15 @@ export async function removeMemoryVibe(memoryId, userId) {
             [memoryId, userId]
         );
 
-        if (result.affectedRows === 0) {
-            const error = new Error("You haven't given this Echo a vibe.");
-            error.status = 404;
-            error.code = "vibe_not_found";
-            throw error;
-        }
-
         await memoryUnliked(notifications, { memory, likerId: userId });
+
+        previousPhotoPublicId = previous[0].photo_public_id ?? null;
     });
 
-    return getVibeSummary(memoryId, userId);
+    return {
+        vibes: await getVibeSummary(memoryId, userId),
+        previousPhotoPublicId
+    };
 }
 
 export async function getMemoryComments(memoryId, viewerId) {

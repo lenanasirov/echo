@@ -56,16 +56,46 @@ export function getOneTapVibe(lastVibe) {
     return vibe && !vibe.extra ? vibe.id : DEFAULT_VIBE;
 }
 
-/** A person and their vibe, from the API. */
+/**
+ * A person and their vibe, from the API. `avatarUrl` is the face to show
+ * for this vibe: their in-the-moment selfie, else their vibe selfie, else
+ * their profile photo (`profileAvatarUrl`).
+ */
 export function mapViberFromApi(viber) {
+    const profileAvatarUrl = viber.avatar_url ?? null;
+
     return {
         id: viber.id,
         name: viber.name,
         username: viber.username,
-        avatarUrl: viber.avatar_url ?? null,
+        avatarUrl: viber.face_url ?? profileAvatarUrl,
+        profileAvatarUrl,
+        inTheMoment: Boolean(viber.in_the_moment),
         vibe: viber.vibe,
         vibedAt: viber.vibed_at ?? null
     };
+}
+
+/** Your vibe selfies from the API, as { [vibe]: photo URL }. */
+export function mapVibeSelfiesFromApi(selfies = []) {
+    return Object.fromEntries(
+        selfies
+            .filter((selfie) => getVibe(selfie.vibe) && !getVibe(selfie.vibe).extra && selfie.photo_url)
+            .map((selfie) => [selfie.vibe, selfie.photo_url])
+    );
+}
+
+/**
+ * A person's face after they change the selfie for `vibe` (null when it
+ * was removed): reactions with that vibe show the new selfie, or their
+ * profile photo. In-the-moment reactions keep their own photo.
+ */
+export function withVibeSelfie(viber, userId, vibe, selfieUrl) {
+    if (String(viber.id) !== String(userId) || viber.vibe !== vibe || viber.inTheMoment) {
+        return viber;
+    }
+
+    return { ...viber, avatarUrl: selfieUrl ?? viber.profileAvatarUrl ?? null };
 }
 
 /** An Echo's vibe details, from an Echo or a set/remove vibe response. */

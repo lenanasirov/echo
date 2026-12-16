@@ -10,10 +10,14 @@ import {
     encodeVibesCursor,
     groupRecentVibers,
     groupVibeCounts,
+    isRegularVibeId,
     isVibeId,
+    normalizeSelfieVibe,
     normalizeVibeInput,
     parseVibeFilter,
     parseVibesCursor,
+    presentVibeSelfie,
+    presentViber,
     toVibersPage,
     withVibes
 } from "./vibeRules.js";
@@ -76,10 +80,63 @@ describe("normalizeVibeInput", () => {
         rejects(() => normalizeVibeInput("party"), 400, "vibe_photo_required");
     });
 
+    it("accepts an extra vibe with an in-the-moment photo", () => {
+        assert.equal(normalizeVibeInput("party", { hasPhoto: true }), "party");
+        assert.equal(normalizeVibeInput(" miss-you ", { hasPhoto: true }), "miss-you");
+    });
+
+    it("refuses a photo with a regular vibe", () => {
+        rejects(() => normalizeVibeInput("love", { hasPhoto: true }), 400, "vibe_photo_not_allowed");
+    });
+
     it("refuses anything that isn't a vibe", () => {
         for (const value of [undefined, null, "", "like", "heartfelt", "🤩 Hyped", 3, ["hyped"]]) {
             rejects(() => normalizeVibeInput(value), 400, "invalid_vibe");
+            rejects(() => normalizeVibeInput(value, { hasPhoto: true }), 400, "invalid_vibe");
         }
+    });
+});
+
+describe("normalizeSelfieVibe", () => {
+    it("accepts the regular vibes only", () => {
+        assert.equal(normalizeSelfieVibe("dying"), "dying");
+        assert.ok(VIBES.every((vibe) => isRegularVibeId(vibe.id)));
+        assert.ok(EXTRA_VIBES.every((vibe) => !isRegularVibeId(vibe.id)));
+    });
+
+    it("refuses extra vibes and anything else", () => {
+        for (const value of ["party", "like", "", undefined, 4]) {
+            rejects(() => normalizeSelfieVibe(value), 400, "invalid_vibe");
+        }
+    });
+});
+
+describe("presentVibeSelfie", () => {
+    it("returns the vibe, photo and when it was saved", () => {
+        assert.deepEqual(
+            presentVibeSelfie({ user_id: 4, vibe: "wow", photo_url: "https://x/wow.jpg", photo_public_id: "secret", updated_at: "t" }),
+            { vibe: "wow", photo_url: "https://x/wow.jpg", updated_at: "t" }
+        );
+    });
+});
+
+describe("presentViber faces", () => {
+    it("shows the in-the-moment selfie first", () => {
+        const viber = presentViber({ ...vibeRow(1, 2, 1000, "party"), photo_url: "moment.jpg", selfie_url: null });
+
+        assert.equal(viber.face_url, "moment.jpg");
+        assert.equal(viber.in_the_moment, true);
+    });
+
+    it("else the vibe selfie, else nothing (the profile photo)", () => {
+        const withSelfie = presentViber({ ...vibeRow(1, 2, 1000, "wow"), photo_url: null, selfie_url: "selfie.jpg" });
+        const without = presentViber(vibeRow(1, 2, 1000, "wow"));
+
+        assert.equal(withSelfie.face_url, "selfie.jpg");
+        assert.equal(withSelfie.in_the_moment, false);
+        assert.equal(without.face_url, null);
+        assert.equal(without.in_the_moment, false);
+        assert.ok(!("photo_public_id" in without));
     });
 });
 
@@ -135,7 +192,7 @@ describe("toVibersPage", () => {
         const page = toVibersPage(rows, 2);
 
         assert.deepEqual(page.vibers.map((viber) => [viber.id, viber.vibe]), [[3, "wow"], [2, "hyped"]]);
-        assert.deepEqual(Object.keys(page.vibers[0]), ["id", "name", "username", "avatar_url", "vibe", "vibed_at"]);
+        assert.deepEqual(Object.keys(page.vibers[0]), ["id", "name", "username", "avatar_url", "vibe", "face_url", "in_the_moment", "vibed_at"]);
         assert.equal(page.next_cursor, "2000_2");
     });
 

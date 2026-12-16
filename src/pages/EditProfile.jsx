@@ -6,6 +6,7 @@ import SongSelector from "../components/memory/SongSelector";
 import BioField from "../components/profile/BioField";
 import GenrePicker from "../components/profile/GenrePicker";
 import ProfilePhotoField from "../components/profile/ProfilePhotoField";
+import VibeSelfiesField from "../components/profile/VibeSelfiesField";
 import { useAuth } from "../hooks/useAuth";
 import { getProfileChanges, isBioTooLong } from "../utils/profile";
 
@@ -110,6 +111,17 @@ function EditProfile() {
                         <div className="mt-4">
                             <ProfilePhotoField />
                         </div>
+                    </div>
+
+                    <div className="my-8 border-t border-white/10" />
+
+                    {/* Vibe selfies */}
+                    <div role="group" aria-labelledby="vibes-heading" aria-describedby="vibes-note">
+                        <SectionLabel id="vibes-heading">Vibe selfies</SectionLabel>
+                        <p id="vibes-note" className="mt-1 text-sm text-zinc-500">
+                            Take a selfie making each face. When you react with it, friends see your selfie.
+                        </p>
+                        <VibeSelfiesField />
                     </div>
 
                     <div className="my-8 border-t border-white/10" />

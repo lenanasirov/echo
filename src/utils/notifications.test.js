@@ -50,7 +50,7 @@ describe("describeNotification", () => {
 
     it("names the vibe, shows the song and opens the memory", () => {
         const result = describeNotification({ type: "memory_like", actor, memory, vibe: "dying" });
-        assert.equal(result.text, "Dana reacted 😂 Dying to your Echo");
+        assert.equal(result.text, "Dana reacted 😂 to your Echo");
         assert.equal(result.detail, "Holocene · Bon Iver");
         assert.equal(result.href, "/memory/7");
     });

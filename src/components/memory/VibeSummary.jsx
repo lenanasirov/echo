@@ -6,10 +6,11 @@ import { useAuth } from "../../hooks/useAuth";
 import { describeVibeSummary, getVibe } from "../../utils/vibes";
 
 /**
- * The summary line under an Echo, e.g. "😂 Mostly Dying · Ana, Ben and 3
- * others", with the newest people's photos ringed in their vibe's colour.
- * Opens the full list. Nothing on locked Echoes; without vibes, nothing,
- * or "No vibes yet" with `showEmpty` (on your own Echo).
+ * The vibes line under an Echo: the newest 3 people's faces, overlapping,
+ * each ringed in its vibe's colour and wearing its emoji, then "Ana, Ben
+ * and 3 others". Screen readers hear "Mostly Dying, from Ana, Ben and 3
+ * others". Opens the full list. Nothing on locked Echoes; without vibes,
+ * nothing, or "No vibes yet" with `showEmpty` (on your own Echo).
  */
 function VibeSummary({ memory, showEmpty = false, className = "" }) {
     const { user } = useAuth();
@@ -37,27 +38,40 @@ function VibeSummary({ memory, showEmpty = false, className = "" }) {
                     event.stopPropagation();
                     setIsOpen(true);
                 }}
-                className={`group flex min-w-0 max-w-full items-center gap-2.5 rounded-full py-1 pr-2 text-left text-sm text-zinc-400 transition hover:text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 ${className}`}
+                className={`group flex min-w-0 max-w-full items-center gap-2 rounded-full py-1 pr-2 text-left text-sm text-zinc-400 transition hover:text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 ${className}`}
             >
-                <span className="flex shrink-0 -space-x-1.5">
-                    {faces.map((viber) => (
-                        <UserAvatar
-                            key={viber.id}
-                            user={viber}
-                            size="mini"
-                            className="border-2 border-[#15151D]"
-                            style={{ boxShadow: `0 0 0 1.5px ${getVibe(viber.vibe)?.color ?? "#a855f7"}` }}
-                        />
-                    ))}
+                {/* Overlapping faces, each wearing its vibe's emoji. Earlier
+                    faces sit on top, so every emoji stays visible. */}
+                <span aria-hidden="true" className="flex shrink-0 items-center pb-0.5 pr-1">
+                    {faces.map((viber, index) => {
+                        const vibe = getVibe(viber.vibe);
+
+                        return (
+                            <span
+                                key={viber.id}
+                                className={`relative ${index > 0 ? "-ml-2" : ""}`}
+                                style={{ zIndex: faces.length - index }}
+                            >
+                                <UserAvatar
+                                    user={viber}
+                                    size="tab"
+                                    className="border-2 border-[#15151D]"
+                                    style={{ boxShadow: `0 0 0 1.5px ${vibe?.color ?? "#a855f7"}` }}
+                                />
+                                {vibe && (
+                                    <span className="absolute -bottom-1 -right-1.5 flex h-[1.125rem] w-[1.125rem] items-center justify-center rounded-full bg-[#15151D] text-xs leading-none">
+                                        {vibe.emoji}
+                                    </span>
+                                )}
+                            </span>
+                        );
+                    })}
                 </span>
 
-                <span className="min-w-0 truncate">
-                    <span className="font-medium text-zinc-200 group-hover:text-white">
-                        <span aria-hidden="true">{summary.lead.emoji} </span>
-                        {summary.lead.text}
-                    </span>
-                    <span aria-hidden="true"> · </span>
-                    <span className="sr-only">, from </span>
+                {/* On the narrowest phones only the faces show; screen readers
+                    still hear the names. */}
+                <span className="line-clamp-2 min-w-0 leading-tight max-[359px]:sr-only">
+                    <span className="sr-only">{summary.lead.text}, from </span>
                     {summary.people.map((part, index) => (part.strong ? (
                         <span key={index} className="font-medium text-zinc-200 group-hover:text-white">
                             {part.text}
