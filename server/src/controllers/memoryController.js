@@ -22,21 +22,6 @@ import { normalizeMoodInput } from "../services/moodRules.js";
 import { normalizeVibeInput } from "../services/vibeRules.js";
 import { VIBE_PHOTO_TRANSFORMATION } from "../services/vibeSelfies.js";
 
-/** Deletes stored images that are no longer used; failures are only logged. */
-async function deleteUnusedImages(publicIds, reason) {
-    for (const publicId of publicIds) {
-        if (!publicId) {
-            continue;
-        }
-
-        try {
-            await deleteImage(publicId);
-        } catch (cleanupError) {
-            console.error(`Failed to clean up a Cloudinary image ${reason}:`, cleanupError);
-        }
-    }
-}
-
 export async function getMemories(req, res, next) {
     try {
         const memories = await getVisibleMemories(req.user.id);
@@ -216,129 +201,6 @@ export async function patchMemory(req, res, next) {
     }
 }
 
-export async function removeMemory(req, res, next) {
-    try {
-        const { memoryId } = req.params;
-
-        const result = await deleteMemory({
-            memoryId,
-            userId: req.user.id
-        });
-
-        if (result.imagePublicId) {
-            try {
-                const cleanupResult = await deleteImage(
-                    result.imagePublicId
-                );
-
-                console.log(
-                    "Deleted Cloudinary image cleanup result:", 
-                    cleanupResult
-                );
-            } catch (cleanupError) {
-                console.error(
-                    "Failed to clean up Cloudinary image after memory deletion:", 
-                    cleanupError
-                );
-            }
-        }
-
-        await deleteUnusedImages(
-            result.vibePhotoPublicIds ?? [],
-            "of an in-the-moment vibe after memory deletion"
-        );
-
-        res.status(200).json({
-            success: true,
-            message: "Echo deleted."
-        });
-    } catch (error) {
-        next(error);
-    }
-}
-
-/**
- * Sets the viewer's vibe. JSON { vibe } for a regular vibe; multipart with
- * "vibe" and "image" (an in-the-moment selfie) for an extra vibe. The
- * vibe and access are checked before the photo is stored, and a photo
- * that isn't saved, or that the new vibe replaces, is deleted.
- */
-export async function putVibe(req, res, next) {
-    let uploaded = null;
-
-    try {
-        const { memoryId } = req.params;
-        const vibe = req.body?.vibe;
-
-        if (req.file) {
-            normalizeVibeInput(vibe, { hasPhoto: true });
-            await assertCanVibe(memoryId, req.user.id);
-
-            uploaded = await uploadImage(req.file, {
-                folder: "echo/vibe-moments",
-                transformation: VIBE_PHOTO_TRANSFORMATION
-            });
-        }
-
-        const result = await setMemoryVibe(memoryId, req.user.id, vibe, { photo: uploaded });
-        uploaded = null;
-
-        await deleteUnusedImages(
-            [result.previousPhotoPublicId],
-            "of an in-the-moment vibe after it was replaced"
-        );
-
-        res.status(200).json({
-            success: true,
-            data: result.vibes
-        });
-    } catch (error) {
-        if (uploaded) {
-            await deleteUnusedImages(
-                [uploaded.publicId],
-                "of an in-the-moment vibe after saving it failed"
-            );
-        }
-
-        next(error);
-    }
-}
-
-export async function deleteVibe(req, res, next) {
-    try {
-        const result = await removeMemoryVibe(req.params.memoryId, req.user.id);
-
-        await deleteUnusedImages(
-            [result.previousPhotoPublicId],
-            "of an in-the-moment vibe after it was removed"
-        );
-
-        res.status(200).json({
-            success: true,
-            data: result.vibes
-        });
-    } catch (error) {
-        next(error);
-    }
-}
-
-export async function getVibes(req, res, next) {
-    try {
-        const page = await getMemoryVibers(
-            req.params.memoryId,
-            req.user.id,
-            { vibe: req.query.vibe, before: req.query.before }
-        );
-
-        res.status(200).json({
-            success: true,
-            data: page
-        });
-    } catch (error) {
-        next(error);
-    }
-}
-
 export async function getComments(req, res, next) {
     try {
         const comments = await getMemoryComments(
@@ -406,3 +268,136 @@ export async function deleteComment(req, res, next) {
     }
 }
 
+/**
+ * Deleting an Echo and its vibes, with the photos they leave behind.
+ * `memories` is the memory service (deleteMemory and the vibe functions);
+ * `images` stores photos: upload(file, options) and remove(publicId).
+ * Photos that are no longer used are deleted, and a failed delete is only
+ * logged.
+ */
+export function createMemoryController({ memories, images, logger = console }) {
+    async function deleteUnusedImages(publicIds, reason) {
+        for (const publicId of publicIds) {
+            if (!publicId) {
+                continue;
+            }
+
+            try {
+                await images.remove(publicId);
+            } catch (cleanupError) {
+                logger.error(`Failed to clean up a Cloudinary image ${reason}:`, cleanupError);
+            }
+        }
+    }
+
+    async function removeMemory(req, res, next) {
+        try {
+            const result = await memories.deleteMemory({
+                memoryId: req.params.memoryId,
+                userId: req.user.id
+            });
+
+            await deleteUnusedImages([result.imagePublicId], "after memory deletion");
+            await deleteUnusedImages(
+                result.vibePhotoPublicIds ?? [],
+                "of an in-the-moment vibe after memory deletion"
+            );
+
+            res.status(200).json({
+                success: true,
+                message: "Echo deleted."
+            });
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    /**
+     * Sets the viewer's vibe. JSON { vibe } for a regular vibe; multipart
+     * with "vibe" and "image" (an in-the-moment selfie) for an extra vibe.
+     * The vibe and access are checked before the photo is stored, and a
+     * photo that isn't saved, or that the new vibe replaces, is deleted.
+     */
+    async function putVibe(req, res, next) {
+        let uploaded = null;
+
+        try {
+            const { memoryId } = req.params;
+            const vibe = req.body?.vibe;
+
+            if (req.file) {
+                normalizeVibeInput(vibe, { hasPhoto: true });
+                await memories.assertCanVibe(memoryId, req.user.id);
+
+                uploaded = await images.upload(req.file, {
+                    folder: "echo/vibe-moments",
+                    transformation: VIBE_PHOTO_TRANSFORMATION
+                });
+            }
+
+            const result = await memories.setMemoryVibe(memoryId, req.user.id, vibe, { photo: uploaded });
+            uploaded = null;
+
+            await deleteUnusedImages(
+                [result.previousPhotoPublicId],
+                "of an in-the-moment vibe after it was replaced"
+            );
+
+            res.status(200).json({
+                success: true,
+                data: result.vibes
+            });
+        } catch (error) {
+            if (uploaded) {
+                await deleteUnusedImages(
+                    [uploaded.publicId],
+                    "of an in-the-moment vibe after saving it failed"
+                );
+            }
+
+            next(error);
+        }
+    }
+
+    async function deleteVibe(req, res, next) {
+        try {
+            const result = await memories.removeMemoryVibe(req.params.memoryId, req.user.id);
+
+            await deleteUnusedImages(
+                [result.previousPhotoPublicId],
+                "of an in-the-moment vibe after it was removed"
+            );
+
+            res.status(200).json({
+                success: true,
+                data: result.vibes
+            });
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    async function getVibes(req, res, next) {
+        try {
+            const page = await memories.getMemoryVibers(
+                req.params.memoryId,
+                req.user.id,
+                { vibe: req.query.vibe, before: req.query.before }
+            );
+
+            res.status(200).json({
+                success: true,
+                data: page
+            });
+        } catch (error) {
+            next(error);
+        }
+    }
+
+    return { removeMemory, putVibe, deleteVibe, getVibes };
+}
+
+export const { removeMemory, putVibe, deleteVibe, getVibes } = createMemoryController({
+    memories: { deleteMemory, assertCanVibe, setMemoryVibe, removeMemoryVibe, getMemoryVibers },
+    images: { upload: uploadImage, remove: deleteImage }
+});
