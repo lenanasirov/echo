@@ -88,3 +88,24 @@ body {
     animation-play-state: running;
   }
 }
+
+/* Vibe aura (issue #55): the glow under an Echo drifts slowly sideways
+   while it's on screen, so its colours pass through each other. The strip
+   holds the colours twice and moves by one copy, so it loops without a
+   jump. Without motion it stays still. */
+@keyframes echo-aura-drift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .echo-aura-strip {
+    animation: echo-aura-drift 28s linear infinite;
+    animation-play-state: paused;
+  }
+
+  .echo-aura-strip[data-visible="true"] {
+    animation-play-state: running;
+  }
+}

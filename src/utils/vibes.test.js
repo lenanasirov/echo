@@ -8,6 +8,10 @@ import {
     describeVibeLead,
     describeVibeSummary,
     describeVibers,
+    getAuraColors,
+    getAuraStops,
+    getAuraStrength,
+    hasVibeAura,
     getOneTapVibe,
     getVibe,
     getVibeTabs,
@@ -167,5 +171,74 @@ describe("describeVibeSummary", () => {
 
     it("is null without vibes", () => {
         assert.equal(describeVibeSummary({ vibeCounts: {}, recentVibers: [], vibeCount: 0 }), null);
+    });
+});
+
+describe("the aura", () => {
+    const colorOf = (id) => getVibe(id).color;
+
+    it("weights each vibe's colour by its count, most chosen first", () => {
+        assert.deepEqual(getAuraColors({ wow: 1, dying: 3 }), [
+            { color: colorOf("dying"), share: 0.75 },
+            { color: colorOf("wow"), share: 0.25 }
+        ]);
+    });
+
+    it("breaks ties in tray order and skips unknown or empty vibes", () => {
+        assert.deepEqual(
+            getAuraColors({ wow: 2, love: 2, nope: 9, dying: 0 }).map((entry) => entry.color),
+            [colorOf("love"), colorOf("wow")]
+        );
+    });
+
+    it("keeps the top 5 colours, with shares adding up to 1", () => {
+        const colors = getAuraColors({ love: 6, dying: 5, wow: 4, obsessed: 3, aww: 2, crying: 1, omg: 1 });
+
+        assert.equal(colors.length, 5);
+        assert.equal(colors[0].color, colorOf("love"));
+        assert.ok(Math.abs(colors.reduce((sum, entry) => sum + entry.share, 0) - 1) < 1e-9);
+    });
+
+    it("has no colours without vibes", () => {
+        assert.deepEqual(getAuraColors({}), []);
+        assert.deepEqual(getAuraColors(), []);
+    });
+
+    it("blends the colours side by side, ending where it starts so it can repeat", () => {
+        const stops = getAuraStops([
+            { color: "#111111", share: 0.5 },
+            { color: "#222222", share: 0.25 },
+            { color: "#333333", share: 0.25 }
+        ]);
+
+        assert.equal(stops, "#111111 0%, #222222 37.5%, #333333 62.5%, #111111 100%");
+    });
+
+    it("uses a single colour all the way across", () => {
+        assert.equal(getAuraStops([{ color: "#111111", share: 1 }]), "#111111, #111111");
+    });
+
+    it("has no stops without colours", () => {
+        assert.equal(getAuraStops([]), null);
+        assert.equal(getAuraStops(), null);
+    });
+
+    it("glows stronger and higher with more vibes, up to 10", () => {
+        assert.equal(getAuraStrength(0), null);
+        assert.equal(getAuraStrength("nope"), null);
+        assert.deepEqual(getAuraStrength(1), { opacity: 0.4, reach: 0.25 });
+        assert.deepEqual(getAuraStrength(10), { opacity: 0.9, reach: 0.65 });
+        assert.deepEqual(getAuraStrength(250), getAuraStrength(10));
+
+        const few = getAuraStrength(2);
+        const more = getAuraStrength(5);
+        assert.ok(more.opacity > few.opacity && more.reach > few.reach);
+    });
+
+    it("glows only on unlocked Echoes with vibes", () => {
+        assert.equal(hasVibeAura({ vibeCount: 2, vibeCounts: { love: 2 } }), true);
+        assert.equal(hasVibeAura({ vibeCount: 2, vibeCounts: { love: 2 }, locked: true }), false);
+        assert.equal(hasVibeAura({ vibeCount: 0, vibeCounts: {} }), false);
+        assert.equal(hasVibeAura(null), false);
     });
 });

@@ -18,14 +18,18 @@ import useImage from "../../hooks/useImage";
 import UserAvatar from "../friends/UserAvatar";
 import MemoryActions from "./MemoryActions";
 import MoodBadge from "./MoodBadge";
+import VibeAura from "./VibeAura";
 import { useAuth } from "../../hooks/useAuth";
 import { isMemoryOwner } from "../../utils/memoryUtils";
+import { hasVibeAura } from "../../utils/vibes";
 
 function MemoryCard({ memory, isLocked = false }) {
     const navigate = useNavigate();
 
     const { user } = useAuth();
     const isOwnEcho = isMemoryOwner(memory, user);
+    // A glowing card keeps its border on hover, so the two don't compete.
+    const glows = !isLocked && hasVibeAura(memory);
     const { imageUrl, isLoading } = useImage(memory?.image);
     const {
         playerState,
@@ -117,8 +121,8 @@ function MemoryCard({ memory, isLocked = false }) {
 
     return(
         <>
-            <motion.article
-                onClick={handleCardClick}
+            {/* The card lifts on hover together with its aura. */}
+            <motion.div
                 whileHover={{
                     y: -5
                 }}
@@ -133,19 +137,22 @@ function MemoryCard({ memory, isLocked = false }) {
                 transition={{
                     duration: 0.4
                 }}
-                className="
+            >
+            <VibeAura memory={isLocked ? null : memory}>
+            <article
+                onClick={handleCardClick}
+                className={`
                     cursor-pointer
                     overflow-hidden
                     rounded-3xl
                     border
                     border-white/10
                     bg-[#15151D]
+                    bg-clip-padding
                     transition-all
                     duration-300
-                    hover:border-purple-500/30
-                    hover:shadow-xl
-                    hover:shadow-purple-500/10
-                "
+                    ${glows ? "" : "hover:border-purple-500/30 hover:shadow-xl hover:shadow-purple-500/10"}
+                `}
             >
 
                 {/* Header */}
@@ -509,7 +516,9 @@ function MemoryCard({ memory, isLocked = false }) {
                     )}
 
             
-            </motion.article>
+            </article>
+            </VibeAura>
+            </motion.div>
 
             <SpotifyConnectModal
                 isOpen={isConnectModalOpen}
