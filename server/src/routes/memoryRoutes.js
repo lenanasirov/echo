@@ -6,9 +6,9 @@ import {
     postMemory,
     patchMemory,
     removeMemory,
-    postLike,
-    deleteLike,
-    getLikes,
+    putVibe,
+    deleteVibe,
+    getVibes,
     getComments,
     postComment,
     patchComment,
@@ -29,9 +29,9 @@ router.post("/", authenticate, uploadMemoryImage, postMemory);
 router.patch("/:memoryId", authenticate, uploadMemoryImage, patchMemory);
 router.delete("/:memoryId", authenticate, removeMemory);
 
-router.post("/:memoryId/like", authenticate, postLike);
-router.delete("/:memoryId/like", authenticate, deleteLike);
-router.get("/:memoryId/likes", authenticate, getLikes);
+router.put("/:memoryId/vibe", authenticate, putVibe);
+router.delete("/:memoryId/vibe", authenticate, deleteVibe);
+router.get("/:memoryId/vibes", authenticate, getVibes);
 
 router.get("/:memoryId/comments", authenticate, getComments);
 router.post("/:memoryId/comments", authenticate, postComment);

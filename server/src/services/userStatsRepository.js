@@ -21,10 +21,11 @@ export function createUserStatsRepository({ query }) {
                     m.image_url,
                     c.started_at AS cycle_started_at,
                     c.previous_cycle_id AS cycle_previous_cycle_id,
+                    -- Vibes took the place of likes (issue #55).
                     (
                         SELECT COUNT(*)
-                        FROM memory_likes l
-                        WHERE l.memory_id = m.id
+                        FROM memory_vibes v
+                        WHERE v.memory_id = m.id
                     ) AS like_count,
                     (
                         SELECT COUNT(*)

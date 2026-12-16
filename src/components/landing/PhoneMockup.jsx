@@ -15,7 +15,7 @@ const screens = {
 
         caption: "\"Late night drive.\"",
 
-        likes: 12,
+        vibes: 12,
         comments: 3
     },
 
@@ -80,7 +80,7 @@ const screens = {
 
         caption: "\"This reminds me of summer.\"",
 
-        likes: 24,
+        vibes: 24,
         comments: 5
     }
 };
@@ -257,7 +257,7 @@ function PhoneMockup ({ type, title, delay = 0 }) {
                                         "
                                     >
                                         <span>
-                                            ❤️ {content.likes}
+                                            🥰 {content.vibes}
                                         </span>
 
                                         <span>
@@ -503,7 +503,7 @@ function PhoneMockup ({ type, title, delay = 0 }) {
                                     >
 
                                         <span>
-                                            ❤️ {content.likes}
+                                            🥰 {content.vibes}
                                         </span>
 
 

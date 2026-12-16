@@ -160,9 +160,12 @@ mysql -u root -p < server/src/db/migrations/009_profile_photo_originals.sql
 
 # Databases with Echoes saved before mood IDs
 mysql -u root -p < server/src/db/migrations/010_mood_ids.sql
+
+# Databases created before vibes
+mysql -u root -p < server/src/db/migrations/011_vibes.sql
 ```
 
-Migrations `002` to `005` and `007` to `009` are required:
+Migrations `002` to `005`, `007` to `009`, and `011` are required:
 
 * Without `002`, creating a memory fails because the `client_request_id` column is missing.
 * Without `003`, every memory read fails because the `friendships` table is missing.
@@ -170,6 +173,7 @@ Migrations `002` to `005` and `007` to `009` are required:
 * Without `005`, registration fails with "Field 'id' doesn't have a default value", because the server no longer sends a user ID.
 * Without `007`, likes, comments and friend requests fail, because each one also saves a notification in the missing `notifications` table. New memories are still saved, but friends aren't told about them.
 * Without `008` or `009`, signing in and loading the signed-in user fail, because those queries read the profile photo and detail columns these migrations add.
+* Without `011`, signing in and every memory read fail, because they read `users.last_vibe` and the `memory_vibes` table. Run it once: it copies existing likes as 🥰 Love it vibes (except likes on your own Echo, since vibes can't go there) and leaves `memory_likes` in place, unused.
 
 Migration `010` converts moods saved as text (such as "😊 Happy") to mood IDs (`happy`). It's safe to run more than once, and the app shows and counts old moods correctly even before it runs.
 
@@ -246,7 +250,7 @@ Tests focus on the logic where mistakes are most costly:
 * Registration: the database assigns the user ID, concurrent registrations get different IDs, and only the password hash is stored
 * Notifications: who is told about friend requests, acceptances, likes, comments and friends' posts (never about their own actions), one post notification per friend per cycle, grouping likes on the same memory, removal when an action is undone or fails, paging, unread counts, marking as read, the 90-day cleanup, and login required on every endpoint
 * Profiles: bio, signature song and genre validation (including clearing each one), profile responses without email addresses or storage IDs, photo framing, and replacing or removing a photo and its original, including cleanup when an upload or save fails
-* Likers: the paging cursor, page size and order, the 3-liker preview per memory, no preview on locked memories, the "Liked by ..." wording, and login required on the likers endpoint
+* Vibes: the 8 regular and 16 extra vibes and their match between server and app, which vibes a reaction accepts, no vibes on your own Echo, the paging cursor, page size and order, the vibe filter, the 5-person preview and counts per vibe, nothing on locked memories, the summary line ("Mostly", a single vibe, ties) and its names, and login required on the vibe endpoints
 * Notification text and links: naming one person, two ("Dana and Eli"), or two and the rest ("Dana, Eli and 2 others"), where each notification leads, comment anchors, and the unread badge
 
 ---
@@ -319,11 +323,27 @@ After registering, new users land on `/welcome` instead of the Feed:
 * Each step saves through the same endpoints as Edit Profile.
 * The step is kept in the address (`/welcome?step=song`), so a reload, or coming back from Spotify sign-in, returns to it. Focus moves to each step's title.
 
-## Who Liked an Echo
+## Vibes
 
-* Under every Echo the viewer can fully see, the newest 3 likers' photos overlap next to "Liked by Ana and 2 others" (or "Liked by you"). It's hidden without likes and on locked Echoes.
-* Selecting it opens everyone who liked the Echo, newest first, 30 at a time with **Load more**: a panel from the right on desktop and a sheet from the bottom on phones. It has loading, empty and error (with **Try again**) states, Escape closes it, and each liker links to their profile.
-* Liking or unliking returns the new count and preview from the server, so "Liked by ..." changes as soon as the like is saved.
+Friends react to an Echo with a **vibe** instead of a like (issue #55). Each person gives an Echo at most one vibe, and nobody can give one to their own Echo.
+
+Every vibe is a facial expression, so a vibe selfie is you pulling that face.
+
+| Vibe | | The face | Vibe | | The face |
+| --- | --- | --- | --- | --- | --- |
+| 🥰 Love it | `love` | warm smile | 🥹 Aww | `aww` | touched, holding back tears |
+| 😂 Dying | `dying` | laughing hard | 😭 Crying | `crying` | sobbing |
+| 😮 Wow | `wow` | mouth open | 🤩 Hyped | `hyped` | starstruck |
+| 😍 Obsessed | `obsessed` | heart eyes | 😏 Spill it | `spill-it` | smirk, eyebrow up |
+
+The 16 extra vibes, for in-the-moment reactions only, are faces too: 🤯 Mind blown, 😱 Screaming, 😳 Flushed, 🫣 Cringe, 🤭 OMG, 😬 Yikes, 🙄 Eye roll, 🤔 Hmm, 😎 Cool, 🥳 Party, 🤤 Craving, 🫡 Respect, 😌 Chill, 🤪 Unhinged, 😒 Jealous and 🥺 Miss you.
+
+The lists, with each vibe's colour, live in `server/src/services/vibeRules.js`; the app keeps a copy in `src/utils/vibes.js`, and a test checks they match.
+
+* **The vibe button.** One tap gives your last-used vibe (🥰 Love it the first time). Holding the button, or the arrow beside it, opens the tray of 8 vibes; picking another changes your vibe. Once you've given one, the button shows it, and tapping it (or picking it again in the tray) removes it. The tray works with the arrow keys, Enter and Escape. On your own Echo the button is replaced by the vibe count.
+* **The summary line.** Under every Echo with vibes: the newest people's photos, ringed in their vibe's colour, and a line such as "😂 Mostly Dying · Ana, Ben and 3 others". A single kind of vibe is named ("🥰 Love it"), and a tie at the top shows "Mixed vibes" with the tied emoji. It's hidden without vibes and on locked Echoes.
+* **The full list.** Selecting the line opens everyone who gave a vibe, newest first, 30 at a time with **Load more**, with a tab per vibe ("All 12 · ⚡ 5 · 🌀 4"): a panel from the right on desktop and a sheet from the bottom on phones. Each person shows their vibe and links to their profile. Escape closes it and returns focus.
+* Setting or removing a vibe returns the Echo's new vibe details, so the button and line update as soon as it's saved. A new vibe notifies the Echo's owner; changing it sends nothing new.
 
 ## Friends
 
@@ -352,13 +372,13 @@ A bell in the navigation shows how many notifications are unread (up to "9+"). I
 * **Polling:** the unread count is fetched when the app opens, every 60 seconds while the tab is visible, and when the user returns to the tab or window. There is no real-time connection.
 * **Marking read:** opening the list loads the newest 30 and marks everything up to the newest one as read, so notifications that arrive later stay unread. The ones that were unread stay highlighted until the list closes. **Load more** fetches older ones.
 * **Each row** shows the person's avatar and their name in bold, which opens their profile. The rest of the row opens the notification.
-* **Grouped notifications** name up to two people, each in bold and linking to their profile: "Dana liked your Echo", "Dana and Eli liked your Echo", or "Dana, Eli and 2 others liked your Echo".
+* **Grouped notifications** name up to two people, each in bold and linking to their profile: "Dana reacted 😂 Dying to your Echo", "Dana and Eli vibed with your Echo", or "Dana, Eli and 2 others vibed with your Echo". A single vibe names the vibe the person gives now, so changing it updates the notification without sending a new one.
 
 | Type              | Text                                             | Opens                                     |
 | ----------------- | ------------------------------------------------ | ----------------------------------------- |
 | `friend_request`  | Dana sent you a friend request                   | Friends, on the Requests tab              |
 | `friend_accepted` | Dana accepted your friend request                | Dana's profile                            |
-| `memory_like`     | Dana, Eli and 2 others liked your Echo           | The memory                                |
+| `memory_like`     | Dana reacted 😂 Dying to your Echo / Dana, Eli and 2 others vibed with your Echo | The memory |
 | `memory_comment`  | Dana commented on your Echo, with an excerpt     | The memory, scrolled to that comment      |
 | `friends_posted`  | Dana posted an Echo / Dana and Eli posted Echoes | The Feed                                  |
 
@@ -853,8 +873,9 @@ POST   /api/memories
 PATCH  /api/memories/:memoryId
 DELETE /api/memories/:memoryId
 
-POST   /api/memories/:memoryId/like
-DELETE /api/memories/:memoryId/like
+PUT    /api/memories/:memoryId/vibe
+DELETE /api/memories/:memoryId/vibe
+GET    /api/memories/:memoryId/vibes
 
 GET    /api/memories/:memoryId/comments
 POST   /api/memories/:memoryId/comments
@@ -1437,9 +1458,31 @@ Memory creation, retrieval, update, and deletion are all handled through the bac
 
 ---
 
+### `memory_vibes`
+
+One vibe per person per memory (issue #55).
+
+| Column            | Description                                                      |
+| ----------------- | ---------------------------------------------------------------- |
+| `memory_id`       | The memory                                                       |
+| `user_id`         | The person who gave the vibe                                     |
+| `vibe`            | The vibe's ID, such as `dying`                                   |
+| `photo_url`       | The selfie of an in-the-moment reaction; `NULL` for regular vibes |
+| `photo_public_id` | That selfie's Cloudinary ID                                      |
+| `created_at`      | When the person first gave a vibe                                |
+| `updated_at`      | When the vibe was last set or changed: the list's order          |
+
+The combination of `memory_id` and `user_id` forms the primary key, so each person has at most one vibe per memory.
+
+### `vibe_selfies`
+
+Each person's saved selfie for a regular vibe: `user_id`, `vibe`, `photo_url`, `photo_public_id`, `created_at` and `updated_at`, with (`user_id`, `vibe`) as the primary key.
+
+`users.last_vibe` holds the vibe a person's next one-tap reaction gives.
+
 ### `memory_likes`
 
-Stores likes associated with memories.
+Stored likes from before vibes. Migration `011` copied them into `memory_vibes`; the table is kept but no longer used.
 
 | Column       | Description               |
 | ------------ | ------------------------- |
@@ -1558,7 +1601,10 @@ users
   ├───< memories
   │       └── user_id → users.id
   │
-  ├───< memory_likes
+  ├───< memory_vibes
+  │       └── user_id → users.id
+  │
+  ├───< vibe_selfies
   │       └── user_id → users.id
   │
   ├───< memory_comments
@@ -1592,7 +1638,7 @@ echo_cycles
 
 memories
   │
-  ├───< memory_likes
+  ├───< memory_vibes
   │       └── memory_id → memories.id
   │
   └───< memory_comments
@@ -2114,6 +2160,7 @@ The newest 30 notifications, newest first. Pass the previous response's `nextBef
         "memory": { "id": 1796730640047, "songTitle": "Lovesong", "songArtist": "Adele", "albumArtUrl": "https://…" },
         "comment": null,
         "cycleId": null,
+        "vibe": "dying",
         "othersCount": 2,
         "secondActor": { "id": 303, "name": "Eli", "username": "eli", "avatar": null }
       }
@@ -2127,6 +2174,7 @@ The newest 30 notifications, newest first. Pass the previous response's `nextBef
 * `memory` is always the recipient's own memory, so nothing locked is revealed. It is `null` for friendship notifications and `friends_posted`.
 * `comment` is `{ "id", "excerpt" }` for `memory_comment`: the comment shortened to 120 characters.
 * `cycleId` is set for `friends_posted`.
+* `vibe` is the vibe the newest person gives the memory now, for `memory_like` (vibes kept the type likes had); otherwise `null`.
 * `othersCount` is how many other people are in a like group, or how many other friends posted in the cycle; otherwise `0`.
 * `secondActor` is the most recent of those others (the next newest like, or the latest other friend to post), so two people can be named; `null` when there are none. Like `actor`, it never includes an email address.
 
@@ -2183,18 +2231,20 @@ Locked previews never include the image, caption, song, location, or counts.
 Unlocked memories include `"locked": false` and:
 
 * Associated user's basic information
-* Like count
+* `vibe_count`: how many people gave it a vibe
 * Comment count
-* Whether the current user has liked the memory
-* `recent_likers`: the newest 3 likers, newest first, for the "Liked by ..." preview
+* `viewer_vibe`: the viewer's own vibe, or `null`
+* `vibe_counts`: how many chose each vibe
+* `recent_vibers`: the newest 5 people and their vibes, newest first, for the summary line
 
 ```json
 {
-  "like_count": 12,
+  "vibe_count": 12,
   "comment_count": 4,
-  "liked_by_current_user": true,
-  "recent_likers": [
-    { "id": 7, "name": "Ana", "username": "ana", "avatar_url": null, "liked_at": "2026-12-15T10:02:11.120Z" }
+  "viewer_vibe": "dying",
+  "vibe_counts": { "dying": 5, "wow": 4, "aww": 3 },
+  "recent_vibers": [
+    { "id": 7, "name": "Ana", "username": "ana", "avatar_url": null, "vibe": "dying", "vibed_at": "2026-12-15T10:02:11.120Z" }
   ],
   "locked": false
 }
@@ -2380,58 +2430,63 @@ This prevents frontend-only memory mutations from becoming inconsistent with the
 
 ---
 
-# ❤️ Memory Likes
+# 🥰 Memory Vibes
 
-Likes are persistent backend interactions associated with both a memory and an authenticated user.
+Vibes replace likes: each person gives an Echo at most one vibe. Setting, removing and listing vibes follow the [memory visibility rules](#memory-visibility): a memory the viewer may not see returns `404 Not Found` with `memory_not_found`, and a locked memory returns `403 Forbidden` with `"code": "memory_locked"`.
 
-Liking and unliking follow the [memory visibility rules](#memory-visibility): a memory the viewer may not see returns `404 Not Found`, and a locked memory returns `403 Forbidden` with `"code": "memory_locked"`.
+### `PUT /api/memories/:memoryId/vibe`
 
-### `POST /api/memories/:memoryId/like`
-
-Likes a memory for the currently authenticated user.
+Sets or changes the authenticated user's vibe on a friend's memory, and remembers it as their next one-tap vibe (`users.last_vibe`).
 
 **Authentication:** Required
 
-The backend uses the authenticated user's ID from the JWT rather than accepting a user ID from the client.
+**Body:**
 
-**Response — `201 Created`**
+```json
+{ "vibe": "dying" }
+```
 
-The new count, the viewer's like and the likers preview, so the "Liked by ..." line can update straight away:
+**Response — `200 OK`**
+
+The memory's new vibe details, so the button and summary line can update straight away, and `last_vibe`:
 
 ```json
 {
   "success": true,
   "data": {
-    "like_count": 13,
-    "liked_by_current_user": true,
-    "recent_likers": [
-      { "id": 101, "name": "Lena", "username": "lena", "avatar_url": null, "liked_at": "2026-12-15T10:05:00.000Z" }
-    ]
+    "vibe_count": 13,
+    "viewer_vibe": "dying",
+    "vibe_counts": { "dying": 6, "wow": 4, "aww": 3 },
+    "recent_vibers": [
+      { "id": 101, "name": "Lena", "username": "lena", "avatar_url": null, "vibe": "dying", "vibed_at": "2026-12-15T10:05:00.000Z" }
+    ],
+    "last_vibe": "dying"
   }
 }
 ```
 
-A user can only like a memory once. Liking it again returns `409 Conflict` with "You already liked this Echo."
+* Only a new vibe notifies the memory's owner; changing it sends nothing new, and moves the person to the top of the list.
+* Your own memory: `403 Forbidden` with `own_memory`.
+* A vibe that isn't one of the 8: `400 Bad Request` with `invalid_vibe`.
+* One of the 16 extra vibes: `400 Bad Request` with `vibe_photo_required`, since those need an in-the-moment photo.
 
-### `DELETE /api/memories/:memoryId/like`
+### `DELETE /api/memories/:memoryId/vibe`
 
-Removes the authenticated user's like from a memory, and returns the same `data` as liking.
-
-**Authentication:** Required
-
-* If the user hasn't liked the memory: `404 Not Found`, "You haven't liked this Echo."
-* If the memory doesn't exist or is hidden: `404 Not Found` with `memory_not_found`.
-
-### `GET /api/memories/:memoryId/likes?before=:cursor`
-
-Who liked a memory, newest first, 30 at a time.
+Removes the authenticated user's vibe from a memory, and its notification. Returns the same details as setting one, without `last_vibe`.
 
 **Authentication:** Required
 
-The same access rules as liking apply: `404` with `memory_not_found` when the memory is hidden or missing, and `403` with `memory_locked` when it is locked.
+* If the user hasn't given the memory a vibe: `404 Not Found` with `vibe_not_found`.
+
+### `GET /api/memories/:memoryId/vibes?vibe=:vibe&before=:cursor`
+
+Who gave a memory a vibe, newest first, 30 at a time. The memory's owner sees everyone.
+
+**Authentication:** Required
 
 **Query parameters:**
 
+* `vibe` (optional) — only people who gave this vibe. An unknown vibe is `400` with `invalid_vibe`.
 * `before` (optional) — the previous page's `next_cursor`. Without it, the first page is returned. Anything else is `400` with `invalid_cursor`.
 
 **Response — `200 OK`**
@@ -2440,15 +2495,15 @@ The same access rules as liking apply: `404` with `memory_not_found` when the me
 {
   "success": true,
   "data": {
-    "likers": [
-      { "id": 7, "name": "Ana", "username": "ana", "avatar_url": null, "liked_at": "2026-12-15T10:02:11.120Z" }
+    "vibers": [
+      { "id": 7, "name": "Ana", "username": "ana", "avatar_url": null, "vibe": "dying", "vibed_at": "2026-12-15T10:02:11.120Z" }
     ],
     "next_cursor": "1797328931120_7"
   }
 }
 ```
 
-`next_cursor` is `null` on the last page. Likes made in the same millisecond are ordered by user ID, so paging never repeats or skips a liker.
+`next_cursor` is `null` on the last page. Vibes set in the same millisecond are ordered by user ID, so paging never repeats or skips anyone.
 
 ---
 
@@ -3092,9 +3147,8 @@ The API is designed to maintain consistent response and error formats as additio
 
 ## Social Features
 
-* [x] Persistent memory likes
-* [x] Like and unlike interactions
-* [x] Current user's like state
+* [x] Vibes instead of likes: one per person per Echo, set, changed or removed in one tap
+* [x] The vibe tray, and the viewer's own vibe and last-used vibe
 * [x] Persistent memory comments
 * [x] Comment creation
 * [x] Comment editing
@@ -3110,7 +3164,7 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] Personal music statistics on Profile
 * [x] Yearly Sound Journey recap, released every December 1 with a Feed banner
 * [x] Notifications for friend requests, likes, comments and friends' posts, with an unread badge
-* [x] "Liked by ..." on every Echo, with the full list of likers
+* [x] The vibe summary line on every Echo, with the full list and a tab per vibe
 * [ ] Social/OAuth authentication
 
 ## Spotify Integration
@@ -3132,7 +3186,7 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] Automated tests for Echo cycles, streaks, and registration
 * [x] Automated tests for statistics and the Sound Journey recap
 * [x] Automated tests for notifications
-* [x] Automated tests for profile details, profile photos, and likers
+* [x] Automated tests for profile details, profile photos, and vibes
 
 ---
 
@@ -3154,7 +3208,7 @@ The main experience:
 5. Add a photo and personal thought
 6. Add friends and share the moment with them through the Echo feed
 7. Connect Spotify once and play the song behind any memory
-8. Interact with friends' memories through likes and comments, and see who liked each one
+8. React to friends' memories with vibes and comments, and see who gave each vibe
 9. Get notified about friend requests, likes, comments and friends' posts, and accept requests right from the notification
 10. Edit or delete your own memories
 11. See your music statistics in Profile's Stats tab
@@ -3190,11 +3244,11 @@ The application uses **React, Redux Toolkit, Node.js, Express, and MySQL**, with
 * Personal music statistics on Profile: top songs, artists and moods, streaks, and activity by month and hour
 * A yearly *Sound Journey* recap: a full-screen sequence of cards about the user's year, released on December 1 and announced in the Feed
 * Notifications: friend requests, acceptances, likes, comments and friends' posts in the current cycle, with an unread badge, grouped likes, and links to the right memory, comment, profile or Feed
-* Persistent likes, comments, and interaction counts, with "Liked by ..." and the full list of likers
+* Vibes, comments, and interaction counts, with the vibe summary line and the full list of vibes
 * Redux-based state management and loading/error handling
 * Spotify song search, account connection, and in-browser playback
 * Encrypted, persistent Spotify connections that are restored after login
-* Automated tests for authentication, registration, Echo cycles, streaks, statistics, the Sound Journey recap, memory visibility, friendships, notifications, profiles, likers, Spotify sessions, and playback
+* Automated tests for authentication, registration, Echo cycles, streaks, statistics, the Sound Journey recap, memory visibility, friendships, notifications, profiles, vibes, Spotify sessions, and playback
 
 MySQL is the source of truth for persistent application data, while Redux manages frontend state. Uploaded images are stored in Cloudinary, with their URLs and public IDs saved in MySQL. Spotify refresh tokens are stored encrypted in MySQL, and access tokens are kept only in memory. Browser storage is limited to frontend-specific state and non-secret cross-tab signals.
 

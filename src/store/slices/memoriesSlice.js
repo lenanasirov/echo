@@ -5,8 +5,8 @@ import {
     createMemory as createMemoryRequest,
     updateMemory as updateMemoryRequest,
     deleteMemory as deleteMemoryRequest,
-    likeMemory as likeMemoryRequest,
-    unlikeMemory as unlikeMemoryRequest,
+    setMemoryVibe as setMemoryVibeRequest,
+    removeMemoryVibe as removeMemoryVibeRequest,
     getMemoryComments,
     createMemoryComment as createMemoryCommentRequest,
     updateMemoryComment as updateMemoryCommentRequest,
@@ -20,7 +20,7 @@ const initialState = {
     error: null,
 
     interactionStatus: {
-        likes: {},
+        vibes: {},
         comments: {
             fetch: {},
             create: {},
@@ -103,64 +103,56 @@ export const deleteMemory = createAsyncThunk(
     }
 );
 
-function applyLikeSummary(state, { memoryId, likes, likedByCurrentUser, recentLikers }) {
-    state.interactionStatus.likes[memoryId] = "idle";
+// The server returns the Echo's new vibe details, so the summary line
+// updates as soon as the vibe is saved.
+function applyVibeSummary(state, { memoryId, vibeCount, viewerVibe, vibeCounts, recentVibers }) {
+    state.interactionStatus.vibes[memoryId] = "idle";
 
     const memory = state.memories.find((memory) => memory.id === memoryId);
 
     if (memory) {
-        memory.likes = likes;
-        memory.likedByCurrentUser = likedByCurrentUser;
-        memory.recentLikers = recentLikers;
+        memory.vibeCount = vibeCount;
+        memory.viewerVibe = viewerVibe;
+        memory.vibeCounts = vibeCounts;
+        memory.recentVibers = recentVibers;
     }
 }
 
-export const likeMemory = createAsyncThunk(
-    "memories/likeMemory",
-    async (memoryId, { rejectWithValue }) => {
+const notWhileSavingVibe = (memoryId, { getState }) =>
+    getState().memories.interactionStatus.vibes[memoryId] !== "loading";
+
+/** Sets or changes your vibe: dispatch with { memoryId, vibe }. */
+export const setMemoryVibe = createAsyncThunk(
+    "memories/setMemoryVibe",
+    async ({ memoryId, vibe }, { rejectWithValue }) => {
         try {
-            return { memoryId, ...(await likeMemoryRequest(memoryId)) };
+            return { memoryId, ...(await setMemoryVibeRequest(memoryId, vibe)) };
         } catch (error) {
             return rejectWithValue(
                 error.response?.data?.message ||
                 error.message ||
-                "Couldn't like this Echo."
+                "Couldn't save your vibe."
             );
         }
     },
-    {
-        condition: (memoryId, { getState }) => {
-            const state = getState();
-            
-            return (
-                state.memories.interactionStatus.likes[memoryId] !== "loading"
-            );
-        }
-    }
+    { condition: ({ memoryId }, api) => notWhileSavingVibe(memoryId, api) }
 );
 
-export const unlikeMemory = createAsyncThunk(
-    "memories/unlikeMemory",
+/** Removes your vibe: dispatch with the Echo's ID. */
+export const removeMemoryVibe = createAsyncThunk(
+    "memories/removeMemoryVibe",
     async (memoryId, { rejectWithValue }) => {
         try {
-            return { memoryId, ...(await unlikeMemoryRequest(memoryId)) };
+            return { memoryId, ...(await removeMemoryVibeRequest(memoryId)) };
         } catch (error) {
             return rejectWithValue(
                 error.response?.data?.message ||
                 error.message ||
-                "Couldn't unlike this Echo."
+                "Couldn't remove your vibe."
             );
         }
     },
-    {
-        condition: (memoryId, { getState }) => {
-            const state = getState();
-            
-            return (
-                state.memories.interactionStatus.likes[memoryId] !== "loading"
-            );
-        }
-    }
+    { condition: (memoryId, api) => notWhileSavingVibe(memoryId, api) }
 );
 
 export const fetchMemoryComments = createAsyncThunk(
@@ -366,9 +358,10 @@ const memoriesSlice = createSlice({
                 state.memories[index] = {
                     ...existingMemory,
                     ...updatedMemory,
-                    likes: existingMemory.likes,
-                    likedByCurrentUser: existingMemory.likedByCurrentUser,
-                    recentLikers: existingMemory.recentLikers,
+                    vibeCount: existingMemory.vibeCount,
+                    viewerVibe: existingMemory.viewerVibe,
+                    vibeCounts: existingMemory.vibeCounts,
+                    recentVibers: existingMemory.recentVibers,
                     commentCount: existingMemory.commentCount,
                     comments: existingMemory.comments
                 };
@@ -404,30 +397,28 @@ const memoriesSlice = createSlice({
                 state.error = action.payload;
             })
 
-            .addCase(likeMemory.pending, (state, action) => {
-                state.interactionStatus.likes[action.meta.arg] = "loading";
-            })
-            
-            // The server returns the new count and likers preview, so
-            // "Liked by ..." updates as soon as the like is saved.
-            .addCase(likeMemory.fulfilled, (state, action) => {
-                applyLikeSummary(state, action.payload);
+            .addCase(setMemoryVibe.pending, (state, action) => {
+                state.interactionStatus.vibes[action.meta.arg.memoryId] = "loading";
             })
 
-            .addCase(likeMemory.rejected, (state, action) => {
-                state.interactionStatus.likes[action.meta.arg] = "idle";
+            .addCase(setMemoryVibe.fulfilled, (state, action) => {
+                applyVibeSummary(state, action.payload);
             })
 
-            .addCase(unlikeMemory.pending, (state, action) => {
-                state.interactionStatus.likes[action.meta.arg] = "loading";
+            .addCase(setMemoryVibe.rejected, (state, action) => {
+                state.interactionStatus.vibes[action.meta.arg.memoryId] = "idle";
             })
 
-            .addCase(unlikeMemory.fulfilled, (state, action) => {
-                applyLikeSummary(state, action.payload);
+            .addCase(removeMemoryVibe.pending, (state, action) => {
+                state.interactionStatus.vibes[action.meta.arg] = "loading";
             })
 
-            .addCase(unlikeMemory.rejected, (state, action) => {
-                state.interactionStatus.likes[action.meta.arg] = "idle";
+            .addCase(removeMemoryVibe.fulfilled, (state, action) => {
+                applyVibeSummary(state, action.payload);
+            })
+
+            .addCase(removeMemoryVibe.rejected, (state, action) => {
+                state.interactionStatus.vibes[action.meta.arg] = "idle";
             })
 
             .addCase(fetchMemoryComments.pending, (state, action) => {
@@ -571,8 +562,8 @@ const memoriesSlice = createSlice({
     }
 });
 
-export const selectLikeLoading = (state, memoryId) =>
-    state.memories.interactionStatus.likes[memoryId] === "loading";
+export const selectVibeLoading = (state, memoryId) =>
+    state.memories.interactionStatus.vibes[memoryId] === "loading";
 
 export const selectCommentsLoading = (state, memoryId) =>
     state.memories.interactionStatus.comments.fetch[memoryId] === "loading";

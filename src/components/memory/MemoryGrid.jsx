@@ -1,4 +1,4 @@
-import { FiHeart, FiMessageCircle, FiMusic } from "react-icons/fi";
+import { FiMessageCircle, FiMusic } from "react-icons/fi";
 import { Link } from "react-router-dom";
 
 import useImage from "../../hooks/useImage";
@@ -6,6 +6,7 @@ import { describeEcho, formatEchoDay, groupEchoesByMonth } from "../../utils/ech
 import { splitMood } from "../../utils/recap";
 import EmptyState from "../common/EmptyState";
 import Button from "../common/Button";
+import VibeCount from "./VibeCount";
 
 const CHIP = "rounded-full bg-black/45 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-md";
 
@@ -21,7 +22,7 @@ function SongArt({ song, className }) {
 
 /**
  * One Echo as a square tile: its photo (or, without one, its album art),
- * the day and mood on top and the song along the bottom. Likes and
+ * the day and mood on top and the song along the bottom. Vibes and
  * comments show on hover.
  */
 function EchoTile({ memory }) {
@@ -60,11 +61,9 @@ function EchoTile({ memory }) {
                 {emoji && <span className={`${CHIP} px-2 text-sm`}>{emoji}</span>}
             </span>
 
-            {/* Likes and comments, on hover */}
+            {/* Vibes and comments, on hover */}
             <span className="pointer-events-none absolute inset-0 hidden items-center justify-center gap-4 bg-black/35 text-sm font-semibold text-white opacity-0 transition group-hover:opacity-100 sm:flex">
-                <span className="flex items-center gap-1.5">
-                    <FiHeart aria-hidden="true" /> {memory.likes ?? 0}
-                </span>
+                <VibeCount memory={memory} />
                 <span className="flex items-center gap-1.5">
                     <FiMessageCircle aria-hidden="true" /> {memory.commentCount ?? 0}
                 </span>

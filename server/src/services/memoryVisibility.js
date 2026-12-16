@@ -137,14 +137,14 @@ export function memoryNotFoundError() {
 
 export function memoryLockedError() {
     return createStatusError(
-        "Share your own Echo today to like or comment on this one.",
+        "Share your own Echo today to react or comment on this one.",
         403,
         "memory_locked"
     );
 }
 
 /**
- * Throw unless the viewer may like or comment on the memory.
+ * Throw unless the viewer may react to or comment on the memory.
  * Hidden memories return 404 so their existence is not revealed.
  */
 export function assertCanInteract(memory, context) {

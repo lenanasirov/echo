@@ -4,9 +4,9 @@ import {
     createMemory, 
     updateMemory,
     deleteMemory,
-    likeMemory,
-    unlikeMemory,
-    getMemoryLikers,
+    setMemoryVibe,
+    removeMemoryVibe,
+    getMemoryVibers,
     getMemoryComments,
     createMemoryComment,
     updateMemoryComment,
@@ -234,38 +234,38 @@ export async function removeMemory(req, res, next) {
     }
 }
 
-export async function postLike(req, res, next) {
+export async function putVibe(req, res, next) {
     try {
-        const likes = await likeMemory(req.params.memoryId, req.user.id);
-
-        res.status(201).json({
-            success: true,
-            data: likes
-        });
-    } catch (error) {
-        next(error);
-    }
-}
-
-export async function deleteLike(req, res, next) {
-    try {
-        const likes = await unlikeMemory(req.params.memoryId, req.user.id);
+        const vibes = await setMemoryVibe(req.params.memoryId, req.user.id, req.body?.vibe);
 
         res.status(200).json({
             success: true,
-            data: likes
+            data: vibes
         });
     } catch (error) {
         next(error);
     }
 }
 
-export async function getLikes(req, res, next) {
+export async function deleteVibe(req, res, next) {
     try {
-        const page = await getMemoryLikers(
+        const vibes = await removeMemoryVibe(req.params.memoryId, req.user.id);
+
+        res.status(200).json({
+            success: true,
+            data: vibes
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
+export async function getVibes(req, res, next) {
+    try {
+        const page = await getMemoryVibers(
             req.params.memoryId,
             req.user.id,
-            req.query.before
+            { vibe: req.query.vibe, before: req.query.before }
         );
 
         res.status(200).json({

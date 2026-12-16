@@ -97,9 +97,14 @@ describe("presentNotification", () => {
             memory: { id: 5, songTitle: "Song", songArtist: "Artist", albumArtUrl: "art.jpg" },
             comment: { id: 9, excerpt: "Nice!" },
             cycleId: null,
+            vibe: null,
             othersCount: 0,
             secondActor: null
         });
+    });
+
+    it("includes the vibe on a vibe notification", () => {
+        assert.equal(presentNotification({ ...base, type: "memory_like", actor_vibe: "dying" }).vibe, "dying");
     });
 
     it("never includes an email address", () => {

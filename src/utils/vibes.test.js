@@ -1,0 +1,129 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import {
+    DEFAULT_VIBE,
+    EXTRA_VIBES,
+    VIBES,
+    describeVibeLead,
+    describeVibeSummary,
+    describeVibers,
+    getOneTapVibe,
+    getVibe,
+    getVibeTabs,
+    mapVibeSummaryFromApi
+} from "./vibes.js";
+import * as serverVibes from "../../server/src/services/vibeRules.js";
+
+const person = (id, name = `User ${id}`) => ({ id, name });
+const text = (parts) => parts.map((part) => part.text).join("");
+
+describe("vibes", () => {
+    it("match the server's lists exactly", () => {
+        assert.deepEqual(VIBES, serverVibes.VIBES);
+        assert.deepEqual(EXTRA_VIBES, serverVibes.EXTRA_VIBES);
+        assert.equal(DEFAULT_VIBE, serverVibes.DEFAULT_VIBE);
+    });
+
+    it("finds a vibe by its ID, marking extra ones", () => {
+        assert.equal(getVibe("dying").emoji, "😂");
+        assert.equal(getVibe("dying").extra, false);
+        assert.equal(getVibe("party").extra, true);
+        assert.equal(getVibe("nope"), null);
+    });
+
+    it("gives the last regular vibe on one tap, else Love it", () => {
+        assert.equal(getOneTapVibe("wow"), "wow");
+        assert.equal(getOneTapVibe(null), "love");
+        assert.equal(getOneTapVibe("party"), "love");
+        assert.equal(getOneTapVibe("heartfelt"), "love");
+    });
+
+    it("reads an Echo's vibe details from the API", () => {
+        assert.deepEqual(mapVibeSummaryFromApi({
+            vibe_count: "2",
+            viewer_vibe: "aww",
+            vibe_counts: { aww: 2 },
+            recent_vibers: [{ id: 1, name: "Ana", username: "ana", avatar_url: null, vibe: "aww", vibed_at: "t" }]
+        }), {
+            vibeCount: 2,
+            viewerVibe: "aww",
+            vibeCounts: { aww: 2 },
+            recentVibers: [{ id: 1, name: "Ana", username: "ana", avatarUrl: null, vibe: "aww", vibedAt: "t" }]
+        });
+        assert.deepEqual(mapVibeSummaryFromApi(undefined), { vibeCount: 0, viewerVibe: null, vibeCounts: {}, recentVibers: [] });
+    });
+});
+
+describe("getVibeTabs", () => {
+    it("orders by count, ties in tray order, without unknown or empty vibes", () => {
+        const tabs = getVibeTabs({ "spill-it": 2, wow: 2, hyped: 5, ghost: 9, aww: 0, party: 1 });
+
+        assert.deepEqual(tabs.map((tab) => [tab.vibe.id, tab.count]), [["hyped", 5], ["wow", 2], ["spill-it", 2], ["party", 1]]);
+    });
+});
+
+describe("describeVibeLead", () => {
+    it("is null without vibes", () => {
+        assert.equal(describeVibeLead({}), null);
+        assert.equal(describeVibeLead(undefined), null);
+    });
+
+    it("names a single vibe", () => {
+        assert.deepEqual(describeVibeLead({ love: 3 }), { emoji: "🥰", text: "Love it" });
+    });
+
+    it("says Mostly for a clear favourite", () => {
+        assert.deepEqual(describeVibeLead({ dying: 5, wow: 4, aww: 3 }), { emoji: "😂", text: "Mostly Dying" });
+    });
+
+    it("shows a tie at the top as mixed vibes", () => {
+        assert.deepEqual(describeVibeLead({ hyped: 2, wow: 2, aww: 1 }), { emoji: "😮🤩", text: "Mixed vibes" });
+        assert.deepEqual(
+            describeVibeLead({ hyped: 1, wow: 1, aww: 1, crying: 1 }),
+            { emoji: "😮🥹😭", text: "Mixed vibes" }
+        );
+    });
+});
+
+describe("describeVibers", () => {
+    it("is empty without vibes", () => {
+        assert.deepEqual(describeVibers([], 0), []);
+    });
+
+    it("names up to three people", () => {
+        assert.equal(text(describeVibers([person(1, "Ana")], 1)), "Ana");
+        assert.equal(text(describeVibers([person(1, "Ana"), person(2, "Ben")], 2)), "Ana and Ben");
+        assert.equal(text(describeVibers([person(1, "Ana"), person(2, "Ben"), person(3, "Cy")], 3)), "Ana, Ben and Cy");
+    });
+
+    it("counts the rest after two names", () => {
+        const recent = [1, 2, 3, 4, 5].map((id) => person(id, ["Ana", "Ben", "Cy", "Dan", "Eve"][id - 1]));
+
+        assert.equal(text(describeVibers(recent, 5)), "Ana, Ben and 3 others");
+        assert.equal(text(describeVibers(recent.slice(0, 3), 4)), "Ana, Ben and 2 others");
+    });
+
+    it("calls the viewer you, and emphasises names", () => {
+        const parts = describeVibers([person(9, "Lena"), person(2, "Ben")], 2, "9");
+
+        assert.equal(text(parts), "you and Ben");
+        assert.deepEqual(parts.map((part) => part.strong), [true, false, true]);
+    });
+});
+
+describe("describeVibeSummary", () => {
+    it("joins the lead and the people", () => {
+        const summary = describeVibeSummary({
+            vibeCounts: { dying: 3, wow: 2 },
+            recentVibers: [1, 2, 3, 4, 5].map((id) => person(id, ["Ana", "Ben", "Cy", "Dan", "Eve"][id - 1])),
+            vibeCount: 5
+        });
+
+        assert.equal(summary.text, "😂 Mostly Dying · Ana, Ben and 3 others");
+    });
+
+    it("is null without vibes", () => {
+        assert.equal(describeVibeSummary({ vibeCounts: {}, recentVibers: [], vibeCount: 0 }), null);
+    });
+});

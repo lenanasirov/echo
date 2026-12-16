@@ -1,7 +1,7 @@
 import api from "./api";
 
 // The notification endpoints (issue #45). Notifications are
-// { id, type, createdAt, read, actor, memory, comment, cycleId }.
+// { id, type, createdAt, read, actor, memory, comment, cycleId, vibe }.
 
 export async function getNotifications(before) {
     const response = await api.get("/notifications", {
