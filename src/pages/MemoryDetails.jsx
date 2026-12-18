@@ -11,26 +11,21 @@ import {
 } from "../store/slices/memoriesSlice";
 import { canEditMemory } from "../utils/memoryAccess";
 import useImage from "../hooks/useImage";
-import useSpotifyPlayer from "../components/spotify/useSpotifyPlayer";
 import Button from "../components/common/Button";
 import CommentsSection from "../components/memory/CommentsSection";
 import UserAvatar from "../components/friends/UserAvatar";
 import formatRelativeTime from "../utils/formatRelativeTime";
 import MemoryActions from "../components/memory/MemoryActions";
 import VibeAura from "../components/memory/VibeAura";
-import MoodBadge from "../components/memory/MoodBadge";
-import SpotifyConnectModal from "../components/spotify/SpotifyConnectModal";
-import { savePendingSpotifyPlayback } from "../services/spotifyAuthService";
-import { activateSpotifyPlayer } from "../services/spotifyPlayerService";
+import MoodSongStrip from "../components/memory/MoodSongStrip";
+import { getMoodColor } from "../utils/moods";
+import { getAuraBackdrop } from "../utils/vibes";
 
 import {
-    FiMapPin,
     FiArrowLeft,
     FiEdit2,
+    FiMapPin,
     FiTrash2,
-    FiMusic,
-    FiPlay,
-    FiPause,
 } from "react-icons/fi";
 
 function MemoryDetails() {
@@ -50,25 +45,6 @@ function MemoryDetails() {
 
     const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
-
-    // Spotify playback
-    const {
-        playerState,
-        isReady,
-        isConnected,
-        isAvailable: isSpotifyAvailable,
-        status: spotifyStatus,
-        connectSpotify,
-        playTrack,
-        pause,
-        resume,
-    } = useSpotifyPlayer();
-    const isSpotifyRestoring = !isConnected && spotifyStatus === "connecting";
-
-    const [isPlaybackLoading, setIsPlaybackLoading] = useState(false);
-    const [playbackError, setPlaybackError] = useState("");
-    const [isConnectModalOpen, setIsConnectModalOpen] = useState(false);
-    const [pendingSong, setPendingSong] = useState(null);
 
     useEffect(() => {
         if (status === "idle") {
@@ -92,75 +68,11 @@ function MemoryDetails() {
 
     const { imageUrl, isLoading } = useImage(memory?.image);
 
-    // Determine whether this memory's song is playing
-    const currentTrackId =
-        playerState?.track_window?.current_track?.id;
-
-    const isCurrentTrack =
-        Boolean(memory?.song?.id) &&
-        String(currentTrackId) === String(memory.song.id);
-
-    const isPlaying = Boolean(
-        playerState && !playerState.paused
-    );
-
-    const handlePlaybackClick = async (event) => {
-        event.stopPropagation();
-    
-        if (!memory?.song?.id || isPlaybackLoading) {
-            return;
-        }
-
-        // Avoid showing a reconnect modal while Echo is still checking the
-        // saved Spotify authorization after login.
-        if (isSpotifyRestoring) {
-            return;
-        }
-    
-        if (!isConnected) {
-            setPendingSong(memory.song);
-            setIsConnectModalOpen(true);
-            return;
-        }
-    
-        if (!isReady) {
-            return;
-        }
-    
-        setIsPlaybackLoading(true);
-        setPlaybackError("");
-    
-        try {
-            if (isCurrentTrack) {
-                if (isPlaying) {
-                    await pause();
-                } else {
-                    await resume();
-                }
-            } else {
-                // Unlock browser audio inside the click gesture before the
-                // asynchronous Web API calls, as MemoryCard does.
-                await activateSpotifyPlayer();
-                await playTrack(memory.song.id);
-            }
-        } catch (error) {
-            console.error("Failed to control Spotify playback:", error);
-            setPlaybackError(
-                "Playback couldn't start. Please try again."
-            );
-        } finally {
-            setIsPlaybackLoading(false);
-        }
-    };
-
-    const handleConnectSpotify = async () => {
-        if (!pendingSong?.id) {
-            return;
-        }
-    
-        savePendingSpotifyPlayback({ id: pendingSong.id });
-        await connectSpotify();
-    };
+    const caption = memory?.caption?.trim();
+    const moodColor = getMoodColor(memory?.mood);
+    const backdrop = memory && !memory.locked
+        ? getAuraBackdrop(memory.vibeCounts, memory.vibeCount, moodColor)
+        : null;
 
     const scrollToComments = () => {
         const commentInput = document.getElementById("comment-input");
@@ -283,258 +195,191 @@ function MemoryDetails() {
     }
 
     return (
-        <motion.div
-            initial={{
-                opacity: 0,
-                y: 20
-            }}
-            animate={{
-                opacity: 1,
-                y: 0
-            }}
-            className="mx-auto max-w-4xl px-6 py-10 lg:px-8"
-        >
-            {/* Back button */}
-            <button
-                onClick={() => navigate(-1)}
-                className="mb-8 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-zinc-400 transition hover:border-purple-500 hover:text-white"
+        <div className="relative isolate overflow-hidden">
+            {/* The page glows softly in the Echo's vibe colours */}
+            {backdrop && (
+                <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 -z-10"
+                    style={{
+                        background: backdrop,
+                        // Fades in below the navbar, so there's no edge
+                        maskImage: "linear-gradient(to bottom, transparent, #000 14rem)",
+                        WebkitMaskImage: "linear-gradient(to bottom, transparent, #000 14rem)"
+                    }}
+                />
+            )}
+
+            <motion.div
+                initial={{
+                    opacity: 0,
+                    y: 20
+                }}
+                animate={{
+                    opacity: 1,
+                    y: 0
+                }}
+                className="mx-auto max-w-2xl px-4 pb-10 pt-4 sm:px-6 sm:pb-14 sm:pt-8"
             >
-                <FiArrowLeft className="text-lg" />
-                Back
-            </button>
+                {/* Back */}
+                <button
+                    type="button"
+                    onClick={() => navigate(-1)}
+                    className="-ml-2 mb-4 inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-zinc-400 transition hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50"
+                >
+                    <FiArrowLeft aria-hidden="true" className="text-lg" />
+                    Back
+                </button>
 
-            {/* Image, framed by the vibe aura */}
-            <VibeAura memory={memory}>
-            <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#15151D] bg-clip-padding">
-                {imageUrl ? (
-                    <>
-                        <img
-                            src={imageUrl}
-                            alt={memory.caption || ""}
-                            className="aspect-video w-full object-cover transition duration-500 hover:scale-[1.02]"
+                {/* The Echo, straight on the page: who, the photo with its aura,
+                    their mood and song, their words, the vibes, then the talk */}
+                <article>
+                    {/* Who, where and when, with the owner's actions */}
+                    <header className="flex items-center gap-3.5 sm:gap-4">
+                        {/* Ringed in their mood's colour */}
+                        <UserAvatar
+                            user={memory.user}
+                            size="md"
+                            className="sm:h-14 sm:w-14"
+                            style={moodColor ? { boxShadow: `0 0 0 2px #0B0B10, 0 0 0 4px ${moodColor}` } : undefined}
                         />
-                        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/50 via-transparent to-transparent" />
-                        <MoodBadge
-                            mood={memory.mood}
-                            size="lg"
-                            className="pointer-events-none absolute bottom-3 left-3 sm:bottom-4 sm:left-4"
-                        />
-                    </>
-                ) : (
-                    <div className="flex aspect-video w-full items-center justify-center bg-white/5 text-zinc-500">
-                        <div className="text-center">
-                            <div className="text-4xl">📷</div>
-                            <p className="mt-3">
-                                Image unavailable
-                            </p>
-                        </div>
-                    </div>
-                )}
-            </div>
-            </VibeAura>
 
-            {/* User */}
-            <div className="mt-8 flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                    <UserAvatar user={memory.user} size="md" />
-
-                    <div>
-                        <h2 className="text-xl font-semibold">
-                            <Link
-                                to={`/u/${encodeURIComponent(memory.user.username)}`}
-                                className="transition hover:text-purple-300"
-                            >
-                                {memory.user.name}
-                            </Link>
-                        </h2>
-
-                        <p className="text-sm text-zinc-500">
-                            {formatRelativeTime(memory.createdAt)}
-                        </p>
-                    </div>
-                </div>
-
-                {/* Edit and Delete buttons */}
-                {isOwner && (
-                    <div className="flex items-center gap-3">
-                        {canEdit && (
-                            <button
-                                onClick={() => navigate(`/memory/${memory.id}/edit`)}
-                                className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-zinc-400 transition hover:border-purple-500 hover:text-white"
-                            >
-                                <FiEdit2 />
-                                Edit
-                            </button>
-                        )}
-
-                        <button
-                            onClick={() => setShowDeleteConfirmation(true)}
-                            disabled={isDeleting}
-                            className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-zinc-400 transition hover:border-red-500 hover:text-red-400"
-                        >
-                            <FiTrash2 />
-                            Delete
-                        </button>
-                    </div>
-                )}
-            </div>
-
-            {/* Delete confirmation */}
-            {showDeleteConfirmation && (
-                <div className="mt-6 rounded-2xl border border-red-500/20 bg-red-500/5 p-5">
-                    <h3 className="font-semibold text-white">
-                        Delete this Echo?
-                    </h3>
-
-                    <p className="mt-2 text-sm text-zinc-400">
-                        This action cannot be undone. The Echo and its photo
-                        will be permanently removed.
-                    </p>
-
-                    <div className="mt-5 flex gap-3">
-                        <button
-                            onClick={() => setShowDeleteConfirmation(false)}
-                            disabled={isDeleting}
-                            className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-zinc-300 transition hover:border-white/20 hover:text-white"
-                        >
-                            Cancel
-                        </button>
-
-                        <button
-                            onClick={handleDelete}
-                            disabled={isDeleting}
-                            className="rounded-full bg-red-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                            {isDeleting ? "Deleting..." : "Delete Echo"}
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            {/* Caption, when there is one */}
-            {memory.caption?.trim() && (
-                <div className="mt-10">
-                    <p className="whitespace-pre-line wrap-break-word text-2xl font-medium leading-relaxed tracking-tight text-white">
-                        <span aria-hidden="true" className="text-purple-300/70">“</span>
-                        {memory.caption.trim()}
-                        <span aria-hidden="true" className="text-purple-300/70">”</span>
-                    </p>
-                </div>
-            )}
-
-            {/* Song */}
-            <div className="mt-8 rounded-2xl border border-white/10 bg-linear-to-br from-purple-500/10 to-pink-500/5 p-6">
-                <p className="text-xs font-medium uppercase tracking-[0.25em] text-purple-300">
-                    Soundtrack
-                </p>
-
-                <div className="mt-4 flex items-center gap-4 sm:gap-5">
-                    {memory.song?.albumArtUrl ? (
-                        <img
-                            src={memory.song.albumArtUrl}
-                            alt=""
-                            className="h-20 w-20 shrink-0 rounded-xl object-cover sm:h-28 sm:w-28"
-                        />
-                    ) : (
-                        <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-zinc-800 text-zinc-400 sm:h-28 sm:w-28">
-                            <FiMusic size={36} />
-                        </div>
-                    )}
-
-                    <div className="flex min-w-0 flex-1 items-center gap-4">
                         <div className="min-w-0 flex-1">
-                            <h3 className="wrap-break-word text-xl font-semibold text-white sm:text-2xl">
-                                {memory.song?.title}
-                            </h3>
+                            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                                <h1 className="min-w-0 truncate text-lg font-semibold leading-tight tracking-tight text-white sm:text-xl">
+                                    <Link
+                                        to={`/u/${encodeURIComponent(memory.user.username)}`}
+                                        className="transition hover:text-purple-300"
+                                    >
+                                        {memory.user.name}
+                                    </Link>
+                                </h1>
+                                <span className="shrink-0 text-sm text-zinc-500">
+                                    {formatRelativeTime(memory.createdAt)}
+                                </span>
+                            </div>
 
-                            <p className="mt-2 wrap-break-word text-zinc-400">
-                                {memory.song?.artist}
-                            </p>
+                            {memory.location && (
+                                <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-zinc-400 sm:text-[15px]">
+                                    <FiMapPin aria-hidden="true" className="shrink-0 text-zinc-500" />
+                                    <span className="truncate">{memory.location}</span>
+                                </p>
+                            )}
                         </div>
 
-                        {memory.song?.id && isSpotifyAvailable && (
-                            <button
-                                type="button"
-                                onClick={handlePlaybackClick}
-                                disabled={isSpotifyRestoring || (isConnected && !isReady) || isPlaybackLoading}
-                                aria-label={
-                                    isPlaybackLoading
-                                        ? "Loading Spotify playback"
-                                        : isCurrentTrack && isPlaying
-                                            ? "Pause song"
-                                            : isCurrentTrack
-                                                ? "Resume song"
-                                                : "Play song"
-                                }
-                                title={
-                                    isSpotifyRestoring
-                                        ? "Checking Spotify connection"
-                                        : isConnected && !isReady
-                                        ? "Spotify player is not ready"
-                                        : isCurrentTrack && isPlaying
-                                            ? "Pause song"
-                                            : isCurrentTrack
-                                                ? "Resume song"
-                                                : "Play song"
-                                }
-                                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-purple-400/30 bg-purple-500/10 text-purple-300 transition hover:border-purple-400/60 hover:bg-purple-500/20 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-                            >
-                                {isPlaybackLoading ? (
-                                    <span
-                                        className="h-4 w-4 animate-spin rounded-full border-2 border-purple-300/30 border-t-purple-300"
-                                        aria-hidden="true"
-                                    />
-                                ) : isCurrentTrack && isPlaying ? (
-                                    <FiPause size={18} />
-                                ) : (
-                                    <FiPlay size={18} className="ml-0.5" />
+                        {/* Edit and Delete buttons */}
+                        {isOwner && (
+                            <div className="-mr-2 flex shrink-0 items-center">
+                                {canEdit && (
+                                    <button
+                                        type="button"
+                                        onClick={() => navigate(`/memory/${memory.id}/edit`)}
+                                        aria-label="Edit Echo"
+                                        title="Edit Echo"
+                                        className="flex h-10 w-10 items-center justify-center rounded-full text-lg text-zinc-400 transition hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50"
+                                    >
+                                        <FiEdit2 aria-hidden="true" />
+                                    </button>
                                 )}
-                            </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => setShowDeleteConfirmation(true)}
+                                    disabled={isDeleting}
+                                    aria-label="Delete Echo"
+                                    title="Delete Echo"
+                                    className="flex h-10 w-10 items-center justify-center rounded-full text-lg text-zinc-400 transition hover:bg-red-500/10 hover:text-red-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500/50"
+                                >
+                                    <FiTrash2 aria-hidden="true" />
+                                </button>
+                            </div>
+                        )}
+                    </header>
+
+                    {/* Delete confirmation */}
+                    {showDeleteConfirmation && (
+                        <div className="mt-5 rounded-2xl border border-red-500/20 bg-red-500/5 p-4 sm:p-5">
+                            <h2 className="font-semibold text-white">
+                                Delete this Echo?
+                            </h2>
+
+                            <p className="mt-2 text-sm text-zinc-400">
+                                This action cannot be undone. The Echo and its photo
+                                will be permanently removed.
+                            </p>
+
+                            <div className="mt-4 flex gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowDeleteConfirmation(false)}
+                                    disabled={isDeleting}
+                                    className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-zinc-300 transition hover:border-white/20 hover:text-white"
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={handleDelete}
+                                    disabled={isDeleting}
+                                    className="rounded-full bg-red-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    {isDeleting ? "Deleting..." : "Delete Echo"}
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* What they shared: the photo and its record, as one */}
+                    <div className="mt-5 flex flex-col gap-3 sm:mt-6 sm:gap-4">
+                        {/* The photo, backlit by the vibe aura; without a
+                            photo the aura sits behind the record instead */}
+                        {imageUrl ? (
+                            <>
+                                <VibeAura memory={memory}>
+                                    <img
+                                        src={imageUrl}
+                                        alt={caption || ""}
+                                        className="aspect-4/3 w-full rounded-3xl border border-white/10 object-cover"
+                                    />
+                                </VibeAura>
+
+                                <MoodSongStrip memory={memory} size="lg" />
+                            </>
+                        ) : (
+                            <VibeAura memory={memory} rounded="rounded-2xl">
+                                {/* Opaque, so the glow stays behind the record */}
+                                <div className="rounded-2xl bg-[#0B0B10] sm:rounded-[1.375rem]">
+                                    <MoodSongStrip memory={memory} size="lg" />
+                                </div>
+                            </VibeAura>
                         )}
                     </div>
-                </div>
 
-                {playbackError && (
-                    <p className="mt-3 text-sm text-red-400" role="status">
-                        {playbackError}
-                    </p>
-                )}
-            </div>
+                    {/* Their words, then who gave vibes, React and Comment */}
+                    <div className="mt-6 flex flex-col gap-4 sm:mt-8 sm:gap-5">
+                        {caption && (
+                            <p className="whitespace-pre-line wrap-break-word text-xl leading-relaxed tracking-tight text-white sm:text-2xl">
+                                {caption}
+                            </p>
+                        )}
 
-            {/* Extra information */}
-            {/* The mood sits on the photo; here only without one. */}
-            {((!imageUrl && memory.mood) || memory.location) && (
-                <div className="mt-8 flex flex-wrap items-center gap-3">
-                    {!imageUrl && <MoodBadge mood={memory.mood} />}
+                        {/* Lined up with the text: the vibe button pulls left */}
+                        <MemoryActions
+                            memory={memory}
+                            isOwnEcho={isOwner}
+                            onComment={scrollToComments}
+                            className="pl-2"
+                        />
+                    </div>
 
-                    {memory.location && (
-                        <span className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-zinc-400">
-                            <FiMapPin aria-hidden="true" />
-                            {memory.location}
-                        </span>
-                    )}
-                </div>
-            )}
-
-            {/* Who gave vibes, then React and Comment */}
-            <MemoryActions
-                memory={memory}
-                isOwnEcho={isMemoryOwner(memory, user)}
-                onComment={scrollToComments}
-                className="mt-8 border-t border-white/10 pt-5"
-            />
-
-            <hr className="my-8 border-white/10" />
-
-            <CommentsSection memory={memory} />
-
-            <SpotifyConnectModal
-                isOpen={isConnectModalOpen}
-                onClose={() => setIsConnectModalOpen(false)}
-                song={pendingSong}
-                onConnect={handleConnectSpotify}
-            />
-        </motion.div>
+                    {/* The conversation */}
+                    <div className="mt-6 border-t border-white/10 pt-7 sm:mt-8 sm:pt-9">
+                        <CommentsSection memory={memory} />
+                    </div>
+                </article>
+            </motion.div>
+        </div>
     );
 }
 
