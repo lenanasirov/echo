@@ -11,6 +11,7 @@
     "test:server": "npm --prefix server test",
     "test:all": "npm test && npm run test:server",
     "test:server:migrations": "npm --prefix server run test:migrations",
+    "test:server:db": "npm --prefix server run test:db",
     "preview": "vite preview"
   },
   "dependencies": {

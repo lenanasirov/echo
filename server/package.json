@@ -8,7 +8,8 @@
     "dev": "nodemon src/app.js",
     "start": "node src/app.js",
     "test": "node --test \"src/**/*.test.js\"",
-    "test:migrations": "node --test src/db/vibesMigration.test.js"
+    "test:migrations": "node --test src/db/vibesMigration.test.js",
+    "test:db": "node --test \"src/db/*.test.js\""
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
