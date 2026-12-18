@@ -1,9 +1,23 @@
 import { Link } from "react-router-dom";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 
 import Button from "../common/Button";
+
+// What browsers and password managers should fill in each field.
+const AUTOCOMPLETE = {
+    username: "username",
+    email: "email"
+};
+
+function autoCompleteFor(field, mode) {
+    if (field.type === "password") {
+        return mode === "login" ? "current-password" : "new-password";
+    }
+
+    return AUTOCOMPLETE[field.name] ?? "on";
+}
 
 function AuthForm({
     mode,
@@ -18,6 +32,9 @@ function AuthForm({
 
     const [values, setValues] = useState({});
     const [error, setError] = useState("");
+
+    // Ties each label to its input, so screen readers name the fields.
+    const formId = useId();
 
     const navigate = useNavigate();
 
@@ -81,6 +98,7 @@ function AuthForm({
 
             {error && (
                 <div
+                    role="alert"
                     className="
                         mt-6
                         rounded-xl
@@ -110,6 +128,7 @@ function AuthForm({
                     <div key={field.name}>
 
                         <label
+                            htmlFor={`${formId}-${field.name}`}
                             className="
                                 mb-2
                                 block
@@ -122,7 +141,10 @@ function AuthForm({
 
 
                         <input
+                            id={`${formId}-${field.name}`}
+                            name={field.name}
                             type={field.type}
+                            autoComplete={autoCompleteFor(field, mode)}
                             placeholder={field.placeholder}
                             value={values[field.name] || ""}
                             onChange={(e) => 
