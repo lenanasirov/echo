@@ -327,6 +327,22 @@ After registering, new users land on `/welcome` instead of the Feed:
 * Each step saves through the same endpoints as Edit Profile.
 * The step is kept in the address (`/welcome?step=song`), so a reload, or coming back from Spotify sign-in, returns to it. Focus moves to each step's title.
 
+## The Feed Card and the Echo Page
+
+An Echo is shown the same way on the Feed and on its own page (issue #61), built around its **mood and song record**: the mood and the song it was shared with, as one piece.
+
+* **The record.** The album cover sits on a vinyl record whose label is the mood's emoji, on the mood's colour; the record spins while the song plays and stays still with reduced motion. Beside it: "Feeling excited" in the mood's colour (just "Excited" on phones under 400 px), the song title (up to 2 lines) and the artist, then a round play button in the mood's colour. The strip is tinted with the mood's colour. Each of the 18 moods has its colour in `src/utils/moods.js`, all readable on the dark background. Without a song the record shows only the mood ("Feeling" over "Excited"), and without a mood the label is dark. The record is `MoodSongStrip`, with its play logic in the `useSongPlayback` hook.
+* **The Feed card.** Who posted it, with the place and time ("Ashdod, Israel · 2h ago"); the photo; the record; the caption led by the person's name; then the vibes row, the latest comment and the comment box (see [Vibes](#vibes)). A locked card shows "Echo to unlock" instead of the photo and hides the caption, vibes and comments; an Echo without a photo goes straight from the header to the record.
+* **The Echo page** (`/memory/:id`). The same pieces, larger, straight on the page rather than in a card:
+  1. **Who:** their photo, ringed in the mood's colour, the name with the time beside it, and the place. On your own Echo, a pencil (Edit, while the cycle is open) and a bin (Delete, which asks first) sit on the right.
+  2. **The photo**, with a neutral border and the vibe aura glowing from behind it.
+  3. **The record**, right under the photo.
+  4. **The caption**, large and on its own.
+  5. **The vibes row**, then a divider and **the comments**.
+* **The page glow.** The Echo page's background glows softly in the Echo's vibe colours, the most chosen at the top, and brighter with more vibes; without vibes it glows faintly in the mood's colour. It fades in below the navigation. The colours come from `getAuraBackdrop` in `src/utils/vibes.js`.
+* **Comments on the Echo page.** A thread: each comment shows the person's photo, name and time, then the text, and your own have edit and delete (on hover or keyboard focus on a computer). The "Comments" heading shows the count once there are any. The comment box below holds your photo, the text and a round send button, which lights up once there's text; Enter sends too. With no comments yet, the box says "Be the first to comment…".
+* **No sideways scrolling** down to 320 px wide: long titles wrap to 2 lines, and names, places and artists are cut with "…".
+
 ## Vibes
 
 Friends react to an Echo with a **vibe** instead of a like (issue #55). Each person gives an Echo at most one vibe, and nobody can give one to their own Echo.
@@ -352,7 +368,7 @@ The lists, with each vibe's colour, live in `server/src/services/vibeRules.js`; 
 * **Faces.** The summary line and the full list show each person's snapped selfie, else their selfie for that vibe, else their profile photo. The list marks snapped reactions with a camera.
 * **The summary line.** Under every Echo with vibes: the newest 3 people's faces, overlapping, each ringed in its vibe's colour with its emoji on the photo, then the people, such as "Ana, Ben and 3 others" ("you" for you). Screen readers hear the words: "Mostly Dying" for a clear favourite, the vibe's name for a single kind ("Love it"), or "Mixed vibes" for a tie at the top. It's hidden without vibes and on locked Echoes.
 * **The full list.** Selecting the line opens everyone who gave a vibe, newest first, 30 at a time with **Load more**, with a tab per vibe ("All 12 · 😂 5 · 😮 4"): a panel from the right on desktop and a sheet from the bottom on phones. Each person shows their face with their vibe's emoji on it (and a camera for a snapped reaction), and links to their profile. Escape closes it and returns focus.
-* **The aura.** Every Echo with vibes glows: on the Feed from the bottom of the card, where its vibes are, and on the Echo page from the bottom of the photo. The glow shows everyone's vibe colours side by side, each as wide as its share of the vibes (the top 5 colours), and fades as it rises. More vibes glow stronger and higher, up to 10, so a popular Echo stands out. The colours drift slowly sideways while the Echo is on screen and stay still with reduced motion. It sits behind the card, so it never covers the photo, buttons or text, and it's only decoration: the vibes line says the same in words. Glowing cards don't also get the purple hover border. Locked Echoes and Echoes without vibes have none.
+* **The aura.** Every Echo with vibes glows: on the Feed from the bottom of the card, where its vibes are, and on the Echo page from behind the photo, while the whole page glows faintly in the same colours (see [The Echo page](#the-feed-card-and-the-echo-page)). The glow shows everyone's vibe colours side by side, each as wide as its share of the vibes (the top 5 colours), and fades as it rises. More vibes glow stronger and higher, up to 10, so a popular Echo stands out. The colours drift slowly sideways while the Echo is on screen and stay still with reduced motion. It sits behind the card, so it never covers the photo, buttons or text, and it's only decoration: the vibes line says the same in words. Glowing cards don't also get the purple hover border. Locked Echoes and Echoes without vibes have none.
 * Setting or removing a vibe returns the Echo's new vibe details, so the button and line update as soon as it's saved. A new vibe notifies the Echo's owner; changing it sends nothing new.
 * **Photos.** Vibe selfies and snapped selfies are cropped square around the face (512 × 512) and stored in Cloudinary (`echo/vibe-selfies` and `echo/vibe-moments`). A photo is deleted when it's replaced or removed, when a snapped reaction is changed or removed, and when its Echo is deleted.
 
@@ -364,7 +380,7 @@ The Friends page (`/friends`) has three tabs:
 * **Requests** — received requests with Accept and Decline, and sent requests with Cancel.
 * **Find** — search by name or username. Searches start 300 ms after typing stops, and an older response can never replace a newer one.
 
-Public profiles live at `/u/:username` and show the friend action that matches the friendship status. Names on memory cards and memory details, and usernames on comments, link to profiles.
+Public profiles live at `/u/:username` and show the friend action that matches the friendship status. Names on Feed cards, on the Echo page and on comments link to profiles.
 
 Friend data lives in the `friends` Redux slice (`src/store/slices/friendsSlice.js`):
 
