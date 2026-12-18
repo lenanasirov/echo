@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import multer from "multer";
 
-import { toUploadError } from "./uploadMiddleware.js";
+import { imageFileFilter, toUploadError } from "./uploadMiddleware.js";
 
 describe("toUploadError", () => {
     it("turns a file over the limit into a 400", () => {
@@ -24,5 +24,30 @@ describe("toUploadError", () => {
 
         assert.equal(toUploadError(other), other);
         assert.equal(toUploadError(undefined), undefined);
+    });
+});
+
+describe("imageFileFilter", () => {
+    const check = (mimetype) => new Promise((resolve) => {
+        imageFileFilter({}, { mimetype }, (error, accepted) => resolve({ error, accepted }));
+    });
+
+    it("accepts JPEG, PNG and WebP images", async () => {
+        for (const type of ["image/jpeg", "image/png", "image/webp"]) {
+            const { error, accepted } = await check(type);
+
+            assert.equal(error, null, type);
+            assert.equal(accepted, true, type);
+        }
+    });
+
+    it("refuses any other type with a 400", async () => {
+        for (const type of ["image/gif", "image/svg+xml", "image/heic", "application/pdf", "text/plain", ""]) {
+            const { error, accepted } = await check(type);
+
+            assert.equal(accepted, undefined, type);
+            assert.equal(error.status, 400, type);
+            assert.equal(error.code, "invalid_image_type", type);
+        }
     });
 });

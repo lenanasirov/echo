@@ -102,13 +102,16 @@ const VIBER_JOINS = `
         AND vs.vibe = mv.vibe
 `;
 
-/** The newest people to give a vibe to each of these Echoes. */
-async function getRecentVibers(memoryIds) {
+/**
+ * The newest people to give a vibe to each of these Echoes, at most
+ * VIBERS_PREVIEW_SIZE each. `db` is the pool, or a connection in tests.
+ */
+export async function getRecentVibers(memoryIds, db = pool) {
     if (memoryIds.length === 0) {
         return new Map();
     }
 
-    const [rows] = await pool.query(
+    const [rows] = await db.query(
         `
         SELECT *
         FROM (

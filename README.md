@@ -229,9 +229,12 @@ Echo uses Node's built-in test runner. No extra test framework is required.
 | `npm run test:server` | Backend tests in `server/src/**/*.test.js` |
 | `npm run test:all`    | Both suites                             |
 | `npm run test:server:migrations` | Migration `011` on a real MySQL server (see below) |
+| `npm run test:server:db` | Every test that needs a real MySQL server: the migration test and the vibes preview query |
 | `npm run lint`        | ESLint                                  |
 
 The migration test creates a throwaway database, loads the schema as it was before migration `011`, adds sample users, Echoes and likes, runs the migration and checks that every like from a friend became a 🥰 Love it vibe at the time it was liked, with counts unchanged except likes on your own Echo. It then drops the database. Your own database is not touched, but the `DB_USER` in `server/.env` must be allowed to create and drop databases, so this test is not part of `test:all`.
+
+`test:server:db` also runs the vibes preview query the same way, in its own throwaway database: each Echo keeps at most its 5 newest vibers, newest first (a tie goes to the newer account), several Echoes are answered at once, someone who changes their vibe moves to the front, and someone who removes it drops out for the next newest.
 
 Tests focus on the logic where mistakes are most costly:
 

@@ -6,7 +6,7 @@
 // runs when asked:
 //
 //   npm run test:migrations      (from server/, or test:server:migrations
-//                                 from the repo root)
+//                                 from the repo root; test:db runs it too)
 //
 // It uses the DB_HOST, DB_PORT, DB_USER and DB_PASSWORD settings from .env.
 
@@ -19,7 +19,8 @@ import env from "../config/env.js";
 
 const RUN =
     process.env.MIGRATION_TESTS === "1" ||
-    process.env.npm_lifecycle_event === "test:migrations";
+    process.env.npm_lifecycle_event === "test:migrations" ||
+    process.env.npm_lifecycle_event === "test:db";
 
 const SCHEMA_URL = new URL("./schema.sql", import.meta.url);
 const MIGRATION_URL = new URL("./migrations/011_vibes.sql", import.meta.url);

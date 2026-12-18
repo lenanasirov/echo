@@ -17,7 +17,8 @@ function uploadError(message, code) {
     return error;
 }
 
-const fileFilter = (req, file, callback) => {
+/** Lets through JPEG, PNG and WebP images only; anything else is a 400. */
+export const imageFileFilter = (req, file, callback) => {
     if (!allowedMimeTypes.includes(file.mimetype)) {
         callback(uploadError(
             "Only JPEG, PNG, and WebP images are allowed.",
@@ -31,7 +32,7 @@ const fileFilter = (req, file, callback) => {
 
 const upload = multer({
     storage,
-    fileFilter,
+    fileFilter: imageFileFilter,
     limits: {
         fileSize: MAX_IMAGE_BYTES
     }
