@@ -1,6 +1,7 @@
 import {
     useCallback,
     useEffect,
+    useMemo,
     useState,
     useRef
 } from "react";
@@ -9,6 +10,7 @@ import {
     initializeSpotifyPlayer,
     disconnectSpotifyPlayer,
     playSpotifyTrack,
+    activateSpotifyPlayer,
     pauseSpotifyPlayback,
     resumeSpotifyPlayback,
     seekSpotifyPlayback
@@ -24,6 +26,8 @@ import {
     notifySpotifyConnectionChange,
     subscribeToSpotifyConnectionChanges,
 } from "../../services/spotifyConnectionSync";
+import { createRemotePlayback } from "../../services/spotifyRemotePlayback";
+import { PLAYS_ON_SPOTIFY_APP } from "../../utils/spotifyPlaybackMode";
 import SpotifyPlayerContext from "./SpotifyPlayerContext";
 
 // Transient failures (network, 5xx, 429) while restoring the saved
@@ -34,10 +38,10 @@ const debugSpotify = (...args) => {
     if (import.meta.env.DEV) console.info("[Echo Spotify]", ...args);
 };
 
-// Spotify's in-browser player needs a secure page (https, or this computer
-// itself). Opened from a phone over plain http on the same Wi-Fi, it can't
-// start, so Echo doesn't try.
-const CAN_PLAY_IN_BROWSER = typeof window === "undefined" || window.isSecureContext !== false;
+// On the Spotify app, how often to check what's playing, and when to check
+// again after Play, Pause or Resume.
+const REMOTE_POLL_MS = 5000;
+const REMOTE_REFRESH_DELAYS_MS = [800, 2500];
 
 export function SpotifyPlayerProvider({ children }) {
     const [deviceId, setDeviceId] = useState(null);
@@ -55,6 +59,18 @@ export function SpotifyPlayerProvider({ children }) {
 
     const location = useLocation();
     const previousPathname = useRef(location.pathname);
+
+    // Songs play on the Spotify app where the in-browser player can't run,
+    // such as a phone (see src/utils/spotifyPlaybackMode.js).
+    const remote = useMemo(
+        () => (PLAYS_ON_SPOTIFY_APP ? createRemotePlayback({ getAccessToken: getSpotifyAccessToken }) : null),
+        []
+    );
+    // The track Echo last started on the Spotify app.
+    const remoteTrackRef = useRef(null);
+    // On the Spotify app there's no player to wait for: ready once connected.
+    const ready = remote ? isConnected : isReady;
+    const shownStatus = remote && isConnected && status === "connecting" ? "ready" : status;
 
     // Drop all local player state and check the saved connection again.
     const requestRestore = useCallback(() => {
@@ -164,8 +180,8 @@ export function SpotifyPlayerProvider({ children }) {
     useEffect(() => {
         let isMounted = true;
 
-        // Spotify's player can't start here (see CAN_PLAY_IN_BROWSER).
-        if (!isConnected || !CAN_PLAY_IN_BROWSER) {
+        // Songs play on the Spotify app here (see PLAYS_ON_SPOTIFY_APP).
+        if (!isConnected || remote) {
             return () => {
                 isMounted = false;
             };
@@ -222,15 +238,75 @@ export function SpotifyPlayerProvider({ children }) {
             isMounted = false;
             disconnectSpotifyPlayer();
         };
-    }, [handleError, isConnected]);
+    }, [handleError, isConnected, remote]);
+
+    const refreshRemoteState = useCallback(async () => {
+        try {
+            setPlayerState(await remote.getState());
+        } catch (stateError) {
+            debugSpotify("Couldn't read Spotify playback.", stateError);
+        }
+    }, [remote]);
+
+    // On the Spotify app, keep checking what's playing while Echo is on
+    // screen.
+    useEffect(() => {
+        if (!remote || !isConnected) {
+            return undefined;
+        }
+
+        const first = setTimeout(refreshRemoteState, 0);
+        const timer = setInterval(() => {
+            if (document.visibilityState === "visible") refreshRemoteState();
+        }, REMOTE_POLL_MS);
+        const onVisible = () => {
+            if (document.visibilityState === "visible") refreshRemoteState();
+        };
+        document.addEventListener("visibilitychange", onVisible);
+
+        return () => {
+            clearTimeout(first);
+            clearInterval(timer);
+            document.removeEventListener("visibilitychange", onVisible);
+            setPlayerState(null);
+        };
+    }, [remote, isConnected, refreshRemoteState]);
+
+    // Spotify takes a moment to report a change made on the app.
+    const refreshRemoteSoon = useCallback(() => {
+        for (const delay of REMOTE_REFRESH_DELAYS_MS) {
+            setTimeout(refreshRemoteState, delay);
+        }
+    }, [refreshRemoteState]);
 
     const playTrack = useCallback(async (trackId) => {
+        if (remote) {
+            await remote.play(trackId);
+            remoteTrackRef.current = trackId;
+            // Show it as playing straight away; the next check confirms it.
+            setPlayerState({ paused: false, position: 0, duration: 0, track_window: { current_track: { id: trackId } } });
+            refreshRemoteSoon();
+            return;
+        }
+
         await playSpotifyTrack(trackId);
-    }, []);
+    }, [remote, refreshRemoteSoon]);
 
     const pause = useCallback(async () => {
+        if (remote) {
+            await remote.pause();
+            setPlayerState((state) => (state ? { ...state, paused: true } : state));
+            refreshRemoteSoon();
+            return;
+        }
+
         await pauseSpotifyPlayback();
-    }, []);
+    }, [remote, refreshRemoteSoon]);
+
+    // In the page there's nothing to unlock on the Spotify app.
+    const activate = useCallback(async () => {
+        if (!remote) await activateSpotifyPlayer();
+    }, [remote]);
 
     useEffect(() => {
         if (previousPathname.current === location.pathname) {
@@ -239,7 +315,17 @@ export function SpotifyPlayerProvider({ children }) {
 
         previousPathname.current = location.pathname;
 
-        if (!isConnected || !isReady) return;
+        if (!isConnected || !ready) return;
+
+        // On the Spotify app, stop only the song Echo started, not music
+        // the person put on themselves.
+        if (remote) {
+            const current = playerState?.track_window?.current_track?.id;
+            if (!playerState?.paused && current && current === remoteTrackRef.current) {
+                pause().catch((error) => debugSpotify("Couldn't pause after route change.", error));
+            }
+            return;
+        }
 
         pauseSpotifyPlayback().catch((error) => {
             console.error(
@@ -247,15 +333,31 @@ export function SpotifyPlayerProvider({ children }) {
                 error
             );
         });
-    }, [location.pathname, isConnected, isReady]);
+        // Only a route change should pause, not a new player state.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [location.pathname, isConnected, ready]);
 
     const resume = useCallback(async () => {
+        if (remote) {
+            await remote.resume();
+            setPlayerState((state) => (state ? { ...state, paused: false } : state));
+            refreshRemoteSoon();
+            return;
+        }
+
         await resumeSpotifyPlayback();
-    }, []);
+    }, [remote, refreshRemoteSoon]);
 
     const seek = useCallback(async (positionMs) => {
+        if (remote) {
+            await remote.seek(positionMs);
+            setPlayerState((state) => (state ? { ...state, position: positionMs } : state));
+            refreshRemoteSoon();
+            return;
+        }
+
         await seekSpotifyPlayback(positionMs);
-    }, []);
+    }, [remote, refreshRemoteSoon]);
 
     const connectSpotify = useCallback(async () => {
         const returnTo = `${location.pathname}${location.search}${location.hash}`;
@@ -288,19 +390,19 @@ export function SpotifyPlayerProvider({ children }) {
         // False when Spotify isn't configured on the server; components hide
         // Spotify playback and fall back to typing a song.
         isAvailable: status !== "unavailable",
-        // False on a page that isn't secure, such as the app opened from a
-        // phone on the same Wi-Fi: songs can still be searched, but not
-        // played in the browser, so components hide their Play buttons.
-        canPlayInBrowser: CAN_PLAY_IN_BROWSER,
+        // True where songs play on the Spotify app instead of in the page,
+        // such as on a phone.
+        playsOnSpotifyApp: Boolean(remote),
         deviceId,
         playerState,
-        isReady,
+        isReady: ready,
         error,
-        status,
+        status: shownStatus,
         isConnected,
         connectSpotify,
         disconnect,
         playTrack,
+        activate,
         pause,
         resume,
         seek,

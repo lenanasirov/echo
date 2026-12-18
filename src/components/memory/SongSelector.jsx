@@ -13,7 +13,6 @@ import useSpotifyPlayer from "../spotify/useSpotifyPlayer";
 import SpotifyPlaybackProgress from "../spotify/SpotifyPlaybackProgress";
 import SpotifyConnectModal from "../spotify/SpotifyConnectModal";
 import { searchSpotifyTracks } from "../../services/spotifySearchService";
-import { activateSpotifyPlayer } from "../../services/spotifyPlayerService";
 import { 
     savePendingSpotifyPlayback,
     consumePendingSpotifyPlayback
@@ -30,10 +29,10 @@ function SongSelector({ selectedSong, setSelectedSong }) {
         isConnected,
         isReady,
         isAvailable: isSpotifyAvailable,
-        canPlayInBrowser,
         status: spotifyStatus,
         playerState,
         playTrack,
+        activate,
         pause,
         resume,
         connectSpotify,
@@ -167,7 +166,7 @@ function SongSelector({ selectedSong, setSelectedSong }) {
     
         const resumePendingPlayback = async () => {
             try {
-                await activateSpotifyPlayer();
+                await activate();
                 await playTrack(pendingPlaybackTrack.id);
             } catch (error) {
                 console.error(
@@ -188,6 +187,7 @@ function SongSelector({ selectedSong, setSelectedSong }) {
         isConnected,
         isReady,
         playTrack,
+        activate,
     ]);
 
     const handlePlayback = async (event, song) => {
@@ -223,7 +223,7 @@ function SongSelector({ selectedSong, setSelectedSong }) {
 
             // Activate audio directly from the user's click, before the
             // asynchronous playback flow.
-            const activationPromise = activateSpotifyPlayer();
+            const activationPromise = activate();
 
             setIsStartingTrack(true);
             setPlayingTrackId(song.id);
@@ -237,7 +237,7 @@ function SongSelector({ selectedSong, setSelectedSong }) {
             );
 
             setPlaybackError(
-                err.message || "Couldn't start Spotify playback."
+                err.userMessage || err.message || "Couldn't start Spotify playback."
             );
         } finally {
             setIsStartingTrack(false);
@@ -428,32 +428,30 @@ function SongSelector({ selectedSong, setSelectedSong }) {
                                     )}
                                 </div>
 
-                                {canPlayInBrowser && (
-                                    <button
-                                        type="button"
-                                        onClick={(event) => handlePlayback(event, song)}
-                                        disabled={isSpotifyRestoring || (isConnected && !isReady) || isThisTrackStarting}
-                                        title={
-                                            isSpotifyRestoring
-                                                ? "Checking Spotify connection"
-                                                : undefined
-                                        }
-                                        aria-label={
-                                            isCurrentTrack && isPlaying
-                                                ? `Pause ${song.title}`
-                                                : `Play ${song.title}`
-                                        }
-                                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-white transition hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50"
-                                    >
-                                        {isThisTrackStarting ? (
-                                            <FiLoader className="animate-spin" size={16} />
-                                        ) : isCurrentTrack && isPlaying ? (
-                                            <FiPause size={16} />
-                                        ) : (
-                                            <FiPlay size={16} />
-                                        )}
-                                    </button>
-                                )}
+                                <button
+                                    type="button"
+                                    onClick={(event) => handlePlayback(event, song)}
+                                    disabled={isSpotifyRestoring || (isConnected && !isReady) || isThisTrackStarting}
+                                    title={
+                                        isSpotifyRestoring
+                                            ? "Checking Spotify connection"
+                                            : undefined
+                                    }
+                                    aria-label={
+                                        isCurrentTrack && isPlaying
+                                            ? `Pause ${song.title}`
+                                            : `Play ${song.title}`
+                                    }
+                                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-white transition hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    {isThisTrackStarting ? (
+                                        <FiLoader className="animate-spin" size={16} />
+                                    ) : isCurrentTrack && isPlaying ? (
+                                        <FiPause size={16} />
+                                    ) : (
+                                        <FiPlay size={16} />
+                                    )}
+                                </button>
 
                                 <button
                                     type="button"

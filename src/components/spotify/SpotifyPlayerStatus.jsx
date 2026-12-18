@@ -1,11 +1,11 @@
 import useSpotifyPlayer from "./useSpotifyPlayer";
 
 function SpotifyPlayerStatus() {
-    const { status, deviceId, error, isAvailable, canPlayInBrowser } = useSpotifyPlayer();
+    const { status, deviceId, error, isAvailable, playsOnSpotifyApp } = useSpotifyPlayer();
 
     // Nothing to report when Spotify is switched off on the server, or
-    // can't play on this page.
-    if (!isAvailable || !canPlayInBrowser) {
+    // when songs play on the Spotify app, where there's no player here.
+    if (!isAvailable || playsOnSpotifyApp) {
         return null;
     }
 

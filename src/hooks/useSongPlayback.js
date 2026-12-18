@@ -1,7 +1,6 @@
 import { useState } from "react";
 
 import useSpotifyPlayer from "../components/spotify/useSpotifyPlayer";
-import { activateSpotifyPlayer } from "../services/spotifyPlayerService";
 import { savePendingSpotifyPlayback } from "../services/spotifyAuthService";
 
 /**
@@ -15,10 +14,10 @@ function useSongPlayback(song) {
         isReady,
         isConnected,
         isAvailable,
-        canPlayInBrowser,
         status,
         connectSpotify,
         playTrack,
+        activate,
         pause,
         resume
     } = useSpotifyPlayer();
@@ -73,12 +72,12 @@ function useSongPlayback(song) {
             } else {
                 // Unlock browser audio inside the click gesture before the
                 // asynchronous Web API calls.
-                await activateSpotifyPlayer();
+                await activate();
                 await playTrack(songId);
             }
         } catch (playbackError) {
             console.error("[Echo Spotify] Playback failed", playbackError);
-            setError("Spotify playback couldn't be updated. Please try again.");
+            setError(playbackError.userMessage ?? "Spotify playback couldn't be updated. Please try again.");
         } finally {
             setIsLoading(false);
         }
@@ -94,7 +93,7 @@ function useSongPlayback(song) {
     };
 
     return {
-        canPlay: Boolean(songId) && isAvailable && canPlayInBrowser,
+        canPlay: Boolean(songId) && isAvailable,
         disabled: isRestoring || (isConnected && !isReady) || isLoading,
         isLoading,
         isPlaying,

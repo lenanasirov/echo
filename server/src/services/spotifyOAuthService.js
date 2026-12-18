@@ -24,6 +24,7 @@ export function createSpotifyOAuthService({
     connectionService,
     clientId,
     redirectUri,
+    redirectUris = redirectUri === undefined ? undefined : [redirectUri],
     scopes,
     fetchImpl = globalThis.fetch,
     now = () => Date.now()
@@ -41,7 +42,8 @@ export function createSpotifyOAuthService({
     if (typeof clientId !== "string" || !clientId.trim()) {
         throw new Error("Spotify clientId is required.");
     }
-    if (typeof redirectUri !== "string" || !redirectUri.trim()) {
+    if (!Array.isArray(redirectUris) || redirectUris.length === 0 ||
+        redirectUris.some((uri) => typeof uri !== "string" || !uri.trim())) {
         throw new Error("Spotify redirectUri is required.");
     }
     if (typeof scopes !== "string" || !scopes.trim()) {
@@ -52,24 +54,52 @@ export function createSpotifyOAuthService({
     }
 
     // Fail on misconfiguration rather than silently redirecting to an incorrect URI.
-    let parsedRedirect;
-    try {
-        parsedRedirect = new URL(redirectUri);
-    } catch {
-        throw new Error("Spotify redirectUri must be an absolute URL.");
-    }
-    if (!(["https:", "http:"].includes(parsedRedirect.protocol))) {
-        throw new Error("Spotify redirectUri must use HTTP or HTTPS.");
-    }
-    if (parsedRedirect.protocol === "http:" && !["127.0.0.1", "[::1]", "localhost"].includes(parsedRedirect.hostname)) {
-        throw new Error("Spotify HTTP redirectUri is allowed only on loopback addresses.");
-    }
-    if (parsedRedirect.hash) {
-        throw new Error("Spotify redirectUri must not contain a URL fragment.");
+    const redirects = redirectUris.map((uri) => {
+        let parsedRedirect;
+        try {
+            parsedRedirect = new URL(uri);
+        } catch {
+            throw new Error("Spotify redirectUri must be an absolute URL.");
+        }
+        if (!(["https:", "http:"].includes(parsedRedirect.protocol))) {
+            throw new Error("Spotify redirectUri must use HTTP or HTTPS.");
+        }
+        if (parsedRedirect.protocol === "http:" && !["127.0.0.1", "[::1]", "localhost"].includes(parsedRedirect.hostname)) {
+            throw new Error("Spotify HTTP redirectUri is allowed only on loopback addresses.");
+        }
+        if (parsedRedirect.hash) {
+            throw new Error("Spotify redirectUri must not contain a URL fragment.");
+        }
+        return { uri, origin: parsedRedirect.origin };
+    });
+
+    /**
+     * The redirect URI for the address Echo was opened from (the request's
+     * Origin), so Spotify sends the person back to the same place: the
+     * computer to 127.0.0.1, a phone to its https address. Without an Origin,
+     * the first one. Spotify only accepts https or loopback addresses, so an
+     * address without a redirect URI, such as a phone over plain http, can't
+     * connect.
+     */
+    function redirectUriFor(origin) {
+        if (typeof origin !== "string" || !origin) {
+            return redirects[0].uri;
+        }
+
+        const match = redirects.find((redirect) => redirect.origin === origin);
+        if (!match) {
+            throw new SpotifyOAuthError(
+                "Spotify can't be connected from this address. Connect it on your computer, or open Echo at its https address.",
+                400,
+                "spotify_redirect_unavailable"
+            );
+        }
+        return match.uri;
     }
 
-    async function startConnection(userId) {
+    async function startConnection(userId, { origin } = {}) {
         requireUserId(userId);
+        const redirectUri = redirectUriFor(origin);
         const state = randomBytes(32).toString("base64url");
         const codeVerifier = randomBytes(64).toString("base64url");
         const codeChallenge = createHash("sha256")
@@ -111,7 +141,7 @@ export function createSpotifyOAuthService({
         return { authorizationUrl: authorizationUrl.toString() };
     }
 
-    async function completeConnection(userId, { code, state } = {}) {
+    async function completeConnection(userId, { code, state, origin } = {}) {
         requireUserId(userId);
         if (typeof code !== "string" || !code.trim() || code.length > 4096 ||
             typeof state !== "string" || !/^[A-Za-z0-9_-]{43,128}$/.test(state)) {
@@ -152,6 +182,10 @@ export function createSpotifyOAuthService({
                 "invalid_spotify_state"
             );
         }
+
+        // The callback page is on the redirect URI's own address, so its
+        // Origin gives the redirect URI the authorization used.
+        const redirectUri = redirectUriFor(origin);
 
         let tokenResponse;
         try {

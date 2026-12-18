@@ -1,13 +1,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import useSpotifyPlayer from "./useSpotifyPlayer";
-import { activateSpotifyPlayer } from "../../services/spotifyPlayerService";
 import {
     consumePendingSpotifyPlayback,
 } from "../../services/spotifyAuthService";
 
 function PendingSpotifyPlayback() {
-    const { isConnected, isReady, playTrack } = useSpotifyPlayer();
+    const { isConnected, isReady, playTrack, activate } = useSpotifyPlayer();
 
     const [error, setError] = useState("");
     const pendingTrackRef = useRef(null);
@@ -39,7 +38,7 @@ function PendingSpotifyPlayback() {
 
         const startPlayback = async () => {
             try {
-                await activateSpotifyPlayer();
+                await activate();
                 await playTrack(track.id);
             } catch (playbackError) {
                 console.error(
@@ -56,7 +55,7 @@ function PendingSpotifyPlayback() {
         };
 
         startPlayback();
-    }, [isConnected, isReady, playTrack]);
+    }, [isConnected, isReady, playTrack, activate]);
 
     if (!error) {
         return null;
