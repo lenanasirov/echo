@@ -2,31 +2,52 @@
 // the app shows its emoji and label. The server keeps the same list in
 // server/src/services/moodRules.js; a test checks the two match.
 
+// The mood picker's tabs: Heart for emotions, Mind for thoughts, Body for
+// how your body feels and Style for the vibe you give off.
 export const MOOD_GROUPS = Object.freeze([
-    { id: "bright", label: "Bright" },
-    { id: "mellow", label: "Mellow" },
-    { id: "heavy", label: "Heavy" }
+    { id: "heart", label: "Heart" },
+    { id: "mind", label: "Mind" },
+    { id: "body", label: "Body" },
+    { id: "style", label: "Style" }
 ]);
 
 export const MOODS = Object.freeze([
-    { id: "happy", emoji: "😄", label: "Happy", group: "bright" },
-    { id: "excited", emoji: "🤩", label: "Excited", group: "bright" },
-    { id: "energetic", emoji: "⚡", label: "Energetic", group: "bright" },
-    { id: "celebrating", emoji: "🥳", label: "Celebrating", group: "bright" },
-    { id: "in-love", emoji: "🥰", label: "In love", group: "bright" },
-    { id: "confident", emoji: "😎", label: "Confident", group: "bright" },
-    { id: "calm", emoji: "🧘", label: "Calm", group: "mellow" },
-    { id: "cozy", emoji: "☕", label: "Cozy", group: "mellow" },
-    { id: "grateful", emoji: "🙏", label: "Grateful", group: "mellow" },
-    { id: "nostalgic", emoji: "📼", label: "Nostalgic", group: "mellow" },
-    { id: "thoughtful", emoji: "🤔", label: "Thoughtful", group: "mellow" },
-    { id: "tired", emoji: "🥱", label: "Tired", group: "mellow" },
-    { id: "sad", emoji: "😢", label: "Sad", group: "heavy" },
-    { id: "heartbroken", emoji: "💔", label: "Heartbroken", group: "heavy" },
-    { id: "sick", emoji: "🤒", label: "Sick", group: "heavy" },
-    { id: "anxious", emoji: "😰", label: "Anxious", group: "heavy" },
-    { id: "frustrated", emoji: "😤", label: "Frustrated", group: "heavy" },
-    { id: "overwhelmed", emoji: "🫠", label: "Overwhelmed", group: "heavy" }
+    { id: "happy", emoji: "😄", label: "Happy", group: "heart" },
+    { id: "in-love", emoji: "🥰", label: "In love", group: "heart" },
+    { id: "proud", emoji: "🏆", label: "Proud", group: "heart" },
+    { id: "hopeful", emoji: "🌱", label: "Hopeful", group: "heart" },
+    { id: "grateful", emoji: "🙏", label: "Grateful", group: "heart" },
+    { id: "sad", emoji: "😢", label: "Sad", group: "heart" },
+    { id: "heartbroken", emoji: "💔", label: "Heartbroken", group: "heart" },
+    { id: "angry", emoji: "😡", label: "Angry", group: "heart" },
+    { id: "lonely", emoji: "😔", label: "Lonely", group: "heart" },
+    { id: "calm", emoji: "🧘", label: "Calm", group: "mind" },
+    { id: "thoughtful", emoji: "🤔", label: "Thoughtful", group: "mind" },
+    { id: "nostalgic", emoji: "📼", label: "Nostalgic", group: "mind" },
+    { id: "dreamy", emoji: "💭", label: "Dreamy", group: "mind" },
+    { id: "smart", emoji: "🤓", label: "Smart", group: "mind" },
+    { id: "anxious", emoji: "😰", label: "Anxious", group: "mind" },
+    { id: "frustrated", emoji: "😤", label: "Frustrated", group: "mind" },
+    { id: "overwhelmed", emoji: "🫠", label: "Overwhelmed", group: "mind" },
+    { id: "bored", emoji: "😑", label: "Bored", group: "mind" },
+    { id: "energetic", emoji: "⚡", label: "Energetic", group: "body" },
+    { id: "cozy", emoji: "☕", label: "Cozy", group: "body" },
+    { id: "tired", emoji: "🥱", label: "Tired", group: "body" },
+    { id: "cold", emoji: "🥶", label: "Cold", group: "body" },
+    { id: "hot", emoji: "🥵", label: "Hot", group: "body" },
+    { id: "hungry", emoji: "🤤", label: "Hungry", group: "body" },
+    { id: "sick", emoji: "🤒", label: "Sick", group: "body" },
+    { id: "dazed", emoji: "😵‍💫", label: "Dazed", group: "body" },
+    { id: "sporty", emoji: "🏃", label: "Sporty", group: "body" },
+    { id: "excited", emoji: "🤩", label: "Excited", group: "style" },
+    { id: "celebrating", emoji: "🥳", label: "Celebrating", group: "style" },
+    { id: "confident", emoji: "😎", label: "Confident", group: "style" },
+    { id: "silly", emoji: "🤪", label: "Silly", group: "style" },
+    { id: "fancy", emoji: "💅", label: "Fancy", group: "style" },
+    { id: "adventurous", emoji: "🧭", label: "Adventurous", group: "style" },
+    { id: "creative", emoji: "🎨", label: "Creative", group: "style" },
+    { id: "mysterious", emoji: "🔮", label: "Mysterious", group: "style" },
+    { id: "chaotic", emoji: "🌪️", label: "Chaotic", group: "style" }
 ]);
 
 // Moods saved before mood IDs (migration 010), as they were shown.
@@ -45,23 +66,41 @@ const MOODS_BY_ID = new Map(MOODS.map((mood) => [mood.id, mood]));
 // MOODS, which must match the server's list.
 export const MOOD_COLORS = Object.freeze({
     happy: "#FDE047",
-    excited: "#F472B6",
-    energetic: "#FB923C",
-    celebrating: "#FACC15",
     "in-love": "#FB7185",
-    confident: "#A78BFA",
-    calm: "#5EEAD4",
-    cozy: "#D4A373",
+    proud: "#FBBF24",
+    hopeful: "#4ADE80",
     grateful: "#86EFAC",
-    nostalgic: "#C4B5FD",
-    thoughtful: "#7DD3FC",
-    tired: "#A1A1AA",
     sad: "#60A5FA",
     heartbroken: "#F87171",
-    sick: "#A3E635",
+    angry: "#F25555",
+    lonely: "#94A3B8",
+    calm: "#5EEAD4",
+    thoughtful: "#7DD3FC",
+    nostalgic: "#C4B5FD",
+    dreamy: "#A5B4FC",
+    smart: "#38BDF8",
     anxious: "#E879F9",
     frustrated: "#F97316",
-    overwhelmed: "#818CF8"
+    overwhelmed: "#818CF8",
+    bored: "#D4D4D8",
+    energetic: "#FB923C",
+    cozy: "#D4A373",
+    tired: "#A1A1AA",
+    cold: "#67E8F9",
+    hot: "#FF6B4A",
+    hungry: "#FDBA74",
+    sick: "#A3E635",
+    dazed: "#C084FC",
+    sporty: "#BEF264",
+    excited: "#F472B6",
+    celebrating: "#FACC15",
+    confident: "#A78BFA",
+    silly: "#F9A8D4",
+    fancy: "#E9C46A",
+    adventurous: "#34D399",
+    creative: "#F0ABFC",
+    mysterious: "#8B9CF7",
+    chaotic: "#FF8A65"
 });
 
 /** A mood's ID from a saved value: IDs stay, old saved moods convert. */

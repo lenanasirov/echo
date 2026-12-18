@@ -4,10 +4,10 @@ import { describe, it } from "node:test";
 import { LEGACY_MOODS, MOOD_GROUPS, MOODS, normalizeMoodInput, pickTopMood, toMoodId } from "./moodRules.js";
 
 describe("moods", () => {
-    it("has 18 moods with unique IDs, an emoji and a label", () => {
-        assert.equal(MOODS.length, 18);
-        assert.equal(new Set(MOODS.map((mood) => mood.id)).size, 18);
-        assert.equal(new Set(MOODS.map((mood) => mood.emoji)).size, 18);
+    it("has 36 moods with unique IDs, an emoji and a label", () => {
+        assert.equal(MOODS.length, 36);
+        assert.equal(new Set(MOODS.map((mood) => mood.id)).size, 36);
+        assert.equal(new Set(MOODS.map((mood) => mood.emoji)).size, 36);
 
         for (const mood of MOODS) {
             assert.match(mood.id, /^[a-z-]+$/);
@@ -15,11 +15,11 @@ describe("moods", () => {
         }
     });
 
-    it("puts 6 moods in each group, in group order", () => {
+    it("puts 9 moods in each group, in group order", () => {
         const groups = MOOD_GROUPS.map((group) => group.id);
 
         for (const group of groups) {
-            assert.equal(MOODS.filter((mood) => mood.group === group).length, 6, group);
+            assert.equal(MOODS.filter((mood) => mood.group === group).length, 9, group);
         }
 
         assert.deepEqual([...new Set(MOODS.map((mood) => mood.group))], groups);
