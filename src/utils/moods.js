@@ -39,6 +39,31 @@ export const LEGACY_MOODS = Object.freeze({
 
 const MOODS_BY_ID = new Map(MOODS.map((mood) => [mood.id, mood]));
 
+// Each mood's colour, for the Echo's mood and song record (issue #61): its
+// label, the strip's glow, the "Celebrating to" line and the play button.
+// Each reads at 4.5:1 or more on the card's background. Kept apart from
+// MOODS, which must match the server's list.
+export const MOOD_COLORS = Object.freeze({
+    happy: "#FDE047",
+    excited: "#F472B6",
+    energetic: "#FB923C",
+    celebrating: "#FACC15",
+    "in-love": "#FB7185",
+    confident: "#A78BFA",
+    calm: "#5EEAD4",
+    cozy: "#D4A373",
+    grateful: "#86EFAC",
+    nostalgic: "#C4B5FD",
+    thoughtful: "#7DD3FC",
+    tired: "#A1A1AA",
+    sad: "#60A5FA",
+    heartbroken: "#F87171",
+    sick: "#A3E635",
+    anxious: "#E879F9",
+    frustrated: "#F97316",
+    overwhelmed: "#818CF8"
+});
+
 /** A mood's ID from a saved value: IDs stay, old saved moods convert. */
 export function toMoodId(value) {
     const text = typeof value === "string" ? value.trim() : "";
@@ -79,4 +104,11 @@ export function formatMood(value) {
     const { emoji, name } = getMood(value);
 
     return [emoji, name].filter(Boolean).join(" ");
+}
+
+/** A saved mood's colour, or null for an unknown or missing mood. */
+export function getMoodColor(value) {
+    const { id, known } = getMood(value);
+
+    return known ? MOOD_COLORS[id] ?? null : null;
 }
