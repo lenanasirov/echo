@@ -38,10 +38,10 @@ export function EchoGlow({ albumArtUrl = null }) {
 }
 
 // Radii are shares of the record's radius (circle closest-side). The
-// photo label reaches 44%; a smooth black band runs to 54%, then the
+// photo label reaches 56%; a smooth black band runs to 64%, then the
 // grooves, a few wider track lines, and a ridged rim.
-const LABEL_INSET = "28%";
-const TRACK_LINES = [60, 65.5, 71, 76, 81, 85.5, 90];
+const LABEL_INSET = "22%";
+const TRACK_LINES = [69, 73.5, 78, 82.5, 87, 91];
 
 const line = (at, alpha, width = 0.45) =>
     `transparent ${at - width}%, rgba(255,255,255,${alpha}) ${at}%, transparent ${at + width}%`;
@@ -51,24 +51,24 @@ const line = (at, alpha, width = 0.45) =>
 const VINYL = {
     background: [
         `radial-gradient(circle closest-side, ${[
-            line(50, 0.07),
-            line(54, 0.1),
+            line(60, 0.07),
+            line(64, 0.1),
             ...TRACK_LINES.map((at) => line(at, 0.09)),
             line(95.5, 0.12, 0.35),
             line(97.2, 0.12, 0.35),
             line(98.8, 0.18, 0.4)
         ].join(", ")}, transparent 100%)`,
-        "radial-gradient(circle closest-side, transparent 55%, rgba(255,255,255,0.018) 55.5% 94.5%, transparent 95%)",
+        "radial-gradient(circle closest-side, transparent 65%, rgba(255,255,255,0.018) 65.5% 94.5%, transparent 95%)",
         "repeating-radial-gradient(circle closest-side, rgba(255,255,255,0.025) 0 1px, transparent 1px 3px)",
         // Starts and ends on the same shade, so there is no seam.
         "conic-gradient(from 40deg, rgba(255,255,255,0.03), transparent 25%, rgba(255,255,255,0.02) 55%, transparent 80%, rgba(255,255,255,0.03))",
-        "radial-gradient(circle closest-side, #050507 0 54%, #0c0c0f 54.5% 100%)"
+        "radial-gradient(circle closest-side, #050507 0 64%, #0c0c0f 64.5% 100%)"
     ].join(", ")
 };
 
 // Light on glossy vinyl: wide soft streaks that stay put while the record
 // turns, kept off the label.
-const OFF_LABEL = "radial-gradient(circle closest-side, transparent 45%, #000 46%)";
+const OFF_LABEL = "radial-gradient(circle closest-side, transparent 57%, #000 58%)";
 const SHINE = {
     background: "conic-gradient(from 0deg, transparent 0deg, rgba(255,255,255,0.08) 10deg, rgba(255,255,255,0.28) 30deg, rgba(255,255,255,0.08) 50deg, transparent 66deg, transparent 92deg, rgba(255,255,255,0.12) 110deg, transparent 130deg, transparent 178deg, rgba(255,255,255,0.08) 192deg, rgba(255,255,255,0.32) 212deg, rgba(255,255,255,0.08) 232deg, transparent 250deg)",
     WebkitMaskImage: OFF_LABEL,

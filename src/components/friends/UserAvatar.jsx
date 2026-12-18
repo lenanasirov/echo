@@ -9,7 +9,7 @@ const SIZES = {
     lg: "h-28 w-28 text-5xl",
     xl: "h-36 w-36 text-6xl",
     // Fills its parent, as the label of the profile record.
-    label: "h-full w-full text-4xl sm:text-5xl"
+    label: "h-full w-full text-5xl sm:text-6xl"
 };
 
 /**

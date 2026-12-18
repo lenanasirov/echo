@@ -217,6 +217,21 @@ Open the app at **`http://127.0.0.1:5173`**, not `localhost`. Spotify only accep
 
 `vite.config.js` already serves the app on `127.0.0.1:5173`. If port 5173 is busy, Vite stops with an error instead of switching ports, because the Spotify redirect URI only works on 5173.
 
+## 6. Open Echo on your phone (optional)
+
+To try Echo on a phone on the same Wi-Fi, start the frontend with `dev:phone` instead of `dev` (the API stays the same):
+
+```bash
+npm run dev --prefix server   # API on http://127.0.0.1:5000
+npm run dev:phone             # Frontend on 127.0.0.1:5173 and on your network
+```
+
+Vite lists a **Network** address such as `http://192.168.1.23:5173`; open it in the phone's browser. On your computer, keep using `http://127.0.0.1:5173`. If the phone can't load the page, allow Node.js through the computer's firewall for private networks.
+
+* **How it reaches the API.** The phone can't reach `127.0.0.1` on your computer, so a page opened from another address sends its API requests to `/api` on that address, and the Vite dev server passes them on to the API (`src/utils/apiBaseUrl.js` and `server.proxy` in `vite.config.js`). Sign-in works there as usual. A deployed API address is always used as it is.
+* **What doesn't work over plain `http`.** Browsers only allow Spotify's in-browser player and the camera on secure pages (`https`, or the computer itself). On the phone, songs can still be searched and picked, but Play buttons are hidden, and the camera can't be used: snapped reactions and taking a vibe selfie say why, while choosing a vibe selfie from your photos still works. Connecting Spotify also needs `127.0.0.1`, so do it on the computer.
+* **On the home screen.** Echo has a web app manifest (`public/manifest.webmanifest`) and the Echo icon for the browser tab (`favicon-32.png`, `favicon.png`) and phones (`apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, and `icon-maskable-512.png` for Android's shaped icons). **Add to Home Screen** (Safari's Share menu on iPhone, Chrome's menu on Android) gives Echo its own icon and opens it full-screen. Once Echo is served over `https`, Android can also install it as an app.
+
 ---
 
 # 🧪 Testing
@@ -1127,6 +1142,8 @@ The frontend then:
 * Replaces song search with a simple song title and artist form
 * Hides Play buttons and the Spotify player status
 * Shows "Spotify isn't set up on this Echo server" on Profile
+
+On a page that isn't secure, such as Echo opened from a phone on the same Wi-Fi (see [Open Echo on your phone](#6-open-echo-on-your-phone-optional)), Spotify's in-browser player can't start. Song search still works, but Echo doesn't start the player, and hides Play buttons and the player status.
 
 Everything else — memories, vibes, comments, cycles, and streaks — works as usual. Memories that already have a Spotify song keep displaying their title, artist, and artwork.
 

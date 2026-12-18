@@ -15,6 +15,7 @@ function useSongPlayback(song) {
         isReady,
         isConnected,
         isAvailable,
+        canPlayInBrowser,
         status,
         connectSpotify,
         playTrack,
@@ -93,7 +94,7 @@ function useSongPlayback(song) {
     };
 
     return {
-        canPlay: Boolean(songId) && isAvailable,
+        canPlay: Boolean(songId) && isAvailable && canPlayInBrowser,
         disabled: isRestoring || (isConnected && !isReady) || isLoading,
         isLoading,
         isPlaying,

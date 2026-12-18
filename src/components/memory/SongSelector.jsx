@@ -30,6 +30,7 @@ function SongSelector({ selectedSong, setSelectedSong }) {
         isConnected,
         isReady,
         isAvailable: isSpotifyAvailable,
+        canPlayInBrowser,
         status: spotifyStatus,
         playerState,
         playTrack,
@@ -427,30 +428,32 @@ function SongSelector({ selectedSong, setSelectedSong }) {
                                     )}
                                 </div>
 
-                                <button
-                                    type="button"
-                                    onClick={(event) => handlePlayback(event, song)}
-                                    disabled={isSpotifyRestoring || (isConnected && !isReady) || isThisTrackStarting}
-                                    title={
-                                        isSpotifyRestoring
-                                            ? "Checking Spotify connection"
-                                            : undefined
-                                    }
-                                    aria-label={
-                                        isCurrentTrack && isPlaying
-                                            ? `Pause ${song.title}`
-                                            : `Play ${song.title}`
-                                    }
-                                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-white transition hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                    {isThisTrackStarting ? (
-                                        <FiLoader className="animate-spin" size={16} />
-                                    ) : isCurrentTrack && isPlaying ? (
-                                        <FiPause size={16} />
-                                    ) : (
-                                        <FiPlay size={16} />
-                                    )}
-                                </button>
+                                {canPlayInBrowser && (
+                                    <button
+                                        type="button"
+                                        onClick={(event) => handlePlayback(event, song)}
+                                        disabled={isSpotifyRestoring || (isConnected && !isReady) || isThisTrackStarting}
+                                        title={
+                                            isSpotifyRestoring
+                                                ? "Checking Spotify connection"
+                                                : undefined
+                                        }
+                                        aria-label={
+                                            isCurrentTrack && isPlaying
+                                                ? `Pause ${song.title}`
+                                                : `Play ${song.title}`
+                                        }
+                                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-white transition hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                        {isThisTrackStarting ? (
+                                            <FiLoader className="animate-spin" size={16} />
+                                        ) : isCurrentTrack && isPlaying ? (
+                                            <FiPause size={16} />
+                                        ) : (
+                                            <FiPlay size={16} />
+                                        )}
+                                    </button>
+                                )}
 
                                 <button
                                     type="button"
