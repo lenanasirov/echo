@@ -25,6 +25,20 @@ const SIZES = {
         artist: "text-[13px]",
         play: "h-10 w-10 min-[400px]:h-11 min-[400px]:w-11",
         playIcon: 16
+    },
+    // The Echo page: the same on phones, larger from the sm breakpoint up.
+    lg: {
+        strip: "gap-2.5 rounded-2xl p-2.5 min-[400px]:gap-3 sm:gap-4 sm:rounded-[1.375rem] sm:p-3.5",
+        art: "h-11 w-[4.75rem] min-[400px]:h-14 min-[400px]:w-[6.25rem] sm:h-[4.75rem] sm:w-[8.375rem]",
+        cover: "h-10 w-10 rounded-[9px] min-[400px]:h-14 min-[400px]:w-14 min-[400px]:rounded-[10px] sm:h-[4.75rem] sm:w-[4.75rem] sm:rounded-[14px]",
+        coverAt: "top-0.5 min-[400px]:top-0",
+        disc: "left-8 top-0 h-11 w-11 min-[400px]:left-12 min-[400px]:top-0.5 min-[400px]:h-[3.25rem] min-[400px]:w-[3.25rem] sm:left-16 sm:top-[3px] sm:h-[4.375rem] sm:w-[4.375rem]",
+        labelEmoji: "text-[15px] min-[400px]:text-lg sm:text-[22px]",
+        lead: "text-xs sm:text-[15px]",
+        title: "text-[15px] sm:text-2xl",
+        artist: "text-[13px] sm:text-base",
+        play: "h-10 w-10 min-[400px]:h-11 min-[400px]:w-11 sm:h-[3.25rem] sm:w-[3.25rem]",
+        playIcon: 18
     }
 };
 
@@ -55,7 +69,11 @@ function MoodSongStrip({ memory, size = "md", className = "" }) {
             className={`flex h-full w-full items-center justify-center leading-none ${sizes.labelEmoji}`}
             style={{ backgroundColor: mood.name ? color : "#0B0B10" }}
         >
-            {mood.emoji}
+            {/* A soft dark edge, so emoji the colour of their label
+                (a yellow face on yellow, a bolt on orange) still read */}
+            <span style={{ filter: "drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.55)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35))" }}>
+                {mood.emoji}
+            </span>
         </span>
     );
 
@@ -128,8 +146,8 @@ function MoodSongStrip({ memory, size = "md", className = "" }) {
                     disabled={playback.disabled}
                     aria-label={`${playback.label}: ${song.title}${song.artist ? ` by ${song.artist}` : ""}`}
                     title={playback.title}
-                    className={`flex shrink-0 items-center justify-center rounded-full text-zinc-950 shadow-lg transition hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none motion-reduce:hover:scale-100 ${sizes.play}`}
-                    style={{ backgroundColor: color, boxShadow: `0 4px 14px ${tint(color, 0.3)}` }}
+                    className={`flex shrink-0 items-center justify-center rounded-full text-zinc-950 transition hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none motion-reduce:hover:scale-100 ${sizes.play}`}
+                    style={{ backgroundColor: color }}
                 >
                     {playback.isLoading ? (
                         <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-zinc-950/30 border-t-zinc-950" />

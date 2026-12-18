@@ -271,6 +271,35 @@ export function getAuraStrength(vibeCount = 0) {
     return { opacity: round(0.4 + level * 0.5), reach: round(0.25 + level * 0.4) };
 }
 
+// Where the backdrop's glows sit on the page, most chosen colour first.
+const BACKDROP_SPOTS = ["15% 12%", "90% 28%", "10% 55%", "85% 75%", "45% 95%"];
+
+const withAlpha = (color, alpha) => `${color}${Math.round(alpha * 255).toString(16).padStart(2, "0")}`;
+
+/**
+ * A page backdrop in an Echo's vibe colours: soft glows spread over the
+ * page, as a CSS background. With no vibes it glows faintly in the
+ * fallback colour (their mood's), and with neither it is null. More
+ * vibes glow brighter, as the aura does.
+ */
+export function getAuraBackdrop(vibeCounts = {}, vibeCount = 0, fallbackColor = null) {
+    const vibeColors = getAuraColors(vibeCounts).map(({ color }) => color);
+    const strength = getAuraStrength(vibeCount);
+    const colors = vibeColors.length > 0 && strength ? vibeColors : fallbackColor ? [fallbackColor] : [];
+
+    if (colors.length === 0) {
+        return null;
+    }
+
+    const alpha = strength && vibeColors.length > 0 ? 0.12 + strength.opacity * 0.2 : 0.12;
+    // One colour still fills the page: it takes the first two spots.
+    const spots = colors.length === 1 ? [colors[0], colors[0]] : colors;
+
+    return spots
+        .map((color, index) => `radial-gradient(55% 40% at ${BACKDROP_SPOTS[index]}, ${withAlpha(color, alpha)}, transparent 75%)`)
+        .join(", ");
+}
+
 /** Whether an Echo glows: it isn't locked and has vibes. */
 export function hasVibeAura(memory) {
     return Boolean(memory && !memory.locked && getAuraColors(memory.vibeCounts).length > 0 && Number(memory.vibeCount) > 0);

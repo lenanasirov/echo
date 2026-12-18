@@ -3,6 +3,7 @@ import { useSelector, useDispatch } from "react-redux";
 import { Link, useLocation } from "react-router-dom";
 
 import {
+    FiArrowUp,
     FiEdit2,
     FiTrash2
 } from "react-icons/fi";
@@ -20,7 +21,6 @@ import { useAuth } from "../../hooks/useAuth";
 import formatRelativeTime from "../../utils/formatRelativeTime";
 import { getCommentAnchor, parseCommentHash } from "../../utils/notifications";
 
-import Button from "../common/Button";
 import UserAvatar from "../friends/UserAvatar";
 
 function CommentsSection({ memory }) {
@@ -53,6 +53,7 @@ function CommentsSection({ memory }) {
     }, [memory?.id, dispatch]);
 
     const comments = memory?.comments || [];
+    const commentCount = memory?.commentCount ?? comments.length;
 
     // Arriving with #comment-12 (from a notification) scrolls to that
     // comment, focuses it and highlights it for a moment.
@@ -163,51 +164,25 @@ function CommentsSection({ memory }) {
 
 
     return (
-        <section className="mt-10">
+        <section>
 
-            {/* Header */}
-            <div className="flex items-center justify-between">
+            {/* Header, with the count beside it once there are some */}
+            <h2 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight text-white sm:text-2xl">
+                Comments
+                {commentCount > 0 && (
+                    <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-sm font-medium tracking-normal text-zinc-300">
+                        {commentCount}
+                    </span>
+                )}
+            </h2>
 
-                <h3 className="text-xl font-semibold">
-                    Comments
-                </h3>
-
-                <span className="text-sm text-zinc-500">
-                    {memory?.commentCount ?? 0}
-                </span>
-
-            </div>
-
-            {/* Comments */}
-            <div className="mt-6 space-y-5">
+            {/* Comments; with none yet, the box below invites the first */}
+            {(isCommentsLoading || comments.length > 0) && (
+            <div className="mt-5 space-y-6 sm:mt-6">
 
                 {isCommentsLoading ? (
-                    <div className="py-8 text-center text-zinc-500">
+                    <div className="py-6 text-sm text-zinc-500">
                         Loading comments...
-                    </div>
-                ): comments.length === 0 ? (
-                    <div
-                        className="
-                            rounded-2xl
-                            border
-                            border-white/10
-                            bg-white/5
-                            px-6
-                            py-8
-                            text-center
-                        "
-                    >
-                        <div className="text-3xl">
-                            💬
-                        </div>
-
-                        <p className="mt-3 text-zinc-300">
-                            No comments yet
-                        </p>
-
-                        <p className="mt-1 text-sm text-zinc-500">
-                            Be the first to share your thoughts.
-                        </p>
                     </div>
                 ) : (
                     comments.map((comment) => {
@@ -237,6 +212,7 @@ function CommentsSection({ memory }) {
                                     flex
                                     gap-3
                                     outline-none
+                                    sm:gap-3.5
                                 "
                             >
 
@@ -244,21 +220,22 @@ function CommentsSection({ memory }) {
                                 <UserAvatar
                                     user={comment.user}
                                     size="sm"
-                                    className="shadow-md"
                                 />
 
                                 {/* Comment content: tinted for a moment
                                     when a notification led here */}
                                 <div
                                     className={`
+                                        -my-2
+                                        -mr-3
                                         min-w-0
                                         flex-1
                                         rounded-2xl
-                                        px-4
-                                        py-3
+                                        py-2
+                                        pr-3
                                         transition-colors
                                         duration-1000
-                                        ${isHighlighted ? "bg-purple-500/15" : "bg-white/5"}
+                                        ${isHighlighted ? "-ml-3 bg-purple-500/15 pl-3" : ""}
                                     `}
                                 >
 
@@ -382,22 +359,22 @@ function CommentsSection({ memory }) {
                                                 "
                                             >
 
-                                                {/* Username + timestamp */}
+                                                {/* Name + timestamp */}
                                                 <div
                                                     className="
                                                         flex
+                                                        min-w-0
                                                         flex-wrap
-                                                        items-center
+                                                        items-baseline
                                                         gap-x-2
-                                                        gap-y-1
                                                     "
                                                 >
 
                                                     <Link
                                                         to={`/u/${encodeURIComponent(comment.user.username)}`}
-                                                        className="font-medium transition hover:text-purple-300"
+                                                        className="font-semibold text-white transition hover:text-purple-300"
                                                     >
-                                                        @{comment.user.username}
+                                                        {comment.user.name || `@${comment.user.username}`}
                                                     </Link>
 
                                                     <span
@@ -424,6 +401,7 @@ function CommentsSection({ memory }) {
                                                             transition
                                                             sm:opacity-0
                                                             sm:group-hover:opacity-100
+                                                            sm:group-focus-within:opacity-100
                                                         "
                                                     >
                                                         <button
@@ -479,11 +457,12 @@ function CommentsSection({ memory }) {
                                             {/* Comment text */}
                                             <p
                                                 className="
-                                                    mt-1
+                                                    mt-0.5
                                                     wrap-break-word
-                                                    text-sm
+                                                    text-[15px]
                                                     leading-relaxed
-                                                    text-zinc-400
+                                                    text-zinc-200
+                                                    sm:text-base
                                                 "
                                             >
                                                 {comment.content}
@@ -499,74 +478,93 @@ function CommentsSection({ memory }) {
                 )}
 
             </div>
+            )}
 
-            {/* New comment input */}
+            {/* New comment: one box with their avatar, the text and a send button */}
             <div
-                className="
-                    mt-6
+                className={`
+                    ${comments.length > 0 ? "mt-7" : "mt-5"}
                     flex
-                    flex-col
-                    gap-3
-                    sm:flex-row
-                "
+                    items-center
+                    gap-2
+                    rounded-full
+                    border
+                    border-white/10
+                    bg-white/5
+                    p-1.5
+                    transition
+                    focus-within:border-purple-500/50
+                    focus-within:bg-white/[0.07]
+                `}
             >
+                <UserAvatar user={user} size="xs" />
 
                 <input
                     id="comment-input"
-                    disabled = {isCreatingComment}
+                    disabled={isCreatingComment}
                     value={newComment}
                     onChange={(event) =>
                         setNewComment(event.target.value)
                     }
                     onKeyDown={handleKeyDown}
-                    placeholder="Write a comment..."
+                    placeholder={comments.length > 0 ? "Add a comment..." : "Be the first to comment..."}
+                    aria-label="Add a comment"
+                    enterKeyHint="send"
                     className="
+                        h-9
                         min-w-0
                         flex-1
-                        rounded-full
-                        border
-                        border-white/10
-                        bg-white/5
-                        px-5
-                        py-3
-                        text-sm
+                        bg-transparent
+                        px-1.5
+                        text-[15px]
                         text-white
                         outline-none
-                        transition
-                        placeholder:text-zinc-600
-                        focus:border-purple-500/50
-                        focus:bg-white/[0.07]
+                        placeholder:text-zinc-500
                     "
                 />
 
-                <Button
+                <button
+                    type="button"
                     onClick={handleSubmit}
                     disabled={
-                        !newComment.trim() || 
+                        !newComment.trim() ||
                         !user ||
                         isCreatingComment
                     }
+                    aria-label={isCreatingComment ? "Posting comment" : "Post comment"}
                     className="
-                        w-full
-                        sm:w-auto
-                        sm:px-5
+                        flex
+                        h-9
+                        w-9
+                        shrink-0
+                        items-center
+                        justify-center
+                        rounded-full
+                        bg-linear-to-r
+                        from-purple-500
+                        to-pink-500
+                        text-white
+                        transition
+                        hover:scale-105
+                        focus:outline-none
+                        focus-visible:ring-2
+                        focus-visible:ring-purple-300/60
+                        disabled:scale-100
+                        disabled:cursor-not-allowed
+                        disabled:from-white/10
+                        disabled:to-white/10
+                        disabled:text-zinc-500
+                        motion-reduce:transition-none
+                        motion-reduce:hover:scale-100
                     "
                 >
-                    {isCreatingComment ? "Posting..." : "Post"}
-                </Button>
-
+                    {isCreatingComment ? (
+                        <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                    ) : (
+                        <FiArrowUp aria-hidden="true" className="text-lg" />
+                    )}
+                </button>
             </div>
-
-            {/* Keyboard hint */}
-            <p
-                className="
-                    mt-2
-                    text-xs
-                    text-zinc-600
-                "
-            >
-                Press Enter to post
-            </p>
 
         </section>
     );

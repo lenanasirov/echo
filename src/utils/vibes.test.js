@@ -8,6 +8,7 @@ import {
     describeVibeLead,
     describeVibeSummary,
     describeVibers,
+    getAuraBackdrop,
     getAuraColors,
     getAuraStops,
     getAuraStrength,
@@ -240,5 +241,33 @@ describe("the aura", () => {
         assert.equal(hasVibeAura({ vibeCount: 2, vibeCounts: { love: 2 }, locked: true }), false);
         assert.equal(hasVibeAura({ vibeCount: 0, vibeCounts: {} }), false);
         assert.equal(hasVibeAura(null), false);
+    });
+});
+
+describe("getAuraBackdrop", () => {
+    it("glows in the vibe colours, most chosen first", () => {
+        const backdrop = getAuraBackdrop({ love: 1, wow: 3 }, 4, "#FDE047");
+
+        assert.ok(backdrop.indexOf("#38BDF8") < backdrop.indexOf("#FB7185"));
+        assert.ok(!backdrop.includes("#FDE047"));
+        assert.equal(backdrop.match(/radial-gradient/g).length, 2);
+    });
+
+    it("falls back to the mood colour, faintly, without vibes", () => {
+        const backdrop = getAuraBackdrop({}, 0, "#FDE047");
+
+        assert.equal(backdrop.match(/#FDE047/g).length, 2);
+        assert.ok(backdrop.includes("#FDE0471f"));
+    });
+
+    it("glows brighter with more vibes", () => {
+        const alphaOf = (backdrop) => backdrop.match(/#FB7185([0-9a-f]{2})/)[1];
+
+        assert.ok(alphaOf(getAuraBackdrop({ love: 10 }, 10)) > alphaOf(getAuraBackdrop({ love: 1 }, 1)));
+    });
+
+    it("is null with no vibes and no fallback", () => {
+        assert.equal(getAuraBackdrop({}, 0), null);
+        assert.equal(getAuraBackdrop(), null);
     });
 });
