@@ -19,6 +19,7 @@ function ProfileSong({ song, className = "max-w-md" }) {
         isReady,
         isConnected,
         isAvailable: isSpotifyAvailable,
+        canPlayInBrowser,
         status: spotifyStatus,
         connectSpotify,
         playTrack,
@@ -38,7 +39,7 @@ function ProfileSong({ song, className = "max-w-md" }) {
     const currentTrackId = playerState?.track_window?.current_track?.id;
     const isCurrentTrack = Boolean(song.id) && String(currentTrackId) === String(song.id);
     const isPlaying = Boolean(playerState && !playerState.paused);
-    const canPlay = Boolean(song.id) && isSpotifyAvailable;
+    const canPlay = Boolean(song.id) && isSpotifyAvailable && canPlayInBrowser;
 
     const handlePlay = async () => {
         if (isSpotifyRestoring || isLoading) {

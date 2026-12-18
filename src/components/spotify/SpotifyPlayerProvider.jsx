@@ -34,6 +34,11 @@ const debugSpotify = (...args) => {
     if (import.meta.env.DEV) console.info("[Echo Spotify]", ...args);
 };
 
+// Spotify's in-browser player needs a secure page (https, or this computer
+// itself). Opened from a phone over plain http on the same Wi-Fi, it can't
+// start, so Echo doesn't try.
+const CAN_PLAY_IN_BROWSER = typeof window === "undefined" || window.isSecureContext !== false;
+
 export function SpotifyPlayerProvider({ children }) {
     const [deviceId, setDeviceId] = useState(null);
     const [playerState, setPlayerState] = useState(null);
@@ -159,7 +164,8 @@ export function SpotifyPlayerProvider({ children }) {
     useEffect(() => {
         let isMounted = true;
 
-        if (!isConnected) {
+        // Spotify's player can't start here (see CAN_PLAY_IN_BROWSER).
+        if (!isConnected || !CAN_PLAY_IN_BROWSER) {
             return () => {
                 isMounted = false;
             };
@@ -282,6 +288,10 @@ export function SpotifyPlayerProvider({ children }) {
         // False when Spotify isn't configured on the server; components hide
         // Spotify playback and fall back to typing a song.
         isAvailable: status !== "unavailable",
+        // False on a page that isn't secure, such as the app opened from a
+        // phone on the same Wi-Fi: songs can still be searched, but not
+        // played in the browser, so components hide their Play buttons.
+        canPlayInBrowser: CAN_PLAY_IN_BROWSER,
         deviceId,
         playerState,
         isReady,
