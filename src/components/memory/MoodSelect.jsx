@@ -1,183 +1,106 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { FiCheck, FiChevronDown } from "react-icons/fi";
+import { useId, useRef, useState } from "react";
 
-import { MOOD_GROUPS, MOODS } from "../../utils/moods";
+import { MOOD_COLORS, MOOD_GROUPS, MOODS } from "../../utils/moods";
 
 /**
- * The mood as a dropdown: the chosen mood on a button, and the 18 moods
- * grouped under Bright, Mellow and Heavy in a list below it. Arrow keys,
- * Home and End move, Enter or Space picks, Escape closes, and typing a
- * letter jumps to the next mood starting with it. `value` and `onChange`
- * use the mood's ID.
+ * The mood as word tabs: Heart, Mind, Body and Style, each showing its
+ * moods as emoji with their names. It opens on the chosen mood's tab.
+ * The tabs move with the left and right arrow keys (Home and End too),
+ * and the moods are a radio group, so the arrow keys move between them.
+ * `value` and `onChange` use the mood's ID.
  */
 function MoodSelect({ value, onChange }) {
     const id = useId();
-    const labelId = `${id}-label`;
-    const buttonId = `${id}-button`;
-    const optionId = (index) => `${id}-option-${index}`;
+    const tabRefs = useRef([]);
 
-    const wrapperRef = useRef(null);
-    const buttonRef = useRef(null);
-    const listRef = useRef(null);
+    const selectedGroup = MOODS.find((mood) => mood.id === value)?.group;
+    const [groupId, setGroupId] = useState(selectedGroup ?? MOOD_GROUPS[0].id);
 
-    const [isOpen, setIsOpen] = useState(false);
-    const [activeIndex, setActiveIndex] = useState(0);
+    const tabId = (group) => `${id}-tab-${group}`;
+    const panelId = `${id}-panel`;
 
-    const selectedIndex = MOODS.findIndex((mood) => mood.id === value);
-    const selected = MOODS[selectedIndex] ?? null;
-
-    const open = () => {
-        setActiveIndex(Math.max(0, selectedIndex));
-        setIsOpen(true);
-    };
-
-    const close = (returnFocus = true) => {
-        setIsOpen(false);
-
-        if (returnFocus) {
-            buttonRef.current?.focus();
-        }
-    };
-
-    const choose = (index) => {
-        onChange(MOODS[index].id);
-        close();
-    };
-
-    // Focus the list when it opens, and keep the active mood in view.
-    useEffect(() => {
-        if (isOpen) {
-            listRef.current?.focus();
-        }
-    }, [isOpen]);
-
-    useEffect(() => {
-        if (isOpen) {
-            document.getElementById(optionId(activeIndex))?.scrollIntoView({ block: "nearest" });
-        }
-        // optionId only depends on the stable id.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isOpen, activeIndex]);
-
-    // A click outside closes the list, leaving focus where it went.
-    useEffect(() => {
-        if (!isOpen) {
-            return undefined;
-        }
-
-        const onPointerDown = (event) => {
-            if (!wrapperRef.current?.contains(event.target)) {
-                setIsOpen(false);
-            }
-        };
-
-        document.addEventListener("pointerdown", onPointerDown);
-        return () => document.removeEventListener("pointerdown", onPointerDown);
-    }, [isOpen]);
-
-    const handleButtonKeyDown = (event) => {
-        if (["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) {
-            event.preventDefault();
-            open();
-        }
-    };
-
-    const handleListKeyDown = (event) => {
-        const last = MOODS.length - 1;
+    const handleTabKeyDown = (event, index) => {
+        const last = MOOD_GROUPS.length - 1;
         const moves = {
-            ArrowDown: Math.min(last, activeIndex + 1),
-            ArrowUp: Math.max(0, activeIndex - 1),
+            ArrowRight: index === last ? 0 : index + 1,
+            ArrowLeft: index === 0 ? last : index - 1,
             Home: 0,
             End: last
         };
 
         if (event.key in moves) {
             event.preventDefault();
-            setActiveIndex(moves[event.key]);
-        } else if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            choose(activeIndex);
-        } else if (event.key === "Escape") {
-            event.preventDefault();
-            close();
-        } else if (event.key === "Tab") {
-            close(false);
-        } else if (/^[a-z]$/i.test(event.key)) {
-            // The next mood starting with this letter, after the active one.
-            const letter = event.key.toLowerCase();
-            const order = [...MOODS.keys()].map((offset) => (activeIndex + 1 + offset) % MOODS.length);
-            const match = order.find((index) => MOODS[index].label.toLowerCase().startsWith(letter));
-
-            if (match !== undefined) {
-                setActiveIndex(match);
-            }
+            setGroupId(MOOD_GROUPS[moves[event.key]].id);
+            tabRefs.current[moves[event.key]]?.focus();
         }
     };
 
     return (
-        <div ref={wrapperRef} className="relative">
-            <p id={labelId} className="text-sm text-zinc-400">Mood</p>
+        <fieldset>
+            <legend className="text-sm text-zinc-400">Mood</legend>
 
-            <button
-                ref={buttonRef}
-                id={buttonId}
-                type="button"
-                aria-haspopup="listbox"
-                aria-expanded={isOpen}
-                aria-labelledby={`${labelId} ${buttonId}`}
-                onClick={() => (isOpen ? close() : open())}
-                onKeyDown={handleButtonKeyDown}
-                className={`mt-3 flex w-full items-center gap-3 rounded-2xl border bg-[#1C1C24] px-4 py-3 text-left transition focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 ${isOpen ? "border-purple-500" : "border-white/10 hover:border-purple-500/60"}`}
+            <div role="tablist" aria-label="Mood types" className="mt-2 flex gap-7 border-b border-white/10">
+                {MOOD_GROUPS.map((group, index) => {
+                    const isActive = group.id === groupId;
+
+                    return (
+                        <button
+                            key={group.id}
+                            ref={(element) => { tabRefs.current[index] = element; }}
+                            id={tabId(group.id)}
+                            type="button"
+                            role="tab"
+                            aria-selected={isActive}
+                            aria-controls={panelId}
+                            tabIndex={isActive ? 0 : -1}
+                            onClick={() => setGroupId(group.id)}
+                            onKeyDown={(event) => handleTabKeyDown(event, index)}
+                            className={`-mb-px border-b-2 py-2.5 text-[15px] focus:outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-purple-400 ${isActive ? "border-white font-semibold text-white" : "border-transparent text-zinc-500 hover:text-zinc-300"}`}
+                        >
+                            {group.label}
+                        </button>
+                    );
+                })}
+            </div>
+
+            <div
+                id={panelId}
+                role="tabpanel"
+                aria-labelledby={tabId(groupId)}
+                className="mt-3 grid grid-cols-3 gap-y-1"
             >
-                {selected ? (
-                    <>
-                        <span aria-hidden="true" className="text-xl leading-none">{selected.emoji}</span>
-                        <span className="flex-1 text-white">{selected.label}</span>
-                    </>
-                ) : (
-                    <span className="flex-1 text-zinc-500">Pick a mood</span>
-                )}
-                <FiChevronDown aria-hidden="true" className={`text-zinc-400 transition ${isOpen ? "rotate-180" : ""}`} />
-            </button>
+                {MOODS.filter((mood) => mood.group === groupId).map((mood) => {
+                    const isChosen = mood.id === value;
+                    const color = MOOD_COLORS[mood.id];
 
-            {isOpen && (
-                <ul
-                    ref={listRef}
-                    role="listbox"
-                    tabIndex={-1}
-                    aria-labelledby={labelId}
-                    aria-activedescendant={optionId(activeIndex)}
-                    onKeyDown={handleListKeyDown}
-                    className="absolute left-0 right-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-2xl [scrollbar-color:rgb(255_255_255/0.2)_transparent] [scrollbar-width:thin] border border-white/10 bg-[#15151D] p-2 shadow-2xl shadow-black/50 focus:outline-none"
-                >
-                    {MOOD_GROUPS.map((group) => (
-                        <li key={group.id} role="presentation">
-                            <p id={`${id}-${group.id}`} className="px-3 pb-1 pt-2 text-xs font-medium uppercase tracking-[0.15em] text-zinc-500">
-                                {group.label}
-                            </p>
-
-                            <ul role="group" aria-labelledby={`${id}-${group.id}`}>
-                                {MOODS.map((mood, index) => (mood.group !== group.id ? null : (
-                                    <li
-                                        key={mood.id}
-                                        id={optionId(index)}
-                                        role="option"
-                                        aria-selected={mood.id === value}
-                                        onClick={() => choose(index)}
-                                        onPointerMove={() => setActiveIndex(index)}
-                                        className={`flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-sm ${index === activeIndex ? "bg-white/10 text-white" : "text-zinc-300"}`}
-                                    >
-                                        <span aria-hidden="true" className="text-lg leading-none">{mood.emoji}</span>
-                                        <span className="flex-1">{mood.label}</span>
-                                        {mood.id === value && <FiCheck aria-hidden="true" className="text-purple-300" />}
-                                    </li>
-                                )))}
-                            </ul>
-                        </li>
-                    ))}
-                </ul>
-            )}
-        </div>
+                    return (
+                        <label key={mood.id} className="group flex cursor-pointer flex-col items-center gap-1.5 py-2">
+                            <input
+                                type="radio"
+                                name={`${id}-mood`}
+                                value={mood.id}
+                                checked={isChosen}
+                                onChange={() => onChange(mood.id)}
+                                className="peer sr-only"
+                            />
+                            <span
+                                aria-hidden="true"
+                                style={isChosen ? { boxShadow: `0 0 0 2px ${color}`, backgroundColor: `${color}29` } : undefined}
+                                className="flex h-13 w-13 items-center justify-center rounded-full text-3xl leading-none group-hover:bg-white/5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-purple-400"
+                            >
+                                {mood.emoji}
+                            </span>
+                            <span
+                                style={isChosen ? { color } : undefined}
+                                className={`text-sm ${isChosen ? "font-semibold" : "text-zinc-400 group-hover:text-zinc-200"}`}
+                            >
+                                {mood.label}
+                            </span>
+                        </label>
+                    );
+                })}
+            </div>
+        </fieldset>
     );
 }
 

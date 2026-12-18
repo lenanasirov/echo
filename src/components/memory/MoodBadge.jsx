@@ -1,18 +1,23 @@
 import { MOODS, getMood } from "../../utils/moods";
 
-// Each mood group's tint: warm for Bright, cool for Mellow, deep for Heavy.
+// Each mood group's tint: warm for Heart, cool for Mind, fresh for Body,
+// bold for Style.
 const GROUP_TONES = {
-    bright: {
-        ring: "border-amber-300/40 shadow-amber-500/20",
+    heart: {
+        ring: "border-rose-300/40 shadow-rose-500/20",
         dot: "from-amber-300/50 to-pink-500/50"
     },
-    mellow: {
+    mind: {
         ring: "border-sky-300/40 shadow-sky-500/20",
-        dot: "from-sky-300/45 to-teal-400/45"
+        dot: "from-sky-300/45 to-indigo-400/45"
     },
-    heavy: {
-        ring: "border-indigo-300/40 shadow-indigo-500/20",
-        dot: "from-indigo-400/50 to-slate-500/50"
+    body: {
+        ring: "border-teal-300/40 shadow-teal-500/20",
+        dot: "from-teal-300/45 to-lime-400/45"
+    },
+    style: {
+        ring: "border-fuchsia-300/40 shadow-fuchsia-500/20",
+        dot: "from-fuchsia-400/50 to-amber-300/50"
     }
 };
 
