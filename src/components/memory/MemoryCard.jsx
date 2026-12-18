@@ -1,28 +1,24 @@
-import { useState } from "react";
 import { motion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
-import {
-    FiMapPin,
-    FiMusic,
-    FiLock,
-    FiPlay,
-    FiPause,
-} from "react-icons/fi";
-import formatRelativeTime from "../../utils/formatRelativeTime";
-import useSpotifyPlayer from "../spotify/useSpotifyPlayer";
-import { activateSpotifyPlayer } from "../../services/spotifyPlayerService";
-import SpotifyConnectModal from "../spotify/SpotifyConnectModal";
-import { savePendingSpotifyPlayback } from "../../services/spotifyAuthService";
+import { FiLock } from "react-icons/fi";
 
+import formatRelativeTime from "../../utils/formatRelativeTime";
 import useImage from "../../hooks/useImage";
 import UserAvatar from "../friends/UserAvatar";
 import MemoryActions from "./MemoryActions";
-import MoodBadge from "./MoodBadge";
+import MoodSongStrip from "./MoodSongStrip";
 import VibeAura from "./VibeAura";
 import { useAuth } from "../../hooks/useAuth";
 import { isMemoryOwner } from "../../utils/memoryUtils";
 import { hasVibeAura } from "../../utils/vibes";
 
+/**
+ * An Echo on the Feed (issue #61), read top to bottom as one piece: who
+ * posted it, where and when; the photo; their mood and song as one record;
+ * their words, led by their name; then friends' vibes, the latest comment
+ * and a comment box. A locked Echo shows only who posted it, a blurred
+ * frame and their mood, until you post your own.
+ */
 function MemoryCard({ memory, isLocked = false }) {
     const navigate = useNavigate();
 
@@ -31,86 +27,9 @@ function MemoryCard({ memory, isLocked = false }) {
     // A glowing card keeps its border on hover, so the two don't compete.
     const glows = !isLocked && hasVibeAura(memory);
     const { imageUrl, isLoading } = useImage(memory?.image);
-    const {
-        playerState,
-        isReady,
-        isConnected,
-        isAvailable: isSpotifyAvailable,
-        status: spotifyStatus,
-        connectSpotify,
-        playTrack,
-        pause,
-        resume,
-    } = useSpotifyPlayer();
+    const caption = memory.caption?.trim();
+    const details = [memory.location, formatRelativeTime(memory.createdAt)].filter(Boolean).join(" · ");
 
-    const [isPlaybackLoading, setIsPlaybackLoading] = useState(false);
-    const [playbackError, setPlaybackError] = useState("");
-    const [isConnectModalOpen, setIsConnectModalOpen] = useState(false);
-    const [pendingSong, setPendingSong] = useState(null);
-    const isSpotifyRestoring = !isConnected && spotifyStatus === "connecting";
-
-    const currentTrackId =
-        playerState?.track_window?.current_track?.id;
-
-    const isCurrentTrack =
-        Boolean(memory.song?.id) &&
-        String(currentTrackId) === String(memory.song.id);
-
-    const isPlaying = Boolean(playerState && !playerState.paused);
-
-    const handlePlaybackClick = async (event) => {
-        event.stopPropagation();
-
-        // Avoid showing a reconnect modal while Echo is still checking the
-        // saved Spotify authorization after login.
-        if (isSpotifyRestoring) return;
-        if (!isConnected) {
-            if (!memory.song?.id || isPlaybackLoading) return;
-        
-            setPendingSong(memory.song);
-            setIsConnectModalOpen(true);
-            return;
-        }
-    
-        if (!isReady || !memory.song?.id || isPlaybackLoading) return;
-    
-        setIsPlaybackLoading(true);
-        setPlaybackError("");
-    
-        try {
-            if (isCurrentTrack) {
-                if (isPlaying) {
-                    await pause();
-                } else {
-                    await resume();
-                }
-            } else {
-                // Unlock browser audio inside the click gesture before the
-                // asynchronous Web API calls.
-                await activateSpotifyPlayer();
-                await playTrack(memory.song.id);
-            }
-        } catch (error) {
-            console.error(
-                "[Echo Spotify] MemoryCard: Playback failed",
-                error
-            );
-    
-            setPlaybackError("Spotify playback couldn't be updated. Please try again.");
-        } finally {
-            setIsPlaybackLoading(false);
-        }
-    };
-
-    const handleConnectSpotify = async () => {
-        if (!pendingSong?.id) {
-            return;
-        }
-    
-        savePendingSpotifyPlayback({ id: pendingSong.id });
-        await connectSpotify();
-    };
-    
     const handleCardClick = () => {
         if (isLocked) {
             return;
@@ -119,414 +38,132 @@ function MemoryCard({ memory, isLocked = false }) {
         navigate(`/memory/${memory.id}`);
     };
 
-    return(
-        <>
-            {/* The card lifts on hover together with its aura. */}
-            <motion.div
-                whileHover={{
-                    y: -5
-                }}
-                initial={{
-                    opacity: 0,
-                    y: 30
-                }}
-                animate={{
-                    opacity: 1,
-                    y: 0
-                }}
-                transition={{
-                    duration: 0.4
-                }}
-            >
+    const name = memory.user?.username ? (
+        <Link
+            to={`/u/${encodeURIComponent(memory.user.username)}`}
+            onClick={(event) => event.stopPropagation()}
+            className="transition hover:text-purple-300"
+        >
+            {memory.user.name}
+        </Link>
+    ) : (
+        memory.user?.name
+    );
+
+    return (
+        // The card lifts on hover together with its aura.
+        <motion.div
+            whileHover={{ y: -5 }}
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+        >
             <VibeAura memory={isLocked ? null : memory}>
-            <article
-                onClick={handleCardClick}
-                className={`
-                    cursor-pointer
-                    overflow-hidden
-                    rounded-3xl
-                    border
-                    border-white/10
-                    bg-[#15151D]
-                    bg-clip-padding
-                    transition-all
-                    duration-300
-                    ${glows ? "" : "hover:border-purple-500/30 hover:shadow-xl hover:shadow-purple-500/10"}
-                `}
-            >
-
-                {/* Header */}
-                <div
-                    className="
-                        flex
-                        flex-col
-                        gap-4
-                        p-5
-                        sm:flex-row
-                        sm:items-center
-                        sm:justify-between
-                    "
+                <article
+                    onClick={handleCardClick}
+                    className={`
+                        cursor-pointer
+                        overflow-hidden
+                        rounded-3xl
+                        border
+                        border-white/10
+                        bg-[#15151D]
+                        bg-clip-padding
+                        transition-all
+                        duration-300
+                        ${glows ? "" : "hover:border-purple-500/30 hover:shadow-xl hover:shadow-purple-500/10"}
+                    `}
                 >
-                    {/* Author */}
-                    <div className="flex min-w-0 items-center gap-3">
+                    {/* Who, where and when */}
+                    <header className="flex min-w-0 items-center gap-3 px-4 py-3 sm:px-5">
+                        <UserAvatar
+                            user={memory.user}
+                            size="sm"
+                            className="shadow-lg shadow-purple-500/10"
+                        />
 
-                        <motion.div
-                            whileHover={{
-                                rotate: 8,
-                                scale: 1.1
-                            }}
-                            transition={{
-                                duration: 0.2
-                            }}
-                            className="shrink-0"
-                        >
-                            <UserAvatar
-                                user={memory.user}
-                                size="md"
-                                className="shadow-lg shadow-purple-500/10"
-                            />
-                        </motion.div>
-
-                        <div className="min-w-0">
-
-                            <h3
-                                className="
-                                    truncate
-                                    font-semibold
-                                    text-white
-                                "
-                            >
-                                {memory.user?.username ? (
-                                    <Link
-                                        to={`/u/${encodeURIComponent(memory.user.username)}`}
-                                        onClick={(event) => event.stopPropagation()}
-                                        className="transition hover:text-purple-300"
-                                    >
-                                        {memory.user.name}
-                                    </Link>
-                                ) : (
-                                    memory.user?.name
-                                )}
+                        <div className="min-w-0 leading-snug">
+                            <h3 className="truncate font-semibold text-white">
+                                {name}
                             </h3>
-
-                            {memory.location && (
-                                <p
-                                    className="
-                                        mt-1
-                                        flex
-                                        items-center
-                                        gap-1
-                                        truncate
-                                        text-sm
-                                        text-zinc-400
-                                    "
-                                >
-                                    <FiMapPin
-                                        size={14}
-                                        className="shrink-0"
-                                    />
-
-                                    {memory.location}
+                            {details && (
+                                <p className="truncate text-sm text-zinc-400">
+                                    {details}
                                 </p>
                             )}
-
                         </div>
-                    </div>
+                    </header>
 
-                    {/* Date */}
-                    <span
-                        className="
-                            text-sm
-                            text-zinc-500
-                            sm:shrink-0
-                        "
-                    >
-                        {formatRelativeTime(memory.createdAt)}
-                    </span>
-
-                </div>
-
-                {/* Photo */}
-                <div className="relative overflow-hidden">
-
+                    {/* Photo */}
                     {isLoading ? (
-                        <div
-                            className="
-                                flex
-                                h-72
-                                items-center
-                                justify-center
-                                bg-black/20
-                            "
-                        >
-                            <div
-                                className="
-                                    h-6
-                                    w-6
-                                    animate-spin
-                                    rounded-full
-                                    border-2
-                                    border-white/20
-                                    border-t-purple-500
-                                "
-                            />
+                        <div className="flex h-72 items-center justify-center bg-black/20">
+                            <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/20 border-t-purple-500" />
                         </div>
                     ) : isLocked ? (
                         // Locked previews carry no image: the backend
                         // withholds it until the viewer posts.
-                        <div
-                            aria-hidden="true"
-                            className="
-                                h-72
-                                w-full
-                                bg-linear-to-br
-                                from-purple-500/20
-                                via-[#15151D]
-                                to-pink-500/20
-                            "
-                        />
-                    ) : imageUrl ? (
-                        <>
-                            <motion.img
-                                src={imageUrl}
-                                alt={memory.caption || ""}
-                                whileHover={{scale: 1.03}}
-                                transition={{
-                                    duration: 0.25
-                                }}
-                                className={`
-                                    h-72
-                                    w-full
-                                    object-cover
-                                `}
-                            />
-
-                            {/* Image gradient, so the mood stays readable */}
-                            <div
-                                className="
-                                    pointer-events-none
-                                    absolute
-                                    inset-0
-                                    bg-linear-to-t
-                                    from-black/50
-                                    via-transparent
-                                    to-transparent
-                                "
-                            />
-
-                            <MoodBadge
-                                mood={memory.mood}
-                                className="pointer-events-none absolute bottom-3 left-3"
-                            />
-                        </>
-                    ) : (
-                        <div
-                            className="
-                                flex
-                                h-72
-                                items-center
-                                justify-center
-                                bg-black/20
-                                text-sm
-                                text-zinc-500
-                            "
-                        >
-                            Image unavailable
-                        </div>
-                    )}
-
-                    {/* Locked overlay */}
-                    {isLocked && (
-                        <div
-                            className="
-                                absolute
-                                inset-0
-                                flex
-                                items-center
-                                justify-center
-                                bg-black/40
-                                px-6
-                                text-center
-                            "
-                        >
+                        <div className="relative flex h-72 items-center justify-center bg-linear-to-br from-purple-500/20 via-[#15151D] to-pink-500/20 px-6 text-center">
                             <div className="max-w-sm">
-                                <div
-                                    className="
-                                        mx-auto
-                                        flex
-                                        h-12
-                                        w-12
-                                        items-center
-                                        justify-center
-                                        rounded-full
-                                        border
-                                        border-white/20
-                                        bg-black/30
-                                        text-white
-                                    "
-                                >
+                                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-white/20 bg-black/30 text-white">
                                     <FiLock className="text-xl" />
                                 </div>
                                 <p className="mt-4 text-lg font-semibold text-white">
                                     Echo to unlock
                                 </p>
-
                                 <p className="mt-2 text-sm text-zinc-300">
                                     Create your Echo to see what your friends shared.
                                 </p>
-
                                 <button
                                     type="button"
                                     onClick={(event) => {
                                         event.stopPropagation();
                                         navigate("/create");
                                     }}
-                                    className="
-                                        mt-5
-                                        inline-flex
-                                        items-center
-                                        gap-2
-                                        rounded-full
-                                        bg-linear-to-r
-                                        from-purple-500
-                                        to-pink-500
-                                        px-5
-                                        py-2.5
-                                        text-sm
-                                        font-medium
-                                        text-white
-                                        transition
-                                        hover:scale-105
-                                    "
+                                    className="mt-5 inline-flex items-center gap-2 rounded-full bg-linear-to-r from-purple-500 to-pink-500 px-5 py-2.5 text-sm font-medium text-white transition hover:scale-105"
                                 >
                                     Create Echo
                                 </button>
                             </div>
                         </div>
-                    )}
-
-                </div>
-
-                {/* Content */}
-                
-                    {isLocked ? null :(
-                        <div className="p-5 sm:p-6"> 
-
-                            {/* Caption, the poster's own words, first */}
-                            {memory.caption?.trim() && (
-                                <p className="mb-5 whitespace-pre-line wrap-break-word text-[15px] leading-relaxed text-zinc-100">
-                                    {memory.caption.trim()}
-                                </p>
-                            )}
-
-                            {/* Song */}
-                            <div className="mt-2 flex min-w-0 items-center gap-4">
-                            {memory.song?.albumArtUrl ? (
-                                <img
-                                src={memory.song.albumArtUrl}
-                                alt=""
-                                className="h-18 w-18 shrink-0 rounded-xl object-cover sm:h-24 sm:w-24"
-                                />
-                            ) : (
-                                <div className="flex h-18 w-18 shrink-0 items-center justify-center rounded-xl bg-zinc-800 text-zinc-400">
-                                <FiMusic size={26} />
-                                </div>
-                            )}
-
-                            <div className="flex min-w-0 flex-1 items-center gap-3">
-                                <div className="min-w-0 flex-1">
-                                <p className="mb-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-purple-300/80">
-                                    Soundtrack
-                                </p>
-
-                                <h2 className="text-lg font-semibold leading-snug text-white sm:text-xl">
-                                    {memory.song?.title}
-                                </h2>
-
-                                <p className="mt-1 flex min-w-0 items-center gap-2 text-sm text-zinc-400">
-                                    <FiMusic size={14} className="shrink-0" />
-                                    <span className="truncate">{memory.song?.artist}</span>
-                                </p>
-                                </div>
-
-                                {memory.song?.id && isSpotifyAvailable && (
-                                <button
-                                    type="button"
-                                    onClick={handlePlaybackClick}
-                                    disabled={isSpotifyRestoring || (isConnected && !isReady) || isPlaybackLoading}
-                                    aria-label={
-                                    isPlaybackLoading
-                                        ? "Loading Spotify playback"
-                                        : isCurrentTrack && isPlaying
-                                        ? "Pause song"
-                                        : isCurrentTrack
-                                            ? "Resume song"
-                                            : "Play song"
-                                    }
-                                    title={
-                                    isSpotifyRestoring
-                                        ? "Checking Spotify connection"
-                                        : !isReady
-                                        ? "Spotify player is not ready"
-                                        : isCurrentTrack && isPlaying
-                                        ? "Pause song"
-                                        : isCurrentTrack
-                                            ? "Resume song"
-                                            : "Play song"
-                                    }
-                                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-purple-400/30 bg-purple-500/10 text-purple-300 transition hover:border-purple-400/60 hover:bg-purple-500/20 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-                                >
-                                    {isPlaybackLoading ? (
-                                    <span
-                                        className="h-4 w-4 animate-spin rounded-full border-2 border-purple-300/30 border-t-purple-300"
-                                        aria-hidden="true"
-                                    />
-                                    ) : isCurrentTrack && isPlaying ? (
-                                    <FiPause size={17} />
-                                    ) : (
-                                    <FiPlay size={17} className="ml-0.5" />
-                                    )}
-                                </button>
-                                )}
-                            </div>
-
-                            {playbackError && (
-                                <p className="text-xs text-red-400" role="status">
-                                {playbackError}
-                                </p>
-                            )}
-                            </div>
-
-                            {/* Mood, here only when there's no photo to show it on */}
-                            {!imageUrl && !isLoading && memory.mood && (
-                                <div className="mt-5">
-                                    <MoodBadge mood={memory.mood} />
-                                </div>
-                            )}
-
-                            {/* Who gave vibes, then React and Comment */}
-                            <MemoryActions
-                                memory={memory}
-                                isOwnEcho={isOwnEcho}
-                                onComment={() => navigate(`/memory/${memory.id}#comment-input`)}
-                                onFeed
-                                className="mt-4 border-t border-white/10 pt-3"
+                    ) : imageUrl ? (
+                        <div className="overflow-hidden">
+                            <motion.img
+                                src={imageUrl}
+                                alt={caption || ""}
+                                whileHover={{ scale: 1.03 }}
+                                transition={{ duration: 0.25 }}
+                                className="h-72 w-full object-cover"
                             />
                         </div>
-                    )}
+                    ) : null}
 
-            
-            </article>
+                    <div className="flex flex-col gap-3 px-4 pb-4 pt-3 sm:px-5 sm:pb-5">
+                        {/* Their mood and song, as one record */}
+                        <MoodSongStrip memory={memory} />
+
+                        {!isLocked && (
+                            <>
+                                {/* Their words, led by their name */}
+                                {caption && (
+                                    <p className="whitespace-pre-line wrap-break-word text-[15px] leading-relaxed text-zinc-100">
+                                        <span className="font-semibold text-white">{name}</span>{" "}
+                                        {caption}
+                                    </p>
+                                )}
+
+                                {/* Who gave vibes, then React and Comment */}
+                                <MemoryActions
+                                    memory={memory}
+                                    isOwnEcho={isOwnEcho}
+                                    onComment={() => navigate(`/memory/${memory.id}#comment-input`)}
+                                    onFeed
+                                />
+                            </>
+                        )}
+                    </div>
+                </article>
             </VibeAura>
-            </motion.div>
-
-            <SpotifyConnectModal
-                isOpen={isConnectModalOpen}
-                onClose={() => setIsConnectModalOpen(false)}
-                song={pendingSong}
-                onConnect={handleConnectSpotify}
-            />
-        </>
+        </motion.div>
     );
 }
 
