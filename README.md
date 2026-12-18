@@ -229,8 +229,24 @@ npm run dev:phone             # Frontend on 127.0.0.1:5173 and on your network
 Vite lists a **Network** address such as `http://192.168.1.23:5173`; open it in the phone's browser. On your computer, keep using `http://127.0.0.1:5173`. If the phone can't load the page, allow Node.js through the computer's firewall for private networks.
 
 * **How it reaches the API.** The phone can't reach `127.0.0.1` on your computer, so a page opened from another address sends its API requests to `/api` on that address, and the Vite dev server passes them on to the API (`src/utils/apiBaseUrl.js` and `server.proxy` in `vite.config.js`). Sign-in works there as usual. A deployed API address is always used as it is.
-* **What doesn't work over plain `http`.** Browsers only allow Spotify's in-browser player and the camera on secure pages (`https`, or the computer itself). On the phone, songs can still be searched and picked, but Play buttons are hidden, and the camera can't be used: snapped reactions and taking a vibe selfie say why, while choosing a vibe selfie from your photos still works. Connecting Spotify also needs `127.0.0.1`, so do it on the computer.
+* **What doesn't work over plain `http`.** Browsers only allow Spotify's in-browser player and the camera on secure pages (`https`, or the computer itself). On the phone, songs can still be searched and picked, but Play buttons are hidden, and the camera can't be used: snapped reactions and taking a vibe selfie say why, while choosing a vibe selfie from your photos still works. For the camera, use `https` (below). Connecting Spotify also needs `127.0.0.1`, so do it on the computer.
 * **On the home screen.** Echo has a web app manifest (`public/manifest.webmanifest`) and the Echo icon for the browser tab (`favicon-32.png`, `favicon.png`) and phones (`apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, and `icon-maskable-512.png` for Android's shaped icons). **Add to Home Screen** (Safari's Share menu on iPhone, Chrome's menu on Android) gives Echo its own icon and opens it full-screen. Once Echo is served over `https`, Android can also install it as an app.
+
+### Over `https` with Tailscale (camera on the phone)
+
+For the camera on the phone, the page must be `https`. If the computer and the phone are both on [Tailscale](https://tailscale.com), Tailscale can give the dev server a trusted `https` address that only your own devices can open, on your Wi-Fi or not:
+
+1. In the Tailscale admin console, under **DNS**, turn on **MagicDNS** and **HTTPS Certificates** (once).
+2. Start the API and the frontend as usual (`npm run dev` is enough; `dev:phone` isn't needed).
+3. On the computer, run:
+
+   ```bash
+   tailscale serve --bg --https=8443 http://127.0.0.1:5173
+   ```
+
+4. Open the address it prints, such as `https://my-pc.my-tailnet.ts.net:8443`, on the phone. Your computer can keep using `http://127.0.0.1:5173` at the same time.
+
+Vite accepts `*.ts.net` addresses (`server.allowedHosts` in `vite.config.js`), and API requests go through `/api` as above. Snapped reactions and taking a vibe selfie work there. `--bg` keeps it running after restarts; `tailscale serve --https=8443 off` stops it. Port 8443 leaves the address's default port free for anything else you serve. Spotify's in-browser player doesn't run in phone browsers, so Play still can't play on the phone.
 
 ---
 
