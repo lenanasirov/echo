@@ -4,7 +4,6 @@ import { FiMusic, FiPause, FiPlay } from "react-icons/fi";
 import useSpotifyPlayer from "../spotify/useSpotifyPlayer";
 import SpotifyConnectModal from "../spotify/SpotifyConnectModal";
 import SpotifyPlaybackProgress from "../spotify/SpotifyPlaybackProgress";
-import { activateSpotifyPlayer } from "../../services/spotifyPlayerService";
 import { savePendingSpotifyPlayback } from "../../services/spotifyAuthService";
 
 /**
@@ -19,10 +18,10 @@ function ProfileSong({ song, className = "max-w-md" }) {
         isReady,
         isConnected,
         isAvailable: isSpotifyAvailable,
-        canPlayInBrowser,
         status: spotifyStatus,
         connectSpotify,
         playTrack,
+        activate,
         pause,
         resume
     } = useSpotifyPlayer();
@@ -39,7 +38,7 @@ function ProfileSong({ song, className = "max-w-md" }) {
     const currentTrackId = playerState?.track_window?.current_track?.id;
     const isCurrentTrack = Boolean(song.id) && String(currentTrackId) === String(song.id);
     const isPlaying = Boolean(playerState && !playerState.paused);
-    const canPlay = Boolean(song.id) && isSpotifyAvailable && canPlayInBrowser;
+    const canPlay = Boolean(song.id) && isSpotifyAvailable;
 
     const handlePlay = async () => {
         if (isSpotifyRestoring || isLoading) {
@@ -63,12 +62,12 @@ function ProfileSong({ song, className = "max-w-md" }) {
                 await (isPlaying ? pause() : resume());
             } else {
                 // Unlock browser audio inside the click before the API calls.
-                await activateSpotifyPlayer();
+                await activate();
                 await playTrack(song.id);
             }
         } catch (playError) {
             console.error("[Echo Spotify] ProfileSong: Playback failed", playError);
-            setError("Spotify playback couldn't be updated. Please try again.");
+            setError(playError.userMessage ?? "Spotify playback couldn't be updated. Please try again.");
         } finally {
             setIsLoading(false);
         }

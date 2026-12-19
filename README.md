@@ -203,7 +203,7 @@ Echo runs without Spotify. If any Spotify variable is missing, the server logs a
 To enable Spotify, in the [Spotify Developer Dashboard](https://developer.spotify.com/dashboard):
 
 1. Create an app and enable the **Web API** and **Web Playback SDK**.
-2. Add `http://127.0.0.1:5173/spotify/callback` as a Redirect URI. It must match `SPOTIFY_REDIRECT_URI` exactly.
+2. Add `http://127.0.0.1:5173/spotify/callback` as a Redirect URI. It must match `SPOTIFY_REDIRECT_URI` exactly. To connect Spotify from a phone too, also add the phone's `https` address (see [Over https with Tailscale](#over-https-with-tailscale-camera-on-the-phone)).
 3. While the app is in Development Mode, add each Spotify account that will connect to Echo under **User Management**.
 
 ## 5. Run the app
@@ -229,7 +229,8 @@ npm run dev:phone             # Frontend on 127.0.0.1:5173 and on your network
 Vite lists a **Network** address such as `http://192.168.1.23:5173`; open it in the phone's browser. On your computer, keep using `http://127.0.0.1:5173`. If the phone can't load the page, allow Node.js through the computer's firewall for private networks.
 
 * **How it reaches the API.** The phone can't reach `127.0.0.1` on your computer, so a page opened from another address sends its API requests to `/api` on that address, and the Vite dev server passes them on to the API (`src/utils/apiBaseUrl.js` and `server.proxy` in `vite.config.js`). Sign-in works there as usual. A deployed API address is always used as it is.
-* **What doesn't work over plain `http`.** Browsers only allow Spotify's in-browser player and the camera on secure pages (`https`, or the computer itself). On the phone, songs can still be searched and picked, but Play buttons are hidden, and the camera can't be used: snapped reactions and taking a vibe selfie say why, while choosing a vibe selfie from your photos still works. For the camera, use `https` (below). Connecting Spotify also needs `127.0.0.1`, so do it on the computer.
+* **Songs on the phone.** Spotify's in-browser player only runs in desktop browsers on secure pages, so on a phone (or any page that isn't secure) Play starts the song on your **Spotify app** instead, through Spotify Connect: open the Spotify app first if Echo asks you to. Pause, resume and the progress bar control the app too, and leaving the page pauses the song Echo started. This needs Spotify Premium and the `user-read-playback-state` and `user-modify-playback-state` scopes (in `SPOTIFY_USER_SCOPES`). See [Playing on the Spotify app](#playing-on-the-spotify-app).
+* **What doesn't work over plain `http`.** Browsers only allow the camera on secure pages (`https`, or the computer itself). Over the Wi-Fi address the camera can't be used: snapped reactions and taking a vibe selfie say why, while choosing a vibe selfie from your photos still works. Connecting Spotify can't happen there either, since Spotify only sends you back to `https` or `127.0.0.1` addresses: Echo says so. For both, use `https` (below), or connect Spotify on the computer.
 * **On the home screen.** Echo has a web app manifest (`public/manifest.webmanifest`) and the Echo icon for the browser tab (`favicon-32.png`, `favicon.png`) and phones (`apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, and `icon-maskable-512.png` for Android's shaped icons). **Add to Home Screen** (Safari's Share menu on iPhone, Chrome's menu on Android) gives Echo its own icon and opens it full-screen. Once Echo is served over `https`, Android can also install it as an app.
 
 ### Over `https` with Tailscale (camera on the phone)
@@ -246,7 +247,15 @@ For the camera on the phone, the page must be `https`. If the computer and the p
 
 4. Open the address it prints, such as `https://my-pc.my-tailnet.ts.net:8443`, on the phone. Your computer can keep using `http://127.0.0.1:5173` at the same time.
 
-Vite accepts `*.ts.net` addresses (`server.allowedHosts` in `vite.config.js`), and API requests go through `/api` as above. Snapped reactions and taking a vibe selfie work there. `--bg` keeps it running after restarts; `tailscale serve --https=8443 off` stops it. Port 8443 leaves the address's default port free for anything else you serve. Spotify's in-browser player doesn't run in phone browsers, so Play still can't play on the phone.
+Vite accepts `*.ts.net` addresses (`server.allowedHosts` in `vite.config.js`), and API requests go through `/api` as above. Snapped reactions and taking a vibe selfie work there.
+
+To connect Spotify from the phone too, add the address's callback as a second Redirect URI in the Spotify Developer Dashboard, and put both in `SPOTIFY_REDIRECT_URI`, separated by a space:
+
+```env
+SPOTIFY_REDIRECT_URI=http://127.0.0.1:5173/spotify/callback https://my-pc.my-tailnet.ts.net:8443/spotify/callback
+```
+
+Restart the API after changing `.env`. Echo sends each address back to its own redirect URI: the computer to `127.0.0.1`, the phone to its `https` address. `--bg` keeps it running after restarts; `tailscale serve --https=8443 off` stops it. Port 8443 leaves the address's default port free for anything else you serve. Songs play on your Spotify app, as above.
 
 ---
 
@@ -1159,7 +1168,15 @@ The frontend then:
 * Hides Play buttons and the Spotify player status
 * Shows "Spotify isn't set up on this Echo server" on Profile
 
-On a page that isn't secure, such as Echo opened from a phone on the same Wi-Fi (see [Open Echo on your phone](#6-open-echo-on-your-phone-optional)), Spotify's in-browser player can't start. Song search still works, but Echo doesn't start the player, and hides Play buttons and the player status.
+### Playing on the Spotify app
+
+Spotify's in-browser player (the Web Playback SDK) only runs in desktop browsers, on secure pages. On a phone or tablet, or a page that isn't secure such as Echo opened from a phone on the same Wi-Fi (see [Open Echo on your phone](#6-open-echo-on-your-phone-optional)), Echo doesn't load it. Play starts the song on the person's Spotify app through the Web API instead (`src/services/spotifyRemotePlayback.js`, chosen in `src/utils/spotifyPlaybackMode.js`):
+
+* **Which device.** The Spotify app on a phone first (the active one, then any), then the active device, then any other; never Echo's own in-browser player or a device Spotify marks as restricted. With none, Play says "Open the Spotify app, then press Play again."
+* **What's playing.** Echo asks Spotify every 5 seconds while it's on screen, and again just after Play, Pause and Resume, so the play buttons, the spinning records and the progress bar follow the app.
+* **Leaving a page** pauses the song only if it's still the one Echo started, not music put on in the app.
+* **Premium.** Without Spotify Premium, Play says that Premium is needed.
+* There's no player status toast, since there's no player in the page.
 
 Everything else — memories, vibes, comments, cycles, and streaks — works as usual. Memories that already have a Spotify song keep displaying their title, artist, and artwork.
 
@@ -1418,7 +1435,7 @@ VITE_API_URL=http://127.0.0.1:5000/api
 | ------------------------------ | ------------------------------------------------------------------------------------------- |
 | `SPOTIFY_CLIENT_ID`            | The Spotify app's client ID. Used for search, OAuth, and token refresh.                      |
 | `SPOTIFY_CLIENT_SECRET`        | Used **only** for app-level song search. User connections use PKCE and need no secret.      |
-| `SPOTIFY_REDIRECT_URI`         | Must exactly match a Redirect URI in the Spotify dashboard. HTTP is allowed only on loopback addresses. |
+| `SPOTIFY_REDIRECT_URI`         | Must exactly match a Redirect URI in the Spotify dashboard. HTTP is allowed only on loopback addresses. Several can be given, separated by spaces, one for each address Echo is opened from (such as a phone's `https` address); Echo uses the one on the same address as the page, and the first when it can't tell. |
 | `SPOTIFY_USER_SCOPES`          | Permissions requested when a user connects. The scopes above are required for playback.     |
 | `SPOTIFY_TOKEN_ENCRYPTION_KEY` | 64 hex characters (32 bytes) used to encrypt stored refresh tokens. An invalid value stops the server. |
 

@@ -157,17 +157,75 @@ describe("Spotify backend OAuth Batch 3", () => {
     it("controller uses req.user.id and never trusts body.userId", async () => {
         const calls = [];
         const oauth = {
-            async startConnection(id) { calls.push(id); return { authorizationUrl: "https://accounts.spotify.com/authorize" }; },
+            async startConnection(id, options) { calls.push([id, options]); return { authorizationUrl: "https://accounts.spotify.com/authorize" }; },
             async completeConnection(id, body) { calls.push([id,body]); return { accessToken: "access", expiresAt: 4 }; }
         };
         const controller = createSpotifyOAuthController(oauth);
         const response = () => ({ status(code) { this.code = code; return this; }, json(value) { this.body = value; return this; } });
         const res1 = response();
         const res2 = response();
-        await controller.connect({user:{id:11},body:{userId:999}},res1,()=>assert.fail("next called"));
-        await controller.callback({user:{id:11},body:{userId:999, code:"x",state:"y"}},res2,()=>assert.fail("next called"));
-        assert.deepEqual(calls, [11, [11,{code:"x", state:"y"}]]);
+        const headers = { origin: "https://phone.example.ts.net:8443" };
+        await controller.connect({user:{id:11},headers,body:{userId:999}},res1,()=>assert.fail("next called"));
+        await controller.callback({user:{id:11},headers,body:{userId:999, code:"x",state:"y"}},res2,()=>assert.fail("next called"));
+        assert.deepEqual(calls, [
+            [11, { origin: headers.origin }],
+            [11, { code: "x", state: "y", origin: headers.origin }]
+        ]);
         assert.equal(res1.code,200);
         assert.equal(res2.code,200);
+    });
+
+    describe("with a redirect URI for each address", () => {
+        const phoneRedirect = "https://my-pc.my-tailnet.ts.net:8443/spotify/callback";
+        const setupBoth = () => {
+            const base = setup();
+            const service = createSpotifyOAuthService({
+                connectionService: base.repository,
+                clientId,
+                redirectUris: [redirectUri, phoneRedirect],
+                scopes,
+                fetchImpl: async (url, init) => {
+                    base.calls.push({ url, init });
+                    return url.includes("/api/token") ? ok(TOKENS) : ok({ id: "legacy-id" });
+                }
+            });
+            return { ...base, service };
+        };
+
+        it("sends each address back to itself, and exchanges the code with the same URI", async () => {
+            const { service, calls } = setupBoth();
+            const origin = "https://my-pc.my-tailnet.ts.net:8443";
+            const url = new URL((await service.startConnection(5, { origin })).authorizationUrl);
+            assert.equal(url.searchParams.get("redirect_uri"), phoneRedirect);
+
+            await service.completeConnection(5, { code: "code", state: url.searchParams.get("state"), origin });
+            assert.equal(calls.find((call) => call.url.includes("/api/token")).init.body.get("redirect_uri"), phoneRedirect);
+
+            const desktop = new URL((await service.startConnection(5, { origin: "http://127.0.0.1:5173" })).authorizationUrl);
+            assert.equal(desktop.searchParams.get("redirect_uri"), redirectUri);
+        });
+
+        it("uses the first without an Origin", async () => {
+            const { service } = setupBoth();
+            assert.equal((await begin(service)).searchParams.get("redirect_uri"), redirectUri);
+        });
+
+        it("refuses an address without a redirect URI, such as a phone over http", async () => {
+            const { service, states } = setupBoth();
+            await assert.rejects(
+                () => service.startConnection(5, { origin: "http://192.168.1.23:5173" }),
+                (error) => error instanceof SpotifyOAuthError && error.code === "spotify_redirect_unavailable" && error.status === 400
+            );
+            assert.equal(states.size, 0);
+        });
+
+        it("rejects a redirect URI over http that isn't loopback", () => {
+            assert.throws(() => createSpotifyOAuthService({
+                connectionService: setup().repository,
+                clientId,
+                redirectUris: [redirectUri, "http://192.168.1.23:5173/spotify/callback"],
+                scopes
+            }), /loopback/);
+        });
     });
 });

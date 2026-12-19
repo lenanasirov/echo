@@ -23,7 +23,10 @@ export function readSpotifyConfig(source = process.env) {
         missingVariables,
         clientId: value("SPOTIFY_CLIENT_ID"),
         clientSecret: value("SPOTIFY_CLIENT_SECRET"),
-        redirectUri: value("SPOTIFY_REDIRECT_URI"),
+        // One or more redirect URIs, separated by spaces or commas: one for
+        // each address Echo is opened from (such as the computer and a
+        // phone's https address). The first is the default.
+        redirectUris: (value("SPOTIFY_REDIRECT_URI") ?? "").split(/[\s,]+/).filter(Boolean),
         userScopes: value("SPOTIFY_USER_SCOPES"),
         // A missing key disables Spotify; a present but invalid key is a
         // configuration error and still stops the server.

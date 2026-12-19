@@ -63,7 +63,7 @@ export function createSpotifyRouter({
         createSpotifyOAuthService({
             connectionService,
             clientId: config.clientId,
-            redirectUri: config.redirectUri,
+            redirectUris: config.redirectUris,
             scopes: config.userScopes,
             ...fetchOption
         })

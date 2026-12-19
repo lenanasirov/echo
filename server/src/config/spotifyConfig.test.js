@@ -25,6 +25,17 @@ describe("Spotify configuration", () => {
         assert.equal(config.tokenEncryptionKey.length, 32);
     });
 
+    it("reads one or more redirect URIs", () => {
+        assert.deepEqual(readSpotifyConfig(completeEnv()).redirectUris, ["http://127.0.0.1:5173/spotify/callback"]);
+        assert.deepEqual(
+            readSpotifyConfig(completeEnv({
+                SPOTIFY_REDIRECT_URI: "http://127.0.0.1:5173/spotify/callback  https://pc.tailnet.ts.net:8443/spotify/callback,"
+            })).redirectUris,
+            ["http://127.0.0.1:5173/spotify/callback", "https://pc.tailnet.ts.net:8443/spotify/callback"]
+        );
+        assert.deepEqual(readSpotifyConfig({}).redirectUris, []);
+    });
+
     it("is not configured, and names what is missing, when variables are absent", () => {
         const config = readSpotifyConfig({});
         assert.equal(config.configured, false);
