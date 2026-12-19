@@ -6,7 +6,7 @@ function AppPreview() {
         <section 
             className="
                 relative
-                overflow-hidden
+                overflow-x-clip
                 px-5
                 py-14
                 md:px-8
@@ -46,7 +46,8 @@ function AppPreview() {
                     gap-6
                     overflow-x-auto
                     px-[max(1.25rem,calc(50%-9rem))]
-                    pb-6
+                    -mb-10
+                    pb-16
                     pt-4
                     [scrollbar-width:none]
                     md:mx-auto
@@ -57,15 +58,16 @@ function AppPreview() {
                     md:justify-center
                     md:gap-10
                     md:overflow-visible
+                    md:mb-0
                     md:px-0
                 "
             >
 
-                <PhoneMockup type="memory" title="Your Echoes" delay={0} />
+                <PhoneMockup type="feed" title="Your friends' moments" delay={0} />
 
-                <PhoneMockup type="timeline" title="Echo Timeline" delay={0.7} />
+                <PhoneMockup type="profile" title="Your soundtrack" delay={0.7} />
 
-                <PhoneMockup type="friends" title="Friends Feed" delay={1.4} />
+                <PhoneMockup type="notifications" title="Vibes from friends" delay={1.4} />
 
             </div>
 

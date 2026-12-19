@@ -7,7 +7,7 @@ function FinalCTA() {
         <section 
             className="
                 relative
-                overflow-hidden
+                overflow-x-clip
                 px-5
                 py-20
                 md:px-8
