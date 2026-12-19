@@ -11,7 +11,7 @@ function Hero() {
       relative
       flex
       items-center
-      overflow-hidden
+      overflow-x-clip
       px-5
       pt-6
       pb-16
