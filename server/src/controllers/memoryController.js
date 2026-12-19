@@ -53,20 +53,25 @@ export async function getMemory(req, res, next) {
 
 export async function postMemory(req, res, next) {
     let uploadedImage = null;
+    let uploadedSelfie = null;
 
     try {
-        // Checked before the photo is uploaded, so a bad mood stores nothing.
+        // Checked before the photos are uploaded, so a bad mood stores nothing.
         const mood = normalizeMoodInput(req.body.mood);
-        let imageUrl = null;
-        let imagePublicId = null;
+        // The back camera's photo, and the selfie taken with it.
+        const imageFile = req.files?.image?.[0] ?? req.file ?? null;
+        const selfieFile = req.files?.selfie?.[0] ?? null;
 
-        if (req.file) {
-            uploadedImage = await uploadImage(req.file, {
+        if (imageFile) {
+            uploadedImage = await uploadImage(imageFile, {
                 folder: "echo/memories"
             });
+        }
 
-            imageUrl = uploadedImage.url;
-            imagePublicId = uploadedImage.publicId;
+        if (selfieFile) {
+            uploadedSelfie = await uploadImage(selfieFile, {
+                folder: "echo/memories"
+            });
         }
 
         const { memory, streak } = await createMemory({
@@ -78,8 +83,10 @@ export async function postMemory(req, res, next) {
             mood,
             caption: req.body.caption,
             location: req.body.location,
-            imageUrl,
-            imagePublicId,
+            imageUrl: uploadedImage?.url ?? null,
+            imagePublicId: uploadedImage?.publicId ?? null,
+            selfieUrl: uploadedSelfie?.url ?? null,
+            selfiePublicId: uploadedSelfie?.publicId ?? null,
             userId: req.user.id
         });
 
@@ -90,9 +97,13 @@ export async function postMemory(req, res, next) {
             streak
         });
     } catch (error) {
-        if (uploadedImage?.publicId) {
+        for (const uploaded of [uploadedImage, uploadedSelfie]) {
+            if (!uploaded?.publicId) {
+                continue;
+            }
+
             try {
-                await deleteImage(uploadedImage.publicId);
+                await deleteImage(uploaded.publicId);
             } catch (cleanupError) {
                 console.error(
                     "Failed to clean up Cloudinary image after memory creation failed:", 
@@ -297,7 +308,7 @@ export function createMemoryController({ memories, images, logger = console }) {
                 userId: req.user.id
             });
 
-            await deleteUnusedImages([result.imagePublicId], "after memory deletion");
+            await deleteUnusedImages([result.imagePublicId, result.selfiePublicId], "after memory deletion");
             await deleteUnusedImages(
                 result.vibePhotoPublicIds ?? [],
                 "of an in-the-moment vibe after memory deletion"

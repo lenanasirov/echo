@@ -99,11 +99,14 @@ function FlyingNotes() {
 
 // Soft colour blobs that drift around inside the banner, each on its own
 // path and pace so the mix keeps changing. Positions are % of the blob.
+// Each blob is a radial gradient that fades to clear at its edge, not a
+// blurred shape: Safari on iPhone cuts a blur off at the edge of a moving
+// element's box, which showed as hard vertical lines.
 const BLOBS = [
-    { color: "bg-purple-500", x: ["-20%", "90%", "40%", "-20%"], y: ["-30%", "10%", "-50%", "-30%"], duration: 11 },
-    { color: "bg-pink-500", x: ["120%", "10%", "70%", "120%"], y: ["-10%", "-60%", "0%", "-10%"], duration: 14 },
-    { color: "bg-fuchsia-500", x: ["50%", "130%", "-10%", "50%"], y: ["-60%", "-20%", "-20%", "-60%"], duration: 17 },
-    { color: "bg-indigo-500", x: ["100%", "30%", "-30%", "100%"], y: ["0%", "-40%", "-10%", "0%"], duration: 20 }
+    { color: "#a855f7", x: ["-20%", "90%", "40%", "-20%"], y: ["-30%", "10%", "-50%", "-30%"], duration: 11 },
+    { color: "#ec4899", x: ["120%", "10%", "70%", "120%"], y: ["-10%", "-60%", "0%", "-10%"], duration: 14 },
+    { color: "#d946ef", x: ["50%", "130%", "-10%", "50%"], y: ["-60%", "-20%", "-20%", "-60%"], duration: 17 },
+    { color: "#6366f1", x: ["100%", "30%", "-30%", "100%"], y: ["0%", "-40%", "-10%", "0%"], duration: 20 }
 ];
 
 function MovingGradient({ still }) {
@@ -113,7 +116,8 @@ function MovingGradient({ still }) {
             {!still && BLOBS.map((blob) => (
                 <motion.div
                     key={blob.color}
-                    className={`absolute left-0 top-0 h-64 w-1/2 rounded-full opacity-70 blur-3xl ${blob.color}`}
+                    className="absolute left-0 top-0 h-[200%] w-[60%] opacity-80"
+                    style={{ background: `radial-gradient(closest-side, ${blob.color}, ${blob.color}00)` }}
                     initial={{ x: blob.x[0], y: blob.y[0] }}
                     animate={{ x: blob.x, y: blob.y, scale: [1, 1.25, 0.9, 1] }}
                     transition={{ duration: blob.duration, ease: "easeInOut", repeat: Infinity }}
@@ -166,21 +170,22 @@ function Banner({ userId, recap }) {
                     <div className="absolute inset-0 bg-[#15151D]/50" />
                 </div>
 
-                {/* Phones: the record beside the title and subtitle, the button
-                    full width below. Wider: all in one row. Very narrow
-                    (under 15rem of content): stacked and centred. */}
-                <div className="relative grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 @max-[15rem]:grid-cols-1 @max-[15rem]:justify-items-center @max-[15rem]:gap-y-2 @max-[15rem]:text-center sm:grid-cols-[auto_1fr_auto] sm:gap-x-5 sm:pr-10">
-                    <span className="relative row-span-2 h-16 w-16 shrink-0 sm:h-18 sm:w-18 @max-[15rem]:row-span-1" aria-hidden="true">
+                {/* Phones: the record beside the title and subtitle, with a
+                    full-width button below. Wider: record, words and button
+                    in one row. Very narrow (under 15rem of content): stacked
+                    and centred. */}
+                <div className="relative grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1 @max-[15rem]:grid-cols-1 @max-[15rem]:justify-items-center @max-[15rem]:gap-y-2 @max-[15rem]:text-center @xl:grid-cols-[auto_1fr_auto] @xl:gap-x-5 @xl:pr-10">
+                    <span className="relative col-start-1 row-span-2 row-start-1 h-16 w-16 shrink-0 self-center sm:h-18 sm:w-18 @max-[15rem]:row-span-1" aria-hidden="true">
                         {animate && <FlyingNotes />}
                         <Record animate={animate} />
                     </span>
 
-                    <p className="relative self-end pr-6 text-lg font-bold leading-snug text-pretty text-white sm:pr-0 sm:text-xl @max-[15rem]:pr-0">
+                    <p className="relative col-start-2 row-start-1 self-end pr-8 text-lg font-bold leading-snug text-pretty text-white sm:text-xl @max-[15rem]:col-start-1 @max-[15rem]:row-start-auto @max-[15rem]:pr-0 @xl:pr-0">
                         {isComplete
                             ? `Your complete ${banner.year} Sound Journey`
                             : `Your ${banner.year} Sound Journey is here`}
                     </p>
-                    <p className="relative col-start-2 self-start text-sm text-pretty text-zinc-300 @max-[15rem]:col-start-1">
+                    <p className="relative col-start-2 row-start-2 self-start text-sm text-pretty text-zinc-300 @max-[15rem]:col-start-1 @max-[15rem]:row-start-auto">
                         {isComplete
                             ? `Every song, mood and moment of ${banner.year}.`
                             : "Your year in songs, moods and moments, so far."}
@@ -188,7 +193,7 @@ function Banner({ userId, recap }) {
 
                     <Link
                         to={`/recap/${banner.year}`}
-                        className="col-span-2 mt-4 inline-flex items-center justify-center rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#0B0B10] transition hover:scale-105 sm:col-span-1 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:mt-0 @max-[15rem]:col-span-1 @max-[15rem]:justify-self-stretch"
+                        className="col-span-2 row-start-3 mt-4 inline-flex items-center justify-center justify-self-stretch rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#0B0B10] transition hover:scale-105 @max-[15rem]:col-span-1 @max-[15rem]:row-start-auto @xl:col-span-1 @xl:col-start-3 @xl:row-span-2 @xl:row-start-1 @xl:mt-0 @xl:justify-self-auto"
                     >
                         {isComplete ? "Watch it" : "Watch now"}
                     </Link>

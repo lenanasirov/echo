@@ -425,8 +425,9 @@ function VibeButton({ memory, className = "" }) {
                 onContextMenu={(event) => event.preventDefault()}
                 disabled={isSaving}
                 aria-label={label}
-                className="group flex h-10 w-10 select-none items-center justify-center rounded-full transition hover:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 disabled:cursor-wait [-webkit-touch-callout:none]"
-                style={current ? { backgroundColor: tint(current.color, 0.16) } : undefined}
+                className="group flex h-10 w-10 select-none items-center justify-center rounded-full transition hover:bg-white/5 paper:hover:bg-black/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 disabled:cursor-wait [-webkit-touch-callout:none] paper:shadow-[inset_0_0_0_2px_var(--vibe-color)]"
+                // On paper the pale tint alone barely shows, so a ring in the vibe's colour marks it.
+                style={current ? { backgroundColor: tint(current.color, 0.16), "--vibe-color": current.color } : undefined}
             >
                 {isSaving ? (
                     <span aria-hidden="true" className="h-5 w-5 animate-spin rounded-full border-2 border-white/20 border-t-purple-400" />
@@ -460,7 +461,7 @@ function VibeButton({ memory, className = "" }) {
                 aria-haspopup="menu"
                 aria-expanded={isOpen}
                 aria-controls={isOpen ? trayId : undefined}
-                className="-ml-1 flex h-8 w-6 items-center justify-center rounded-full text-zinc-500 transition hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 disabled:cursor-wait"
+                className="-ml-1 flex h-8 w-6 items-center justify-center rounded-full text-zinc-500 transition hover:text-white paper:hover:text-[#26263A] focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 disabled:cursor-wait"
             >
                 <FiChevronUp aria-hidden="true" className={`transition ${isOpen ? "" : "rotate-180"}`} />
             </button>

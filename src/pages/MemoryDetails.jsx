@@ -17,9 +17,11 @@ import UserAvatar from "../components/friends/UserAvatar";
 import formatRelativeTime from "../utils/formatRelativeTime";
 import MemoryActions from "../components/memory/MemoryActions";
 import VibeAura from "../components/memory/VibeAura";
+import EchoPhoto from "../components/memory/EchoPhoto";
 import MoodSongStrip from "../components/memory/MoodSongStrip";
 import { getMoodColor } from "../utils/moods";
 import { getAuraBackdrop } from "../utils/vibes";
+import { getPrintCaption } from "../utils/printCaption";
 
 import {
     FiArrowLeft,
@@ -69,6 +71,8 @@ function MemoryDetails() {
     const { imageUrl, isLoading } = useImage(memory?.image);
 
     const caption = memory?.caption?.trim();
+    // A short caption is handwritten on the print instead.
+    const isWritten = Boolean(imageUrl) && Boolean(getPrintCaption(caption));
     const moodColor = getMoodColor(memory?.mood);
     const backdrop = memory && !memory.locked
         ? getAuraBackdrop(memory.vibeCounts, memory.vibeCount, moodColor)
@@ -337,10 +341,11 @@ function MemoryDetails() {
                         {imageUrl ? (
                             <>
                                 <VibeAura memory={memory}>
-                                    <img
-                                        src={imageUrl}
+                                    <EchoPhoto
+                                        image={imageUrl}
+                                        selfie={memory.selfie}
+                                        caption={caption}
                                         alt={caption || ""}
-                                        className="aspect-4/3 w-full rounded-3xl border border-white/10 object-cover"
                                     />
                                 </VibeAura>
 
@@ -358,7 +363,7 @@ function MemoryDetails() {
 
                     {/* Their words, then who gave vibes, React and Comment */}
                     <div className="mt-6 flex flex-col gap-4 sm:mt-8 sm:gap-5">
-                        {caption && (
+                        {caption && !isWritten && (
                             <p className="whitespace-pre-line wrap-break-word text-xl leading-relaxed tracking-tight text-white sm:text-2xl">
                                 {caption}
                             </p>

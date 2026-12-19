@@ -43,3 +43,26 @@ export function getSquareCrop(width, height) {
         size
     };
 }
+
+/**
+ * The centred part of a width x height frame with the given shape
+ * (width / height), as large as fits: { x, y, width, height }.
+ */
+export function getCenteredCrop(width, height, aspect) {
+    const cropWidth = Math.min(width, Math.round(height * aspect));
+    const cropHeight = Math.min(height, Math.round(cropWidth / aspect));
+
+    return {
+        x: Math.round((width - cropWidth) / 2),
+        y: Math.round((height - cropHeight) / 2),
+        width: cropWidth,
+        height: cropHeight
+    };
+}
+
+/** The size to save a crop at: its own size, scaled down so the long side is at most `maxSide`. */
+export function fitWithin(width, height, maxSide) {
+    const scale = Math.min(1, maxSide / Math.max(width, height));
+
+    return { width: Math.round(width * scale), height: Math.round(height * scale) };
+}

@@ -68,6 +68,17 @@ function singleImage(field) {
 
 export const uploadMemoryImage = singleImage("image");
 
+// A new Echo: the back camera's photo as "image" and, when there is one,
+// the selfie taken with it as "selfie".
+const echoPhotosHandler = upload.fields([
+    { name: "image", maxCount: 1 },
+    { name: "selfie", maxCount: 1 }
+]);
+
+export function uploadEchoPhotos(req, res, next) {
+    echoPhotosHandler(req, res, (error) => next(toUploadError(error)));
+}
+
 // A vibe selfie, or an in-the-moment photo sent with a vibe: one square
 // photo as "image". A request without a file (plain JSON) passes through.
 export const uploadVibePhoto = singleImage("image");

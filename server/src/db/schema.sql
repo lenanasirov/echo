@@ -141,6 +141,10 @@ CREATE TABLE memories (
     image_url VARCHAR(500) NULL,
     image_public_id VARCHAR(500) NULL,
 
+    -- The front camera's photo, taken with the back one (migration 012).
+    selfie_url VARCHAR(500) NULL,
+    selfie_public_id VARCHAR(500) NULL,
+
     created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 
     CONSTRAINT fk_memories_user

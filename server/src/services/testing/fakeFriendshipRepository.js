@@ -19,7 +19,7 @@ function duplicateEntryError() {
  * In-memory stand-in for friendshipRepository.js with the same contract,
  * including the primary key on (user_low_id, user_high_id).
  */
-export function createFakeRepository({ hooks = {}, topMoods = {}, echoCounts = {}, streaks = {} } = {}) {
+export function createFakeRepository({ hooks = {}, topMoods = {}, echoCounts = {}, streaks = {}, lastEchoAt = {} } = {}) {
     const users = new Map([
         [ALICE, { id: ALICE, name: "Alice Adams", username: "alice", avatar: "🎧", avatar_url: "https://res.cloudinary.com/demo/alice.jpg", bio: "Hi", profile_song_spotify_track_id: "4uLU6hMCjMI75M1A2tKUQC", profile_song_title: "Song", profile_song_artist: "Artist", profile_song_album_art_url: null, favorite_genres: "pop,jazz", email: "alice@example.com", password_hash: "x" }],
         [BOB, { id: BOB, name: "Bob Brown", username: "bob", avatar: null, bio: null, email: "bob@example.com", password_hash: "x" }],
@@ -145,6 +145,32 @@ export function createFakeRepository({ hooks = {}, topMoods = {}, echoCounts = {
                 requester_id: row.requester_id,
                 created_at: row.created_at
             }));
+        },
+
+        // Same order as the SQL: mutual friends, then latest Echo
+        // (lastEchoAt, by user ID), then newest user.
+        async listSuggestions({ viewerId, limit }) {
+            const viewerFriends = new Set(rowsOf(viewerId, "accepted").map((row) => otherOf(row, viewerId)));
+
+            return [...users.values()]
+                .filter((user) => user.id !== viewerId)
+                .filter((user) => {
+                    const { lowId, highId } = toPair(viewerId, user.id);
+                    return !pairs.has(key(lowId, highId));
+                })
+                .map((user) => ({
+                    ...publicUser(user.id),
+                    mutual_count: rowsOf(user.id, "accepted")
+                        .filter((row) => viewerFriends.has(otherOf(row, user.id))).length,
+                    last_echo_at: lastEchoAt[user.id] ?? null
+                }))
+                .sort((a, b) =>
+                    b.mutual_count - a.mutual_count
+                    || (a.last_echo_at === null) - (b.last_echo_at === null)
+                    || (b.last_echo_at ?? 0) - (a.last_echo_at ?? 0)
+                    || b.id - a.id
+                )
+                .slice(0, limit);
         },
 
         async searchUsers({ viewerId, pattern, limit }) {

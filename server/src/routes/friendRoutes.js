@@ -13,6 +13,7 @@ export function createFriendRouter({
     router.use(authenticate);
 
     router.get("/", controller.listFriends);
+    router.get("/suggestions", controller.suggestFriends);
     router.get("/requests", controller.listRequests);
     router.post("/requests", controller.sendRequest);
     router.post("/requests/:userId/accept", controller.acceptRequest);
