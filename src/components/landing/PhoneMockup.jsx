@@ -90,7 +90,7 @@ function PhoneMockup ({ type, title, delay = 0 }) {
     const content = screens[type];
 
         return (
-            <div className="flex flex-col items-center">
+            <div className="flex shrink-0 snap-center flex-col items-center">
 
                 {/* Screen title */}
                 <h3

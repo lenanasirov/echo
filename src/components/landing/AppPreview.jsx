@@ -7,8 +7,10 @@ function AppPreview() {
             className="
                 relative
                 overflow-hidden
-                px-8
-                py-28
+                px-5
+                py-14
+                md:px-8
+                md:py-28
             "
         >
             <div
@@ -31,15 +33,31 @@ function AppPreview() {
                 description="A glimpse into how your memories come to life."
             />
 
+            {/* Phones: one screen at a time, swiped sideways, with the next
+                one peeking in. From md up, all three side by side. */}
             <div
                 className="
-                    mx-auto
-                    mt-16
+                    relative
+                    -mx-5
+                    mt-8
                     flex
-                    max-w-7xl
-                    flex-wrap
-                    justify-center
-                    gap-10
+                    snap-x
+                    snap-mandatory
+                    gap-6
+                    overflow-x-auto
+                    px-[max(1.25rem,calc(50%-9rem))]
+                    pb-6
+                    pt-4
+                    [scrollbar-width:none]
+                    md:mx-auto
+                    md:mt-16
+                    md:max-w-7xl
+                    md:snap-none
+                    md:flex-wrap
+                    md:justify-center
+                    md:gap-10
+                    md:overflow-visible
+                    md:px-0
                 "
             >
 
@@ -50,6 +68,10 @@ function AppPreview() {
                 <PhoneMockup type="friends" title="Friends Feed" delay={1.4} />
 
             </div>
+
+            <p className="mt-2 text-center text-sm text-zinc-500 md:hidden">
+                Swipe to see more
+            </p>
 
         </section>
     );

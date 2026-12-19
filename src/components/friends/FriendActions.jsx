@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { FiCheck, FiChevronDown, FiClock, FiUserCheck, FiUserMinus, FiUserPlus, FiX } from "react-icons/fi";
+import { FiCheck, FiChevronDown, FiClock, FiMoreHorizontal, FiUserCheck, FiUserMinus, FiUserPlus, FiX } from "react-icons/fi";
 
 import {
     sendFriendRequest,
@@ -115,9 +115,10 @@ const ALIGN = {
  * The relationship (Friends, Requested) as a button that opens a small
  * menu holding the action that ends it (Remove friend, Cancel request),
  * so that action is never one click away. Escape, Tab and a click
- * outside close the menu.
+ * outside close the menu. With `iconOnly`, the button is a round "more"
+ * button labelled by the chip's label, and the menu opens to its left.
  */
-function StatusMenu({ chip, action, disabled, pendingLabel, onSelect }) {
+function StatusMenu({ chip, action, disabled, pendingLabel, onSelect, iconOnly = false }) {
     const [open, setOpen] = useState(false);
     const menuId = useId();
     const containerRef = useRef(null);
@@ -183,14 +184,19 @@ function StatusMenu({ chip, action, disabled, pendingLabel, onSelect }) {
                     openedByKeyboard.current = event.detail === 0;
                     setOpen((value) => !value);
                 }}
-                className={`${BUTTON_BASE} border border-purple-400/25 bg-purple-500/10 text-purple-100 hover:border-purple-400/50 hover:bg-purple-500/20`}
+                aria-label={iconOnly ? (disabled && pendingLabel ? pendingLabel : chip.label) : undefined}
+                className={iconOnly
+                    ? "flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/5 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 disabled:cursor-not-allowed disabled:opacity-50"
+                    : `${BUTTON_BASE} border border-purple-400/25 bg-purple-500/10 text-purple-100 hover:border-purple-400/50 hover:bg-purple-500/20`}
             >
-                <chip.icon aria-hidden="true" />
-                {disabled && pendingLabel ? pendingLabel : chip.label}
-                <FiChevronDown
-                    aria-hidden="true"
-                    className={`-mr-1 transition ${open ? "rotate-180" : ""}`}
-                />
+                <chip.icon aria-hidden="true" size={iconOnly ? 20 : undefined} />
+                {!iconOnly && (disabled && pendingLabel ? pendingLabel : chip.label)}
+                {!iconOnly && (
+                    <FiChevronDown
+                        aria-hidden="true"
+                        className={`-mr-1 transition ${open ? "rotate-180" : ""}`}
+                    />
+                )}
             </button>
 
             {open && (
@@ -200,7 +206,7 @@ function StatusMenu({ chip, action, disabled, pendingLabel, onSelect }) {
                     role="menu"
                     aria-label={chip.label}
                     tabIndex={-1}
-                    className="absolute left-1/2 top-full z-20 mt-2 w-56 -translate-x-1/2 rounded-2xl border border-white/10 bg-[#1C1C26] p-1.5 text-left shadow-2xl shadow-black/60 outline-none"
+                    className={`absolute top-full z-20 mt-2 w-56 rounded-2xl border border-white/10 bg-[#1C1C26] p-1.5 text-left shadow-2xl shadow-black/60 outline-none ${iconOnly ? "right-0" : "left-1/2 -translate-x-1/2"}`}
                 >
                     <button
                         ref={itemRef}
@@ -239,7 +245,9 @@ function StatusMenu({ chip, action, disabled, pendingLabel, onSelect }) {
  *
  * Set showStatus to label the relationship (Friends, Requested) next to
  * the action, as search results and profiles do. With asMenu as well, the
- * label is a button whose menu holds the action instead (profiles).
+ * label is a button whose menu holds the action instead (profiles). With
+ * asMoreMenu, a single action sits in the menu of a round "more" button,
+ * for compact lists (the friends list).
  */
 function FriendActions({
     user,
@@ -247,7 +255,8 @@ function FriendActions({
     onStatusChange,
     align = "end",
     showStatus = false,
-    asMenu = false
+    asMenu = false,
+    asMoreMenu = false
 }) {
     const dispatch = useDispatch();
     const isLoading = useSelector(
@@ -289,9 +298,12 @@ function FriendActions({
     const closeConfirm = useCallback(() => setIsConfirmingRemove(false), []);
 
     const actions = getFriendActions(status);
-    const chip = showStatus ? STATUS_CHIPS[status] : null;
-    const layout = ALIGN[align] ?? ALIGN.end;
-    const menuAction = asMenu && chip && actions.length === 1 ? actions[0] : null;
+    const moreChip = asMoreMenu && actions.length === 1
+        ? { icon: FiMoreHorizontal, label: `More options for ${user.name}` }
+        : null;
+    const chip = moreChip ?? (showStatus ? STATUS_CHIPS[status] : null);
+    const layout = moreChip ? ALIGN.center : (ALIGN[align] ?? ALIGN.end);
+    const menuAction = (asMenu || moreChip) && chip && actions.length === 1 ? actions[0] : null;
 
     if (actions.length === 0 && !chip) {
         return null;
@@ -306,6 +318,7 @@ function FriendActions({
                         action={menuAction}
                         disabled={isLoading}
                         pendingLabel={pendingType ? PENDING_LABELS[pendingType] : null}
+                        iconOnly={Boolean(moreChip)}
                         onSelect={() =>
                             menuAction.confirm
                                 ? setIsConfirmingRemove(true)

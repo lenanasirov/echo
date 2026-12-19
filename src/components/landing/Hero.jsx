@@ -10,10 +10,14 @@ function Hero() {
     <section className="
       relative
       flex
-      min-h-[80vh]
       items-center
       overflow-hidden
-      px-8
+      px-5
+      pt-6
+      pb-16
+      md:min-h-[80vh]
+      md:px-8
+      md:py-0
     ">
         
         <div className="
@@ -60,10 +64,12 @@ function Hero() {
         >
 
           <h1 className="
-            text-5xl
+            text-[2.6rem]
+            leading-[1.05]
+            sm:text-5xl
+            sm:leading-tight
             md:text-7xl
             font-extrabold
-            leading-tight
             tracking-tight
           ">
             Every moment
@@ -82,10 +88,12 @@ function Hero() {
 
 
           <p className="
-            mt-6
+            mt-5
             max-w-lg
-            text-lg
+            text-base
             text-zinc-400
+            sm:mt-6
+            sm:text-lg
           ">
             Turn everyday moments into lasting memories through music, emotion, and photography.
           </p>
@@ -93,13 +101,12 @@ function Hero() {
 
           <div     
             className="
-              mt-8
+              mt-7
               flex
-              flex-col
-              gap-4
-              sm:flex-row
-              sm:items-center
-              sm:gap-6
+              flex-row
+              items-center
+              gap-6
+              sm:mt-8
             "
           >
             <Link to="/register">

@@ -5,26 +5,24 @@ import UserAvatar from "./UserAvatar";
 /**
  * One user in a list: avatar, name, @username and an optional detail,
  * linking to the profile. Actions sit on the right on larger screens and
- * below the user, full width, on small ones.
+ * below the user, full width, on small ones; `inline` keeps a small action
+ * (such as a menu button) on the right on every screen.
  */
-function UserRow({ user, detail, children }) {
+function UserRow({ user, detail, inline = false, children }) {
     return (
         <li
-            className="
+            className={`
                 flex
-                flex-col
-                gap-4
                 rounded-2xl
                 border
                 border-white/10
                 bg-[#15151D]
-                p-4
                 transition
                 hover:border-white/20
-                sm:flex-row
-                sm:items-center
-                sm:gap-6
-            "
+                ${inline
+                    ? "items-center gap-3 p-3 sm:gap-6 sm:p-4"
+                    : "flex-col gap-4 p-4 sm:flex-row sm:items-center sm:gap-6"}
+            `}
         >
             <Link
                 to={`/u/${encodeURIComponent(user.username)}`}

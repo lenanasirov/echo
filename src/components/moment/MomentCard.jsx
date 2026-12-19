@@ -7,7 +7,8 @@ function MomentCard() {
   return (
     <div
       className="
-        w-80
+        w-full
+        max-w-80
         rounded-3xl
         bg-[#15151D]
         p-5
@@ -20,7 +21,8 @@ function MomentCard() {
       {/* Image */}
       <div
         className="
-          h-64
+          h-48
+          sm:h-64
           rounded-2xl
           bg-linear-to-br
           from-purple-500

@@ -31,8 +31,10 @@ function Footer() {
                 overflow-hidden
                 border-t
                 border-white/10
-                px-8
-                py-16
+                px-5
+                py-12
+                md:px-8
+                md:py-16
             "
         >
             {/* Background glow */}
@@ -62,13 +64,16 @@ function Footer() {
                 <div
                     className="
                         grid
-                        gap-10
+                        grid-cols-3
+                        gap-x-4
+                        gap-y-8
                         md:grid-cols-4
+                        md:gap-10
                     "
                 >
 
-                    {/* Brand */}
-                    <div>
+                    {/* Brand: a full row above the link columns on phones */}
+                    <div className="col-span-3 md:col-span-1">
 
                         <h3
                             className="
@@ -218,10 +223,11 @@ function Footer() {
                 {/* Bottom */}
                 <div
                     className="
-                        mt-12
+                        mt-10
                         border-t
                         border-white/10
                         pt-6
+                        md:mt-12
                         flex
                         flex-col
                         gap-3
