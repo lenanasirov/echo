@@ -6,11 +6,14 @@ function FeatureCard ({ icon, title, description }) {
     return (
         <div
             className="
+                flex
+                gap-4
                 rounded-3xl
                 border
                 border-white/10
                 bg-[#15151D]
-                p-6
+                p-5
+                md:block
                 md:p-8
                 transition-all
                 duration-300
@@ -26,15 +29,19 @@ function FeatureCard ({ icon, title, description }) {
 
                 className="
                     flex
-                    h-14
-                    w-14
+                    h-12
+                    w-12
+                    shrink-0
                     items-center
                     justify-center
                     rounded-2xl
                     bg-linear-to-br
                     from-purple-500
                     to-pink-500
-                    text-3xl
+                    text-2xl
+                    md:h-14
+                    md:w-14
+                    md:text-3xl
                     shadow-lg
                     shadow-purple-500/20
                 "
@@ -42,25 +49,30 @@ function FeatureCard ({ icon, title, description }) {
                 <Icon />
             </motion.div>
 
-            <h3 
-                className="
-                    mt-5
-                    text-xl
-                    font-semibold
-                "
-            >
-                {title}
-            </h3>
+            {/* Beside the icon on phones, under it from md up. */}
+            <div className="min-w-0">
+                <h3 
+                    className="
+                        text-lg
+                        font-semibold
+                        md:mt-5
+                        md:text-xl
+                    "
+                >
+                    {title}
+                </h3>
 
-            <p 
-                className="
-                    mt-2
-                    text-zinc-400
-                    leading-relaxed
-                "
-            >
-                {description}
-            </p>
+                <p 
+                    className="
+                        mt-1
+                        text-zinc-400
+                        leading-relaxed
+                        md:mt-2
+                    "
+                >
+                    {description}
+                </p>
+            </div>
 
 
         </div>

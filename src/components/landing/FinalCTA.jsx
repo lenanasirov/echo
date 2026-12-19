@@ -8,8 +8,10 @@ function FinalCTA() {
             className="
                 relative
                 overflow-hidden
-                px-8
-                py-32
+                px-5
+                py-20
+                md:px-8
+                md:py-32
             "
         >
 
@@ -58,9 +60,10 @@ function FinalCTA() {
                 >
                     <h2
                         className="
-                            text-5xl
+                            text-4xl
                             font-extrabold
                             tracking-tight
+                            sm:text-5xl
                             md:text-6xl
                         "
                     >
@@ -84,8 +87,9 @@ function FinalCTA() {
                     <p
                         className="
                             mx-auto
-                            mt-8
+                            mt-6
                             max-w-xl
+                            md:mt-8
                             text-lg
                             leading-relaxed
                             text-zinc-400
@@ -100,9 +104,10 @@ function FinalCTA() {
 
                     <motion.div
                         className="
-                            mt-10
+                            mt-8
                             flex
                             justify-center
+                            md:mt-10
                         "
 
                         whileHover={{

@@ -202,25 +202,27 @@ function EditMemory(){
     };
 
     return(
-        <section className="px-8 py-12 md:py-16">
+        <section className="px-4 pt-5 pb-10 sm:px-8 sm:py-12 md:py-16">
             <div className="mx-auto max-w-3xl">
 
-                <h1 className="text-4xl font-bold">
+                <h1 className="text-2xl font-bold sm:text-4xl">
                     Edit Echo
                 </h1>
 
-                <p className="mt-2 text-zinc-400">
+                <p className="mt-2 hidden text-zinc-400 sm:block">
                     Update your moment and its soundtrack.
                 </p>
 
+                {/* A framed card from sm up; on phones the form uses the full width. */}
                 <div
                     className="
-                        mt-10
-                        rounded-3xl
-                        border
-                        border-white/10
-                        bg-[#15151D]
-                        p-8
+                        mt-5
+                        sm:mt-10
+                        sm:rounded-3xl
+                        sm:border
+                        sm:border-white/10
+                        sm:bg-[#15151D]
+                        sm:p-8
                     "
                 >
                     <MemoryForm

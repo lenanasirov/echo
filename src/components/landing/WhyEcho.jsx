@@ -35,8 +35,10 @@ function WhyEcho() {
         <section
             id="why-echo"
             className="
-                py-24
-                px-8
+                px-5
+                py-14
+                md:px-8
+                md:py-24
             "
         >
 
@@ -47,10 +49,12 @@ function WhyEcho() {
 
             <div className="
                 mx-auto
-                mt-12
+                mt-8
                 grid
                 max-w-6xl
-                gap-8
+                gap-4
+                md:mt-12
+                md:gap-8
                 md:grid-cols-3
             ">
                 {features.map((feature) => (

@@ -110,16 +110,18 @@ function FriendsTab({ onFind }) {
             )}
 
             {friends.length > 0 && (
-                <ul className="mt-6 space-y-3">
+                <ul className="mt-4 space-y-2 sm:mt-6 sm:space-y-3">
                     {friends.map((friend) => (
                         <UserRow
                             key={friend.id}
                             user={friend}
                             detail={formatFriendsSince(friend.friendsSince)}
+                            inline
                         >
                             <FriendActions
                                 user={friend}
                                 status={FRIENDSHIP_STATUS.FRIENDS}
+                                asMoreMenu
                             />
                         </UserRow>
                     ))}
@@ -397,17 +399,17 @@ function Friends() {
     }, [dispatch]);
 
     return (
-        <section className="px-5 py-12 sm:px-8 md:py-16">
+        <section className="px-4 pt-5 pb-10 sm:px-8 sm:py-12 md:py-16">
             <div className="mx-auto max-w-3xl">
-                <h1 className="text-4xl font-bold">Friends</h1>
-                <p className="mt-2 text-zinc-400">
+                <h1 className="text-2xl font-bold sm:text-4xl">Friends</h1>
+                <p className="mt-2 hidden text-zinc-400 sm:block">
                     Share your Echoes with the people who matter.
                 </p>
 
                 <div
                     role="tablist"
                     aria-label="Friends"
-                    className="mt-8 grid grid-cols-3 gap-1 rounded-full border border-white/10 bg-[#15151D] p-1"
+                    className="mt-4 grid grid-cols-3 gap-1 rounded-full border border-white/10 bg-[#15151D] p-1 sm:mt-8"
                 >
                     {TABS.map((tab) => {
                         const isActive = tab.id === activeTab;

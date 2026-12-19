@@ -36,7 +36,7 @@ function HowItWorks () {
     return (
         <section 
             id="how-it-works"
-            className="px-8 py-24"
+            className="px-5 py-14 md:px-8 md:py-24"
         >
 
             <SectionTitle
@@ -48,11 +48,13 @@ function HowItWorks () {
                 className="
                     relative
                     mx-auto
-                    mt-16
+                    mt-8
                     grid
                     max-w-5xl
-                    gap-12
+                    gap-6
+                    md:mt-16
                     md:grid-cols-3
+                    md:gap-12
                 "
             >
 
