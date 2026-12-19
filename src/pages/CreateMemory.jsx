@@ -96,8 +96,11 @@ function CreateMemory() {
     return (
         <section
             className="
-                px-8
-                py-12
+                px-4
+                pt-5
+                pb-10
+                sm:px-8
+                sm:py-12
                 md:py-16
             "
         >
@@ -109,8 +112,9 @@ function CreateMemory() {
             >
                 <h1
                     className="
-                        text-4xl
+                        text-2xl
                         font-bold
+                        sm:text-4xl
                     "
                 >
                     Create an Echo
@@ -119,20 +123,24 @@ function CreateMemory() {
                 <p
                     className="
                         mt-2
+                        hidden
                         text-zinc-400
+                        sm:block
                     "
                 >
                     Capture a moment and give it a soundtrack.
                 </p>
 
+                {/* A framed card from sm up; on phones the form uses the full width. */}
                 <div
                     className="
-                        mt-10
-                        rounded-3xl
-                        border
-                        border-white/10
-                        bg-[#15151D]
-                        p-8
+                        mt-5
+                        sm:mt-10
+                        sm:rounded-3xl
+                        sm:border
+                        sm:border-white/10
+                        sm:bg-[#15151D]
+                        sm:p-8
                     "
                 >
                     <MemoryForm

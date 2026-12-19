@@ -52,8 +52,11 @@ function Feed() {
     return (
         <section
             className="
-                px-8
-                py-12
+                px-3
+                pt-5
+                pb-10
+                sm:px-8
+                sm:py-12
                 md:py-16
             "
         >
@@ -73,7 +76,10 @@ function Feed() {
                         gap-6
                         border-b
                         border-white/10
-                        pb-8
+                        px-1
+                        pb-4
+                        sm:px-0
+                        sm:pb-8
                         md:flex-row
                         md:items-end
                         md:justify-between
@@ -82,51 +88,26 @@ function Feed() {
                     <div>
                         <h1
                             className="
-                                text-4xl
+                                text-2xl
                                 font-bold
+                                sm:text-4xl
                             "
                         >
                             Your Feed
                         </h1>
 
+                        {/* On phones the title stands alone: the tab bar has Create. */}
                         <p
                             className="
                                 mt-2
+                                hidden
                                 text-zinc-400
+                                sm:block
                             "
                         >
                             Discover Echoes shared through music, emotions, and moments.
                         </p>
 
-                        {/* Mobile New Echo button */}
-                        <Link
-                            to="/create"
-                            className="
-                                mt-5
-                                inline-flex
-                                items-center
-                                gap-2
-                                rounded-full
-                                bg-linear-to-r
-                                from-purple-500
-                                to-pink-500
-                                px-4
-                                py-2.5
-                                text-sm
-                                font-medium
-                                transition
-                                hover:scale-105
-                                focus:outline-none
-                                focus:ring-2
-                                focus:ring-purple-500
-                                focus:ring-offset-2
-                                focus:ring-offset-[#0F0F14]
-                                md:hidden
-                            "
-                        >
-                            <FiPlus />
-                            New Echo
-                        </Link>
                     </div>
 
                     {/* Desktop New Echo button */}
@@ -221,8 +202,10 @@ function Feed() {
                     ) : (
                         <div
                             className="
-                                mt-12
-                                space-y-8
+                                mt-6
+                                space-y-6
+                                sm:mt-12
+                                sm:space-y-8
                             "
                         >
                             

@@ -3,8 +3,9 @@ function SectionTitle ({ title, description}) {
         <div className="mx-auto max-w-2xl text-center">
 
             <h2 className="
-                text-4xl
+                text-3xl
                 font-bold
+                sm:text-4xl
                 tracking-tight
             ">
                 {title}
@@ -12,9 +13,11 @@ function SectionTitle ({ title, description}) {
 
 
             <p className="
-                mt-4
+                mt-3
                 text-zinc-400
-                text-lg
+                text-base
+                sm:mt-4
+                sm:text-lg
             ">
                 {description}
             </p>

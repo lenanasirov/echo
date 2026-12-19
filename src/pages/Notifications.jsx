@@ -2,14 +2,15 @@ import NotificationList from "../components/notifications/NotificationList";
 
 function Notifications() {
     return (
-        <section className="px-5 py-12 sm:px-8 md:py-16">
+        <section className="px-3 pt-5 pb-10 sm:px-8 sm:py-12 md:py-16">
             <div className="mx-auto max-w-3xl">
-                <h1 className="text-4xl font-bold">Notifications</h1>
-                <p className="mt-2 text-zinc-400">
+                <h1 className="px-1 text-2xl font-bold sm:px-0 sm:text-4xl">Notifications</h1>
+                <p className="mt-2 hidden text-zinc-400 sm:block">
                     Friend requests, vibes, comments and your friends' new Echoes.
                 </p>
 
-                <div className="mt-8 rounded-3xl border border-white/10 bg-white/2 p-2">
+                {/* A framed box from sm up; on phones the list uses the full width. */}
+                <div className="mt-3 sm:mt-8 sm:rounded-3xl sm:border sm:border-white/10 sm:bg-white/2 sm:p-2">
                     <NotificationList />
                 </div>
             </div>
