@@ -326,7 +326,7 @@ function CreateMemory() {
                                     maxLength={CAPTION_MAX}
                                     autoComplete="off"
                                     aria-describedby="echo-caption-hint"
-                                    className="w-full bg-transparent px-4 pb-3.5 pt-1.5 text-[15px] text-white outline-none placeholder:text-zinc-500"
+                                    className="w-full bg-transparent px-4 pb-3.5 pt-1.5 text-base sm:text-[15px] text-white outline-none placeholder:text-zinc-500"
                                 />
                             </div>
                             <p id="echo-caption-hint" className="mt-2 px-1 text-sm text-zinc-500">

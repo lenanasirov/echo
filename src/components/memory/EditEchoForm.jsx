@@ -174,7 +174,7 @@ function EditEchoForm({ memory, imageUrl, onSave, onCancel, onDelete, error = ""
                     placeholder="What makes this moment special?"
                     maxLength={CAPTION_MAX}
                     autoComplete="off"
-                    className="mt-2 w-full rounded-2xl border border-white/10 bg-[#15151D] p-4 text-[15px] text-white outline-none transition placeholder:text-zinc-500 focus:border-purple-500"
+                    className="mt-2 w-full rounded-2xl border border-white/10 bg-[#15151D] p-4 text-base sm:text-[15px] text-white outline-none transition placeholder:text-zinc-500 focus:border-purple-500"
                 />
                 <p className={`mt-1 text-right text-sm ${caption.length > CAPTION_MAX ? "text-amber-300" : "text-zinc-500"}`}>
                     {caption.length > CAPTION_MAX
