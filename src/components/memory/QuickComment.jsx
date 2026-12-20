@@ -67,7 +67,7 @@ function QuickComment({ memory }) {
                     disabled={isPosting}
                     placeholder="Add a comment…"
                     autoComplete="off"
-                    className="min-w-0 flex-1 bg-transparent py-1.5 text-sm text-white outline-none paper:text-[#26263A] placeholder:text-zinc-500 disabled:opacity-60"
+                    className="min-w-0 flex-1 bg-transparent py-1.5 text-base sm:text-sm text-white outline-none paper:text-[#26263A] placeholder:text-zinc-500 disabled:opacity-60"
                 />
 
                 {content && (

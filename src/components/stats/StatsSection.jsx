@@ -322,7 +322,7 @@ function StatsSection({ statsState }) {
                         id="stats-year"
                         value={year === null ? "" : String(year)}
                         onChange={(event) => setYear(event.target.value === "" ? null : Number(event.target.value))}
-                        className="rounded-full border border-white/10 bg-[#15151D] px-4 py-1.5 text-sm text-white outline-none transition focus:border-purple-500"
+                        className="rounded-full border border-white/10 bg-[#15151D] px-4 py-1.5 text-base sm:text-sm text-white outline-none transition focus:border-purple-500"
                     >
                         <option value="">All time</option>
                         {years.map((option) => (

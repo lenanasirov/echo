@@ -14,9 +14,10 @@ const errorMessage = (error) => error?.response?.data?.message || "Couldn't load
 
 /**
  * The list itself, for everyone or one vibe. It's mounted again for each
- * tab and each time the panel opens, so it starts fresh.
+ * tab and each time the panel opens, so it starts fresh. `compact` rows
+ * (on the Echo page) are smaller: the face, the name and the vibe's name.
  */
-function VibersList({ memoryId, vibe, onNavigate }) {
+export function VibersList({ memoryId, vibe, onNavigate, compact = false }) {
     const { user } = useAuth();
     const [vibers, setVibers] = useState([]);
     const [nextCursor, setNextCursor] = useState(null);
@@ -137,19 +138,19 @@ function VibersList({ memoryId, vibe, onNavigate }) {
                             <Link
                                 to={isYou ? "/profile" : `/u/${encodeURIComponent(viber.username)}`}
                                 onClick={onNavigate}
-                                className="group flex items-center gap-3 rounded-2xl px-3 py-2.5 transition hover:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50"
+                                className={`group flex items-center gap-3 rounded-2xl px-3 transition hover:bg-white/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 ${compact ? "py-1.5" : "py-2.5"}`}
                             >
                                 <span className="relative shrink-0">
                                     <UserAvatar
                                         user={viber}
-                                        size="md"
-                                        style={viberVibe ? { boxShadow: `0 0 0 2px #15151D, 0 0 0 4px ${viberVibe.color}` } : undefined}
+                                        size={compact ? "xs" : "md"}
+                                        style={viberVibe ? { boxShadow: `0 0 0 2px #15151D, 0 0 0 ${compact ? 3.5 : 4}px ${viberVibe.color}` } : undefined}
                                     />
                                     {viberVibe && (
                                         <span
                                             aria-hidden="true"
                                             title={viberVibe.label}
-                                            className="absolute -bottom-1.5 -right-2 flex h-7 w-7 items-center justify-center rounded-full bg-[#15151D] text-lg leading-none"
+                                            className={`absolute flex items-center justify-center rounded-full bg-[#15151D] leading-none ${compact ? "-bottom-1 -right-1.5 h-5 w-5 text-xs" : "-bottom-1.5 -right-2 h-7 w-7 text-lg"}`}
                                         >
                                             {viberVibe.emoji}
                                         </span>
@@ -160,7 +161,7 @@ function VibersList({ memoryId, vibe, onNavigate }) {
                                         {viber.name}
                                         {isYou && <span className="ml-1.5 text-sm font-normal text-zinc-500">(you)</span>}
                                     </span>
-                                    <span className="block truncate text-sm text-zinc-500">@{viber.username}</span>
+                                    {!compact && <span className="block truncate text-sm text-zinc-500">@{viber.username}</span>}
                                 </span>
                                 <span className="flex shrink-0 flex-col items-end gap-0.5">
                                     {/* The emoji is on the photo; screen readers hear its name here. */}
@@ -169,13 +170,14 @@ function VibersList({ memoryId, vibe, onNavigate }) {
                                             {viber.inTheMoment && (
                                                 <FiCamera aria-hidden="true" title="Snapped" className="text-sm text-zinc-400" />
                                             )}
-                                            <span className="sr-only">
+                                            {/* Shown in compact rows, in place of the time */}
+                                            <span className={compact ? "ml-1 text-sm text-zinc-400" : "sr-only"}>
                                                 {viberVibe.label}
                                                 {viber.inTheMoment ? ", snapped" : ""}
                                             </span>
                                         </span>
                                     )}
-                                    {viber.vibedAt && (
+                                    {viber.vibedAt && !compact && (
                                         <span className="text-xs text-zinc-500">
                                             {formatRelativeTime(viber.vibedAt)}
                                         </span>
