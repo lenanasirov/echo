@@ -214,6 +214,48 @@ export function createFriendshipRepository({ query }) {
             return rows;
         },
 
+        // People the viewer has no friendship row with (no request either
+        // way), most mutual friends first, then whoever posted an Echo
+        // most recently, then the newest users.
+        async listSuggestions({ viewerId, limit }) {
+            const [rows] = await query(
+                `
+                SELECT
+                    ${USER_FIELDS},
+                    COUNT(vf.friend_id) AS mutual_count,
+                    (SELECT MAX(m.created_at) FROM memories m WHERE m.user_id = u.id) AS last_echo_at
+                FROM users u
+                LEFT JOIN friendships uf
+                    ON (uf.user_low_id = u.id OR uf.user_high_id = u.id)
+                   AND uf.status = 'accepted'
+                LEFT JOIN (
+                    SELECT IF(user_low_id = ?, user_high_id, user_low_id) AS friend_id
+                    FROM friendships
+                    WHERE (user_low_id = ? OR user_high_id = ?)
+                      AND status = 'accepted'
+                ) vf
+                    ON vf.friend_id = IF(uf.user_low_id = u.id, uf.user_high_id, uf.user_low_id)
+                WHERE u.id <> ?
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM friendships f
+                      WHERE f.user_low_id = LEAST(u.id, ?)
+                        AND f.user_high_id = GREATEST(u.id, ?)
+                  )
+                GROUP BY u.id, u.name, u.username, u.avatar_url
+                ORDER BY
+                    mutual_count DESC,
+                    last_echo_at IS NULL,
+                    last_echo_at DESC,
+                    u.id DESC
+                LIMIT ?
+                `,
+                [viewerId, viewerId, viewerId, viewerId, viewerId, viewerId, limit]
+            );
+
+            return rows;
+        },
+
         // pattern is a LIKE pattern that escapes with "!".
         async searchUsers({ viewerId, pattern, exact, limit }) {
             const [rows] = await query(

@@ -163,9 +163,12 @@ mysql -u root -p < server/src/db/migrations/010_mood_ids.sql
 
 # Databases created before vibes
 mysql -u root -p < server/src/db/migrations/011_vibes.sql
+
+# Databases created before Echo selfies
+mysql -u root -p < server/src/db/migrations/012_echo_selfies.sql
 ```
 
-Migrations `002` to `005`, `007` to `009`, and `011` are required:
+Migrations `002` to `005`, `007` to `009`, `011` and `012` are required:
 
 * Without `002`, creating a memory fails because the `client_request_id` column is missing.
 * Without `003`, every memory read fails because the `friendships` table is missing.
@@ -174,6 +177,7 @@ Migrations `002` to `005`, `007` to `009`, and `011` are required:
 * Without `007`, vibes, comments and friend requests fail, because each one also saves a notification in the missing `notifications` table. New memories are still saved, but friends aren't told about them.
 * Without `008` or `009`, signing in and loading the signed-in user fail, because those queries read the profile photo and detail columns these migrations add.
 * Without `011`, signing in and every memory read fail, because they read `users.last_vibe` and the `memory_vibes` table. Run it once: it copies existing likes as 🥰 Love it vibes (except likes on your own Echo, since vibes can't go there) and leaves `memory_likes` in place, unused.
+* Without `012`, every memory read and new Echo fail, because they use the `selfie_url` column for the selfie taken with each Echo's photo. Existing Echoes simply have no selfie.
 
 Migration `010` converts moods saved as text (such as "😊 Happy") to mood IDs (`happy`). It's safe to run more than once, and the app shows and counts old moods correctly even before it runs.
 

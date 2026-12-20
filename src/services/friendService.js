@@ -33,6 +33,12 @@ export async function removeFriend(userId) {
     return response.data.data;
 }
 
+// People the user may know: { id, name, username, avatarUrl, mutualFriends }.
+export async function getFriendSuggestions() {
+    const response = await api.get("/friends/suggestions");
+    return response.data.data;
+}
+
 export async function searchUsers(query, { signal } = {}) {
     const response = await api.get("/users/search", {
         params: { q: query },

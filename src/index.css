@@ -1,5 +1,15 @@
 @import "tailwindcss";
 
+/* Inside an Echo printed on paper (the Feed): dark ink in place of light */
+@custom-variant paper (&:where(.echo-paper, .echo-paper *));
+/* A computer window too short for the phone-sized steps (under 960px tall). */
+@custom-variant short (@media (min-width: 40rem) and (max-height: 60rem));
+
+@theme {
+  /* Handwriting, for captions written on the selfie's instant photo */
+  --font-hand: "Caveat", cursive;
+}
+
 @layer components {
     .footer-link {
         @apply cursor-pointer text-zinc-400 transition-colors duration-300 hover:text-white;

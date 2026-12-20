@@ -31,6 +31,8 @@ function memory(overrides = {}) {
         location: "Tel Aviv",
         image_url: "https://img/photo.jpg",
         image_public_id: "echo/memories/photo",
+        selfie_url: "https://img/selfie.jpg",
+        selfie_public_id: "echo/memories/selfie",
         created_at: "2026-12-08 10:00:00.000",
         user_name: "Other",
         user_username: "other",
@@ -147,6 +149,13 @@ describe("presentMemory", () => {
         assert.equal(full.caption, "secret caption");
         assert.equal(full.image_url, "https://img/photo.jpg");
         assert.equal("image_public_id" in full, false);
+    });
+
+    it("returns the selfie with a full memory, without its public ID", () => {
+        const full = presentMemory(memory(), posted);
+
+        assert.equal(full.selfie_url, "https://img/selfie.jpg");
+        assert.equal("selfie_public_id" in full, false);
     });
 
     it("returns null for hidden memories", () => {

@@ -88,6 +88,7 @@ describe("friend and user discovery routes", () => {
         const endpoints = [
             ["GET", "/friends"],
             ["GET", "/friends/requests"],
+            ["GET", "/friends/suggestions"],
             ["POST", "/friends/requests"],
             ["POST", `/friends/requests/${BOB}/accept`],
             ["DELETE", `/friends/requests/${BOB}`],
@@ -172,6 +173,14 @@ describe("friend and user discovery routes", () => {
             { id: BOB, name: "Bob Brown", username: "bob", avatarUrl: null, friendshipStatus: "none" }
         ]);
         assert.equal(JSON.stringify(result.body).includes("@example.com"), false);
+    });
+
+    it("suggests friends without private fields", async () => {
+        const { status, body } = await call("GET", "/friends/suggestions", { as: ALICE });
+
+        assert.equal(status, 200);
+        assert.deepEqual(body.data.map((user) => user.username).sort(), ["bob", "carol"]);
+        assert.ok(body.data.every((user) => !("email" in user) && user.mutualFriends === 0));
     });
 
     it("returns public profiles and 404 for unknown users", async () => {

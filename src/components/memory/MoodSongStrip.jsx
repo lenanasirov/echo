@@ -10,6 +10,14 @@ const tint = (color, alpha) => `${color}${Math.round(alpha * 255).toString(16).p
 
 const NEUTRAL = "#A1A1AA";
 
+/** A mood colour darkened into ink that reads on paper. */
+function toInk(color) {
+    const value = parseInt(color.slice(1, 7), 16);
+    const channels = [value >> 16, (value >> 8) & 255, value & 255].map((channel) => Math.round(channel * 0.5));
+
+    return `rgb(${channels.join(", ")})`;
+}
+
 const SIZES = {
     md: {
         // Smaller below 400 px, so the words keep room. At every size the
@@ -49,9 +57,9 @@ const SIZES = {
  * button. It glows in the mood's colour and the record spins while the song
  * plays (still with reduced motion). Without a song it shows the mood on a
  * blank record; without a mood, the song in neutral colours; without both,
- * nothing.
+ * nothing. `onPaper` prints it on an Echo's print: a light panel, dark ink.
  */
-function MoodSongStrip({ memory, size = "md", className = "" }) {
+function MoodSongStrip({ memory, size = "md", onPaper = false, className = "" }) {
     const mood = getMood(memory?.mood);
     const song = memory?.song?.title ? memory.song : null;
     const playback = useSongPlayback(song);
@@ -80,7 +88,13 @@ function MoodSongStrip({ memory, size = "md", className = "" }) {
     return (
         <div
             className={`flex min-w-0 items-center ${sizes.strip} ${className}`}
-            style={{
+            style={onPaper ? {
+                // Framed as one piece on the paper, tinted by the mood
+                background: hasMoodColor
+                    ? `linear-gradient(90deg, ${tint(color, 0.3)} 0%, ${tint(color, 0.1)} 60%, rgba(38,38,58,0.03) 100%)`
+                    : "rgba(38,38,58,0.05)",
+                boxShadow: "inset 0 0 0 1px rgba(38,38,58,0.12)"
+            } : {
                 background: hasMoodColor
                     ? `radial-gradient(120% 140% at 0% 50%, ${tint(color, 0.26)} 0%, ${tint(color, 0.07)} 50%, rgba(255,255,255,0.03) 100%)`
                     : "rgba(255,255,255,0.04)",
@@ -114,7 +128,7 @@ function MoodSongStrip({ memory, size = "md", className = "" }) {
 
             <div className="min-w-0 flex-1 leading-snug">
                 {mood.name && (
-                    <p className={`truncate font-semibold ${sizes.lead}`} style={{ color }}>
+                    <p className={`truncate font-semibold ${sizes.lead}`} style={{ color: onPaper && hasMoodColor ? toInk(color) : color }}>
                         {song ? (
                             // On narrow screens the mood alone, so it isn't cut off.
                             <>
@@ -124,11 +138,11 @@ function MoodSongStrip({ memory, size = "md", className = "" }) {
                         ) : "Feeling"}
                     </p>
                 )}
-                <p className={`line-clamp-2 wrap-break-word font-semibold text-white ${sizes.title}`}>
+                <p className={`line-clamp-2 wrap-break-word font-semibold ${onPaper ? "text-[#26263A]" : "text-white"} ${sizes.title}`}>
                     {song ? song.title : mood.name}
                 </p>
                 {song?.artist && (
-                    <p className={`truncate text-zinc-400 ${sizes.artist}`}>
+                    <p className={`truncate ${onPaper ? "text-zinc-500" : "text-zinc-400"} ${sizes.artist}`}>
                         {song.artist}
                     </p>
                 )}

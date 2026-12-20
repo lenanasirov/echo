@@ -25,6 +25,7 @@ export const FRIENDSHIP_STATUS = Object.freeze({
 export const SEARCH_MIN_LENGTH = 2;
 export const SEARCH_MAX_LENGTH = 50;
 export const SEARCH_LIMIT = 20;
+export const SUGGESTION_LIMIT = 5;
 
 // Sending a request retries when another request for the same pair is
 // written at the same moment, such as two users adding each other.
@@ -401,6 +402,25 @@ export function createFriendshipService({
                 .map((row) => ({
                     ...toPublicUser(row),
                     friendshipStatus: toFriendshipStatus(row, viewerId)
+                }));
+        },
+
+        /**
+         * People the viewer may know: no friendship or request with them
+         * yet, most mutual friends first. mutualFriends is how many.
+         */
+        async suggestFriends(viewerId) {
+            const rows = await repository.listSuggestions({
+                viewerId,
+                limit: SUGGESTION_LIMIT
+            });
+
+            return rows
+                .filter((row) => !sameId(row.id, viewerId))
+                .slice(0, SUGGESTION_LIMIT)
+                .map((row) => ({
+                    ...toPublicUser(row),
+                    mutualFriends: Number(row.mutual_count) || 0
                 }));
         },
 

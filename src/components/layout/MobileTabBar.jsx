@@ -1,8 +1,9 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { FiHome, FiPlus } from "react-icons/fi";
 
 import UserAvatar from "../friends/UserAvatar";
 import { useAuth } from "../../hooks/useAuth";
+import { showsTabBar } from "../../utils/tabBar";
 
 const TAB_CLASSES = `
     flex
@@ -25,10 +26,15 @@ function tabColor(isActive) {
 /**
  * Phones only: Feed, Create and Profile pinned to the bottom of the
  * screen. Create is raised in the middle, since posting today's Echo is
- * the main thing to do.
+ * the main thing to do. Left out while making or editing an Echo.
  */
 function MobileTabBar() {
     const { user } = useAuth();
+    const { pathname } = useLocation();
+
+    if (!showsTabBar(pathname)) {
+        return null;
+    }
 
     return (
         <nav

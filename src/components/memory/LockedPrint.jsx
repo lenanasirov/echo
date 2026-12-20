@@ -1,0 +1,77 @@
+import { FiLock } from "react-icons/fi";
+
+import UserAvatar from "../friends/UserAvatar";
+import MoodSongStrip from "./MoodSongStrip";
+import { getMoodColor } from "../../utils/moods";
+
+// The same width as a portrait print (see EchoPhoto).
+const MAX_WIDTH = "calc(min(42rem, 80vh) * 0.75)";
+const FALLBACK_COLOR = "#A855F7";
+
+/**
+ * A friend's Echo before the viewer has posted, as a print that hasn't
+ * developed yet: the friend's name and time on the top edge, a dark
+ * photo glowing in their mood's colour with the lock, and their mood on
+ * the paper. The backend sends no photo, caption or song until then.
+ */
+function LockedPrint({ memory, name, details, onCreate }) {
+    const color = getMoodColor(memory.mood) ?? FALLBACK_COLOR;
+
+    return (
+        <div
+            className="@container mx-auto w-full rounded-[4px] bg-linear-to-b from-[#FFFFFD] to-[#F1EFEA] shadow-[0_10px_26px_rgba(0,0,0,0.45)]"
+            style={{ maxWidth: MAX_WIDTH }}
+        >
+            <header className="flex min-w-0 items-center gap-2 px-[3.5cqw] py-[min(2cqw,0.5rem)]">
+                <UserAvatar user={memory.user} size="xs" />
+                <h3 className="truncate text-sm font-semibold text-[#26263A]">{name}</h3>
+                {details && (
+                    <p className="ml-auto shrink-0 truncate pr-[0.2em] font-hand text-base font-semibold text-zinc-500">
+                        {details}
+                    </p>
+                )}
+            </header>
+
+            <div className="px-[3.5cqw]">
+                <div
+                    className="relative flex aspect-4/5 items-center justify-center overflow-hidden rounded-[2px] bg-[#14141B] px-6 text-center"
+                    style={{
+                        backgroundImage: `radial-gradient(70% 55% at 50% 42%, ${color}59, transparent 75%), radial-gradient(60% 45% at 20% 90%, ${color}26, transparent 70%)`
+                    }}
+                >
+                    <div className="max-w-xs">
+                        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-white/20 bg-black/30 text-white">
+                            <FiLock className="text-xl" aria-hidden="true" />
+                        </div>
+                        <p className="mt-4 text-lg font-semibold text-white">
+                            Echo to unlock
+                        </p>
+                        <p className="mt-2 text-sm text-zinc-300">
+                            Create your Echo to see what your friends shared.
+                        </p>
+                        <button
+                            type="button"
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                onCreate();
+                            }}
+                            className="mt-5 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#0B0B10] transition hover:scale-105"
+                        >
+                            Create Echo
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <p className="px-[4cqw] pt-[min(2.5cqw,0.75rem)] text-center font-hand text-[min(6cqw,1.5rem)] font-semibold text-zinc-400" aria-hidden="true">
+                still developing…
+            </p>
+
+            <div className="echo-paper px-[3.5cqw] pb-3 pt-1">
+                <MoodSongStrip memory={memory} onPaper />
+            </div>
+        </div>
+    );
+}
+
+export default LockedPrint;

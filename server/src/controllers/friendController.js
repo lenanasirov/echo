@@ -22,6 +22,10 @@ export function createFriendController(friendshipService) {
             friendshipService.listFriends(req.user.id)
         ),
 
+        suggestFriends: handle((req) =>
+            friendshipService.suggestFriends(req.user.id)
+        ),
+
         listRequests: handle((req) =>
             friendshipService.listRequests(req.user.id)
         ),

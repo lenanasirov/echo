@@ -47,6 +47,8 @@ function mapMemoryFromApi(memory) {
         location: memory.location,
 
         image: memory.image_url || null,
+        // The selfie taken with the photo, on newer Echoes.
+        selfie: memory.selfie_url || null,
 
         // Set by the backend for other users' current-cycle memories until
         // the viewer posts. Locked memories carry only author, mood and time.
@@ -229,6 +231,10 @@ export async function createMemory(memoryData) {
 
     if(memoryData.imageFile){
         formData.append("image", memoryData.imageFile);
+    }
+
+    if (memoryData.selfieFile) {
+        formData.append("selfie", memoryData.selfieFile);
     }
 
     const response = await api.post("/memories", formData);

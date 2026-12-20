@@ -2,12 +2,12 @@ import { useSelector, useDispatch } from "react-redux";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 
-import { updateMemory, fetchMemories } from "../store/slices/memoriesSlice";
+import { updateMemory, fetchMemories, deleteMemory } from "../store/slices/memoriesSlice";
 import { canEditMemory } from "../utils/memoryAccess";
 import { isMemoryOwner } from "../utils/memoryUtils";
 import { useAuth } from "../hooks/useAuth";
 import useImage from "../hooks/useImage";
-import MemoryForm from "../components/memory/MemoryForm";
+import EditEchoForm from "../components/memory/EditEchoForm";
 import Button from "../components/common/Button";
 import useSpotifyPlayer from "../components/spotify/useSpotifyPlayer";
 
@@ -155,42 +155,25 @@ function EditMemory(){
     }
 
 
-    const handleEdit = async ({
-        imageFile, 
-        selectedMood, 
-        caption, 
-        selectedSong, 
-        existingImage
-    }) => {
-        const updatedMemory = {
-            ...memory,
-            image: existingImage,
-            mood: selectedMood,
-            caption,
-            song: selectedSong,
-            ...(imageFile ? {imageFile} : {})
-        };
+    const pauseSong = async () => {
+        try {
+            await pause();
+        } catch (pauseError) {
+            console.error("Failed to pause Spotify playback:", pauseError);
+        }
+    };
 
+    // The photo stays as posted: only the mood, song and caption change.
+    const handleSave = async ({ mood, song, caption }) => {
         setError("");
 
-        try{
+        try {
             await dispatch(
                 updateMemory({
                     memoryId: memory.id,
-                    memoryData: updatedMemory
+                    memoryData: { ...memory, mood, song, caption }
                 })
             ).unwrap();
-
-            try {
-                await pause();
-            } catch (pauseError) {
-                console.error(
-                    "Failed to pause Spotify playback:",
-                    pauseError
-                );
-            }
-
-            navigate(-1);
         } catch (updateError) {
             console.error("Failed to update memory:", updateError);
             setError(
@@ -198,46 +181,47 @@ function EditMemory(){
                     ? updateError
                     : "Couldn't save your changes. Please try again."
             );
+            return;
         }
+
+        await pauseSong();
+        navigate(-1);
     };
 
-    return(
-        <section className="px-4 pt-5 pb-10 sm:px-8 sm:py-12 md:py-16">
-            <div className="mx-auto max-w-3xl">
+    const handleDelete = async () => {
+        setError("");
 
-                <h1 className="text-2xl font-bold sm:text-4xl">
-                    Edit Echo
-                </h1>
+        try {
+            await dispatch(deleteMemory(memory.id)).unwrap();
+        } catch (deleteError) {
+            console.error("Failed to delete memory:", deleteError);
+            setError("Couldn't delete your Echo. Please try again.");
+            throw deleteError;
+        }
 
-                <p className="mt-2 hidden text-zinc-400 sm:block">
-                    Update your moment and its soundtrack.
-                </p>
+        // Its page is gone too, so not back to it. Leaves first, so this
+        // page never shows "not found" for the Echo just deleted.
+        navigate("/feed", { replace: true });
+        pauseSong();
+    };
 
-                {/* A framed card from sm up; on phones the form uses the full width. */}
-                <div
-                    className="
-                        mt-5
-                        sm:mt-10
-                        sm:rounded-3xl
-                        sm:border
-                        sm:border-white/10
-                        sm:bg-[#15151D]
-                        sm:p-8
-                    "
-                >
-                    <MemoryForm
-                        initialMemory={memory}
-                        initialImagePreview={imageUrl}
-                        submitLabel="Save Changes"
-                        onSubmit={handleEdit}
-                        error={error}
-                    />
-                </div>
+    const handleCancel = async () => {
+        await pauseSong();
+        navigate(-1);
+    };
 
-            </div>
+    return (
+        <section className="px-5 pt-2 pb-10 sm:px-8 sm:py-10">
+            <EditEchoForm
+                memory={memory}
+                imageUrl={imageUrl}
+                onSave={handleSave}
+                onCancel={handleCancel}
+                onDelete={handleDelete}
+                error={error}
+            />
         </section>
     );
-
 }
 
 export default EditMemory;

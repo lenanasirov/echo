@@ -18,7 +18,7 @@ import {
     consumePendingSpotifyPlayback
 } from "../../services/spotifyAuthService";
 
-function SongSelector({ selectedSong, setSelectedSong }) {
+function SongSelector({ selectedSong, setSelectedSong, showSelected = true }) {
     const [query, setQuery] = useState("");
     const [songs, setSongs] = useState([]);
     const [isLoading, setIsLoading] = useState(false);
@@ -386,7 +386,7 @@ function SongSelector({ selectedSong, setSelectedSong }) {
             )}
 
             {songs.length > 0 && (
-                <div className="echo-scrollbar max-h-80 space-y-2 overflow-y-auto pr-1">
+                <div className="echo-scrollbar max-h-80 space-y-2 overflow-y-auto pr-1 short:max-h-[max(7.5rem,calc(100dvh-24.5rem))]">
                     {songs.map((song) => {
                         const isSelected = selectedSong?.id === song.id;
                         const isCurrentTrack = currentTrackId === song.id;
@@ -397,7 +397,7 @@ function SongSelector({ selectedSong, setSelectedSong }) {
                             <div
                                 key={song.id}
                                 onClick={() => setSelectedSong(song)}
-                                className={`flex items-center gap-3 rounded-xl border p-3 transition ${
+                                className={`flex items-center gap-3 rounded-xl border p-3 transition short:py-2 ${
                                     isSelected
                                         ? "border-purple-500 bg-purple-500/10"
                                         : "border-zinc-800 bg-zinc-900 hover:border-zinc-700"
@@ -407,10 +407,10 @@ function SongSelector({ selectedSong, setSelectedSong }) {
                                     <img
                                         src={song.albumArtUrl}
                                         alt={`${song.albumName || song.title} album artwork`}
-                                        className="h-12 w-12 shrink-0 rounded-lg object-cover"
+                                        className="h-12 w-12 shrink-0 rounded-lg object-cover short:h-10 short:w-10"
                                     />
                                 ) : (
-                                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-zinc-800 text-zinc-500">
+                                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-zinc-800 text-zinc-500 short:h-10 short:w-10">
                                         <FiSearch size={18} />
                                     </div>
                                 )}
@@ -483,7 +483,7 @@ function SongSelector({ selectedSong, setSelectedSong }) {
                 </div>
             )}
 
-            {selectedSong && (
+            {showSelected && selectedSong && (
                 <div className="rounded-xl border border-purple-500/30 bg-purple-500/10 p-3">
                     <p className="mb-1 text-xs text-purple-300">
                         Selected song

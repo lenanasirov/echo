@@ -1,16 +1,18 @@
 import { motion } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
-import { FiLock } from "react-icons/fi";
 
 import formatRelativeTime from "../../utils/formatRelativeTime";
 import useImage from "../../hooks/useImage";
 import UserAvatar from "../friends/UserAvatar";
 import MemoryActions from "./MemoryActions";
 import MoodSongStrip from "./MoodSongStrip";
+import EchoPhoto from "./EchoPhoto";
+import LockedPrint from "./LockedPrint";
 import VibeAura from "./VibeAura";
 import { useAuth } from "../../hooks/useAuth";
 import { isMemoryOwner } from "../../utils/memoryUtils";
 import { hasVibeAura } from "../../utils/vibes";
+import { getPrintCaption } from "../../utils/printCaption";
 
 /**
  * An Echo on the Feed (issue #61), read top to bottom as one piece: who
@@ -28,6 +30,8 @@ function MemoryCard({ memory, isLocked = false }) {
     const glows = !isLocked && hasVibeAura(memory);
     const { imageUrl, isLoading } = useImage(memory?.image);
     const caption = memory.caption?.trim();
+    // A short caption is handwritten on the print instead.
+    const isWritten = Boolean(imageUrl) && Boolean(getPrintCaption(caption));
     const details = [memory.location, formatRelativeTime(memory.createdAt)].filter(Boolean).join(" · ");
 
     const handleCardClick = () => {
@@ -38,16 +42,41 @@ function MemoryCard({ memory, isLocked = false }) {
         navigate(`/memory/${memory.id}`);
     };
 
+    // With a photo, who posted it is written on the print's top edge. A
+    // locked Echo is a print too, one that hasn't developed yet.
+    const isOnPrint = !isLoading && (isLocked || Boolean(imageUrl));
+
     const name = memory.user?.username ? (
         <Link
             to={`/u/${encodeURIComponent(memory.user.username)}`}
             onClick={(event) => event.stopPropagation()}
-            className="transition hover:text-purple-300"
+            className={`transition ${isOnPrint ? "hover:text-purple-700" : "hover:text-purple-300"}`}
         >
             {memory.user.name}
         </Link>
     ) : (
         memory.user?.name
+    );
+
+    const who = (
+        <>
+            <UserAvatar
+                user={memory.user}
+                size="sm"
+                className="shadow-lg shadow-purple-500/10"
+            />
+
+            <div className="min-w-0 leading-snug">
+                <h3 className="truncate font-semibold text-white">
+                    {name}
+                </h3>
+                {details && (
+                    <p className="truncate text-sm text-zinc-400">
+                        {details}
+                    </p>
+                )}
+            </div>
+        </>
     );
 
     return (
@@ -58,10 +87,11 @@ function MemoryCard({ memory, isLocked = false }) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
         >
-            <VibeAura memory={isLocked ? null : memory}>
+            {/* A print shows its vibes in its vibes row, without the glow */}
+            <VibeAura memory={isOnPrint ? null : memory}>
                 <article
                     onClick={handleCardClick}
-                    className={`
+                    className={isOnPrint ? (isLocked ? "" : "cursor-pointer") : `
                         cursor-pointer
                         overflow-hidden
                         rounded-3xl
@@ -74,25 +104,12 @@ function MemoryCard({ memory, isLocked = false }) {
                         ${glows ? "" : "hover:border-purple-500/30 hover:shadow-xl hover:shadow-purple-500/10"}
                     `}
                 >
-                    {/* Who, where and when */}
-                    <header className="flex min-w-0 items-center gap-3 px-4 py-3 sm:px-5">
-                        <UserAvatar
-                            user={memory.user}
-                            size="sm"
-                            className="shadow-lg shadow-purple-500/10"
-                        />
-
-                        <div className="min-w-0 leading-snug">
-                            <h3 className="truncate font-semibold text-white">
-                                {name}
-                            </h3>
-                            {details && (
-                                <p className="truncate text-sm text-zinc-400">
-                                    {details}
-                                </p>
-                            )}
-                        </div>
-                    </header>
+                    {/* Who, where and when; on the print when there's a photo */}
+                    {!isOnPrint && (
+                        <header className="flex min-w-0 items-center gap-3 px-4 py-3 sm:px-5">
+                            {who}
+                        </header>
+                    )}
 
                     {/* Photo */}
                     {isLoading ? (
@@ -102,41 +119,49 @@ function MemoryCard({ memory, isLocked = false }) {
                     ) : isLocked ? (
                         // Locked previews carry no image: the backend
                         // withholds it until the viewer posts.
-                        <div className="relative flex h-72 items-center justify-center bg-linear-to-br from-purple-500/20 via-[#15151D] to-pink-500/20 px-6 text-center">
-                            <div className="max-w-sm">
-                                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-white/20 bg-black/30 text-white">
-                                    <FiLock className="text-xl" />
-                                </div>
-                                <p className="mt-4 text-lg font-semibold text-white">
-                                    Echo to unlock
-                                </p>
-                                <p className="mt-2 text-sm text-zinc-300">
-                                    Create your Echo to see what your friends shared.
-                                </p>
-                                <button
-                                    type="button"
-                                    onClick={(event) => {
-                                        event.stopPropagation();
-                                        navigate("/create");
-                                    }}
-                                    className="mt-5 inline-flex items-center gap-2 rounded-full bg-linear-to-r from-purple-500 to-pink-500 px-5 py-2.5 text-sm font-medium text-white transition hover:scale-105"
-                                >
-                                    Create Echo
-                                </button>
-                            </div>
-                        </div>
+                        <LockedPrint
+                            memory={memory}
+                            name={name}
+                            details={details}
+                            onCreate={() => navigate("/create")}
+                        />
                     ) : imageUrl ? (
-                        <div className="overflow-hidden">
-                            <motion.img
-                                src={imageUrl}
-                                alt={caption || ""}
-                                whileHover={{ scale: 1.03 }}
-                                transition={{ duration: 0.25 }}
-                                className="h-72 w-full object-cover"
-                            />
-                        </div>
+                        // The whole Echo as one print
+                        <EchoPhoto
+                            image={imageUrl}
+                            selfie={memory.selfie}
+                            caption={caption}
+                            header={
+                                <header className="flex min-w-0 flex-1 items-center gap-2">
+                                    <UserAvatar user={memory.user} size="xs" />
+                                    <h3 className="truncate text-sm font-semibold text-[#26263A]">{name}</h3>
+                                    {details && (
+                                        <p className="ml-auto shrink-0 truncate pr-[0.2em] font-hand text-base font-semibold text-zinc-500">
+                                            {details}
+                                        </p>
+                                    )}
+                                </header>
+                            }
+                            alt={caption || ""}
+                        >
+                            <div className="echo-paper flex flex-col gap-1 pb-3">
+                                <MoodSongStrip memory={memory} onPaper />
+                                {caption && !isWritten && (
+                                    <p className="whitespace-pre-line wrap-break-word pt-1 text-[15px] leading-relaxed text-zinc-700">
+                                        {caption}
+                                    </p>
+                                )}
+                                <MemoryActions
+                                    memory={memory}
+                                    isOwnEcho={isOwnEcho}
+                                    onComment={() => navigate(`/memory/${memory.id}#comment-input`)}
+                                    onFeed
+                                />
+                            </div>
+                        </EchoPhoto>
                     ) : null}
 
+                    {!isOnPrint && (
                     <div className="flex flex-col gap-3 px-4 pb-4 pt-3 sm:px-5 sm:pb-5">
                         {/* Their mood and song, as one record */}
                         <MoodSongStrip memory={memory} />
@@ -144,7 +169,7 @@ function MemoryCard({ memory, isLocked = false }) {
                         {!isLocked && (
                             <>
                                 {/* Their words, led by their name */}
-                                {caption && (
+                                {caption && !isWritten && (
                                     <p className="whitespace-pre-line wrap-break-word text-[15px] leading-relaxed text-zinc-100">
                                         <span className="font-semibold text-white">{name}</span>{" "}
                                         {caption}
@@ -161,6 +186,7 @@ function MemoryCard({ memory, isLocked = false }) {
                             </>
                         )}
                     </div>
+                    )}
                 </article>
             </VibeAura>
         </motion.div>

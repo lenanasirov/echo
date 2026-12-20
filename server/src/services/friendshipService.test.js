@@ -292,6 +292,42 @@ describe("user search", () => {
     });
 });
 
+describe("friend suggestions", () => {
+    it("suggests people with no friendship or request yet, mutual friends first", async () => {
+        const { service, users } = createHarness({ lastEchoAt: { [CAROL]: 5 } });
+        users.set(404, { id: 404, name: "Dan Dee", username: "dan", email: "dan@example.com", password_hash: "x" });
+        users.set(505, { id: 505, name: "Eve Eden", username: "eve", email: "eve@example.com", password_hash: "x" });
+
+        // Alice and Bob are friends; Bob is friends with Dan, so Dan has one
+        // mutual friend with Alice. Alice has asked Eve: no suggestion.
+        await makeFriends(service, ALICE, BOB);
+        await makeFriends(service, BOB, 404);
+        await service.sendRequest(ALICE, 505);
+
+        const suggestions = await service.suggestFriends(ALICE);
+
+        assert.deepEqual(suggestions, [
+            { id: 404, name: "Dan Dee", username: "dan", avatarUrl: null, mutualFriends: 1 },
+            { id: CAROL, name: "Carol 100%_done", username: "carol", avatarUrl: null, mutualFriends: 0 }
+        ]);
+    });
+
+    it("orders people without mutual friends by their latest Echo, then newest", async () => {
+        const { service, users } = createHarness({ lastEchoAt: { [BOB]: 1, [CAROL]: 9 } });
+        users.set(404, { id: 404, name: "Dan Dee", username: "dan", email: "dan@example.com", password_hash: "x" });
+
+        assert.deepEqual((await service.suggestFriends(ALICE)).map((user) => user.username), ["carol", "bob", "dan"]);
+    });
+
+    it("has no suggestions when there is no one left to add", async () => {
+        const { service } = createHarness();
+        await makeFriends(service, ALICE, BOB);
+        await service.sendRequest(CAROL, ALICE);
+
+        assert.deepEqual(await service.suggestFriends(ALICE), []);
+    });
+});
+
 describe("profiles", () => {
     it("returns public fields, friend count, and status without private data", async () => {
         const { service } = createHarness();

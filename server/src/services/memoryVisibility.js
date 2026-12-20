@@ -68,7 +68,7 @@ export function getMemoryAccess(memory, {
 
 /**
  * The minimal preview of a locked memory: author, mood and time only.
- * No image, caption, song, location, or counts.
+ * No image, selfie, caption, song, location, or counts.
  */
 export function toLockedPreview(memory) {
     return {
@@ -85,9 +85,9 @@ export function toLockedPreview(memory) {
 }
 
 function toFullMemory(memory) {
-    // image_public_id is a storage detail the client never needs.
+    // The photos' public IDs are storage details the client never needs.
     // eslint-disable-next-line no-unused-vars
-    const { image_public_id, ...rest } = memory;
+    const { image_public_id, selfie_public_id, ...rest } = memory;
 
     return {
         ...rest,

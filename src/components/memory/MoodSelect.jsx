@@ -7,9 +7,11 @@ import { MOOD_COLORS, MOOD_GROUPS, MOODS } from "../../utils/moods";
  * moods as emoji with their names. It opens on the chosen mood's tab.
  * The tabs move with the left and right arrow keys (Home and End too),
  * and the moods are a radio group, so the arrow keys move between them.
- * `value` and `onChange` use the mood's ID.
+ * `value` and `onChange` use the mood's ID. `legend` names the group
+ * ("Mood"); `legendClassName` styles it, for example to hide it when a
+ * heading already says it.
  */
-function MoodSelect({ value, onChange }) {
+function MoodSelect({ value, onChange, legend = "Mood", legendClassName = "text-sm text-zinc-400" }) {
     const id = useId();
     const tabRefs = useRef([]);
 
@@ -37,7 +39,7 @@ function MoodSelect({ value, onChange }) {
 
     return (
         <fieldset>
-            <legend className="text-sm text-zinc-400">Mood</legend>
+            <legend className={legendClassName}>{legend}</legend>
 
             <div role="tablist" aria-label="Mood types" className="mt-2 flex gap-7 border-b border-white/10">
                 {MOOD_GROUPS.map((group, index) => {
@@ -67,7 +69,7 @@ function MoodSelect({ value, onChange }) {
                 id={panelId}
                 role="tabpanel"
                 aria-labelledby={tabId(groupId)}
-                className="mt-3 grid grid-cols-3 gap-y-1"
+                className="mt-3 grid grid-cols-3 gap-y-1 short:grid-cols-5 short:gap-y-0"
             >
                 {MOODS.filter((mood) => mood.group === groupId).map((mood) => {
                     const isChosen = mood.id === value;

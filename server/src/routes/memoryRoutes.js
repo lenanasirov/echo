@@ -2,7 +2,7 @@ import { Router } from "express";
 
 import * as defaultHandlers from "../controllers/memoryController.js";
 import { authenticate as defaultAuthenticate } from "../middleware/authMiddleware.js";
-import { uploadMemoryImage, uploadVibePhoto } from "../middleware/uploadMiddleware.js";
+import { uploadEchoPhotos, uploadMemoryImage, uploadVibePhoto } from "../middleware/uploadMiddleware.js";
 
 /**
  * The memory routes. `handlers` replaces any of the controller's handlers
@@ -31,7 +31,7 @@ export function createMemoryRouter({ handlers = {}, authenticate = defaultAuthen
     // which memories, and which parts of them, the viewer may see.
     router.get("/", authenticate, getMemories);
     router.get("/:memoryId", authenticate, getMemory);
-    router.post("/", authenticate, uploadMemoryImage, postMemory);
+    router.post("/", authenticate, uploadEchoPhotos, postMemory);
     router.patch("/:memoryId", authenticate, uploadMemoryImage, patchMemory);
     router.delete("/:memoryId", authenticate, removeMemory);
 

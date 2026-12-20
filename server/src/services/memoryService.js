@@ -46,6 +46,8 @@ const MEMORY_SELECT = `
         m.location,
         m.image_url,
         m.image_public_id,
+        m.selfie_url,
+        m.selfie_public_id,
         m.created_at,
         u.name AS user_name,
         u.username AS user_username,
@@ -356,7 +358,9 @@ export async function createMemory(memoryData) {
         caption,
         location,
         imageUrl,
-        imagePublicId
+        imagePublicId,
+        selfieUrl,
+        selfiePublicId
     } = memoryData;
 
     // A memory always belongs to the server's current cycle; any cycle
@@ -403,9 +407,11 @@ export async function createMemory(memoryData) {
                 caption,
                 location,
                 image_url,
-                image_public_id
+                image_public_id,
+                selfie_url,
+                selfie_public_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             `,
             [
                 userId,
@@ -419,7 +425,9 @@ export async function createMemory(memoryData) {
                 caption || null,
                 location || null,
                 imageUrl || null,
-                imagePublicId || null
+                imagePublicId || null,
+                selfieUrl || null,
+                selfiePublicId || null
             ]
         );
 
@@ -556,7 +564,8 @@ export async function deleteMemory({ memoryId, userId }) {
             id,
             user_id,
             cycle_id,
-            image_public_id
+            image_public_id,
+            selfie_public_id
         FROM memories
         WHERE id = ?
         `,
@@ -587,6 +596,7 @@ export async function deleteMemory({ memoryId, userId }) {
 
     return {
         imagePublicId: memoryRows[0].image_public_id,
+        selfiePublicId: memoryRows[0].selfie_public_id ?? null,
         vibePhotoPublicIds: vibePhotoRows.map((row) => row.photo_public_id)
     };
 }
