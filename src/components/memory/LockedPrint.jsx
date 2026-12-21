@@ -2,6 +2,7 @@ import { FiLock } from "react-icons/fi";
 
 import UserAvatar from "../friends/UserAvatar";
 import MoodSongStrip from "./MoodSongStrip";
+import PrintDetails from "./PrintDetails";
 import { getMoodColor } from "../../utils/moods";
 
 // The same width as a portrait print (see EchoPhoto).
@@ -14,7 +15,7 @@ const FALLBACK_COLOR = "#A855F7";
  * photo glowing in their mood's colour with the lock, and their mood on
  * the paper. The backend sends no photo, caption or song until then.
  */
-function LockedPrint({ memory, name, details, onCreate }) {
+function LockedPrint({ memory, name, place, time, onCreate }) {
     const color = getMoodColor(memory.mood) ?? FALLBACK_COLOR;
 
     return (
@@ -24,12 +25,8 @@ function LockedPrint({ memory, name, details, onCreate }) {
         >
             <header className="flex min-w-0 items-center gap-2 px-[3.5cqw] py-[min(2cqw,0.5rem)]">
                 <UserAvatar user={memory.user} size="xs" />
-                <h3 className="truncate text-sm font-semibold text-[#26263A]">{name}</h3>
-                {details && (
-                    <p className="ml-auto shrink-0 truncate pr-[0.2em] font-hand text-base font-semibold text-zinc-500">
-                        {details}
-                    </p>
-                )}
+                <h3 className="min-w-0 max-w-[55%] shrink-0 truncate text-sm font-semibold text-[#26263A]">{name}</h3>
+                <PrintDetails place={place} time={time} />
             </header>
 
             <div className="px-[3.5cqw]">

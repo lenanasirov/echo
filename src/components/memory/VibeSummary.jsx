@@ -3,14 +3,19 @@ import { useRef, useState } from "react";
 import UserAvatar from "../friends/UserAvatar";
 import VibesPanel from "./VibesPanel";
 import { useAuth } from "../../hooks/useAuth";
-import { describeVibeSummary, getVibe } from "../../utils/vibes";
+import { VIBES, describeVibeSummary, getVibe } from "../../utils/vibes";
+
+// Stand-ins for the faces on your own Echo before anyone reacts.
+const WAITING = VIBES.slice(0, 3);
 
 /**
  * The vibes line under an Echo: the newest 3 people's faces, overlapping,
  * each ringed in its vibe's colour and wearing its emoji, then "Ana, Ben
  * and 3 others". Screen readers hear "Mostly Dying, from Ana, Ben and 3
  * others". Opens the full list. Nothing on locked Echoes; without vibes,
- * nothing, or "No vibes yet" with `showEmpty` (on your own Echo).
+ * nothing, or with `showEmpty` (on your own Echo) the same line waiting:
+ * dashed circles where the faces go, each with a faint vibe, and
+ * "Waiting for vibes".
  */
 function VibeSummary({ memory, showEmpty = false, className = "" }) {
     const { user } = useAuth();
@@ -21,7 +26,20 @@ function VibeSummary({ memory, showEmpty = false, className = "" }) {
 
     if (!summary) {
         return showEmpty && memory && !memory.locked ? (
-            <p className={`py-1 text-sm text-zinc-500 ${className}`}>No vibes yet</p>
+            <p className={`flex min-w-0 items-center gap-2 py-1 text-sm text-zinc-400 paper:text-zinc-600 ${className}`}>
+                <span aria-hidden="true" className="flex shrink-0 items-center pr-1">
+                    {WAITING.map((vibe, index) => (
+                        <span
+                            key={vibe.id}
+                            className={`flex h-7 w-7 items-center justify-center rounded-full border-[1.5px] border-dashed border-white/25 bg-[#15151D] text-xs paper:border-zinc-400/70 paper:bg-[#F6F5F1] ${index > 0 ? "-ml-2" : ""}`}
+                            style={{ zIndex: WAITING.length - index }}
+                        >
+                            <span className="opacity-60 grayscale-[35%]">{vibe.emoji}</span>
+                        </span>
+                    ))}
+                </span>
+                <span className="truncate">Waiting for vibes</span>
+            </p>
         ) : null;
     }
 
