@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useDispatch } from "react-redux";
 import { Link } from "react-router-dom";
-import { FiCheck, FiClock, FiPlus, FiUserPlus } from "react-icons/fi";
+import { FiCheck, FiClock, FiMusic, FiPlus, FiUserPlus } from "react-icons/fi";
 
+import RecordDisc from "../recap/RecordDisc";
 import UserAvatar from "../friends/UserAvatar";
 import useImage from "../../hooks/useImage";
 import { useFriendSuggestions } from "../../hooks/useFriendSuggestions";
@@ -17,8 +18,8 @@ const FALLBACK_COLOR = "#A855F7";
 const CARD = "rounded-3xl border border-white/10 bg-[#15151D] p-5";
 const LABEL = "text-xs font-semibold uppercase tracking-[0.08em] text-zinc-400";
 
-// The user's Echo today as a small tilted print, or an empty dashed one
-// waiting for it.
+// The user's Echo today as a small tilted print, "today" written on its
+// strip like the Feed's prints, or an empty dashed one waiting for it.
 function MiniPrint({ memory }) {
     const { imageUrl } = useImage(memory?.image);
 
@@ -26,7 +27,7 @@ function MiniPrint({ memory }) {
         return (
             <Link
                 to="/create"
-                className="flex aspect-3/4 w-18 shrink-0 -rotate-3 items-center justify-center rounded-[3px] border-2 border-dashed border-white/25 text-xl text-white/60 transition hover:rotate-0 hover:border-purple-300 hover:text-white"
+                className="flex aspect-3/4 w-24 shrink-0 -rotate-3 items-center justify-center rounded-[4px] border-2 border-dashed border-white/25 text-2xl text-white/60 transition hover:rotate-0 hover:border-purple-300 hover:text-white"
                 aria-label="Create your Echo"
             >
                 <FiPlus aria-hidden="true" />
@@ -39,14 +40,17 @@ function MiniPrint({ memory }) {
     return (
         <Link
             to={`/memory/${memory.id}`}
-            className="relative block w-18 shrink-0 -rotate-3 rounded-[3px] bg-[#FFFFFD] p-1 pb-3 shadow-[0_8px_18px_rgba(0,0,0,0.45)] transition hover:rotate-0"
+            className="relative block w-24 shrink-0 -rotate-3 rounded-[4px] bg-linear-to-b from-[#FFFFFD] to-[#F1EFEA] p-1.5 pb-0 shadow-[0_12px_24px_rgba(0,0,0,0.5)] transition hover:rotate-0"
             aria-label="Open your Echo"
         >
             <span className="block aspect-3/4 overflow-hidden rounded-[2px] bg-zinc-800">
                 {imageUrl && <img src={imageUrl} alt="" className="h-full w-full object-cover" />}
             </span>
+            <span aria-hidden="true" className="flex h-6 items-center justify-center font-hand text-sm font-semibold text-[#26263A]">
+                today
+            </span>
             {mood.emoji && (
-                <span className="absolute -bottom-2 -right-2 flex h-7 w-7 items-center justify-center rounded-full bg-[#15151D] text-sm shadow-md" aria-hidden="true">
+                <span className="absolute -bottom-2.5 -right-2.5 flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#15151D] bg-[#1B1B24] text-base shadow-md" aria-hidden="true">
                     {mood.emoji}
                 </span>
             )}
@@ -54,27 +58,65 @@ function MiniPrint({ memory }) {
     );
 }
 
-// The streak as a big number and a bar of the week's seven days.
+// The song as its cover, a record sliding out from behind it, then its
+// name: a long title wraps to two lines, and hovering shows it all.
+function SongRecord({ song }) {
+    return (
+        <div className="mt-3 flex min-w-0 items-center gap-2.5" title={song.artist ? `${song.title} · ${song.artist}` : song.title}>
+            <span className="relative h-11 w-14 shrink-0">
+                <span className="absolute right-0 top-1/2 h-10 w-10 -translate-y-1/2">
+                    <RecordDisc />
+                </span>
+                {song.albumArtUrl ? (
+                    <img
+                        src={song.albumArtUrl}
+                        alt=""
+                        className="absolute left-0 top-0 h-11 w-11 rounded-md object-cover shadow-lg shadow-black/50"
+                    />
+                ) : (
+                    <span className="absolute left-0 top-0 flex h-11 w-11 items-center justify-center rounded-md bg-zinc-800 text-zinc-400 shadow-lg shadow-black/50">
+                        <FiMusic aria-hidden="true" />
+                    </span>
+                )}
+            </span>
+            <span className="min-w-0 leading-tight">
+                <span className="line-clamp-2 text-sm font-medium break-words text-zinc-100">{song.title}</span>
+                {song.artist && <span className="mt-0.5 block truncate text-xs text-zinc-500">{song.artist}</span>}
+            </span>
+        </div>
+    );
+}
+
+// The streak in one line under the card: the number, and the week as
+// seven dots, today's ringed while it's still open; the hint below.
 function Streak({ streak, posted }) {
     const filled = Math.min(streak, WEEK);
+    const todaySpot = !posted && streak < WEEK ? streak : -1;
 
     return (
-        <div className="mt-5 border-t border-white/10 pt-4">
-            <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-bold text-white">
-                    <span aria-hidden="true">🔥 </span>{streak}
-                </span>
-                <span className="text-sm text-zinc-300">day streak</span>
+        <div className="mt-6 border-t border-white/10 pt-4">
+            <div className="flex items-center justify-between gap-3">
+                <p className="flex items-baseline gap-1.5">
+                    <span aria-hidden="true">🔥</span>
+                    <span className="bg-linear-to-r from-amber-300 to-orange-400 bg-clip-text text-xl font-bold text-transparent">{streak}</span>
+                    <span className="text-sm text-amber-200/80">day streak</span>
+                </p>
+                <ol className="flex gap-1.5" aria-hidden="true">
+                    {Array.from({ length: WEEK }, (_, index) => (
+                        <li
+                            key={index}
+                            className={`h-2.5 w-2.5 rounded-full ${
+                                index < filled
+                                    ? "bg-linear-to-br from-amber-300 to-orange-500 shadow-[0_0_8px_rgba(251,146,60,0.55)]"
+                                    : index === todaySpot
+                                        ? "ring-1 ring-inset ring-amber-300/70"
+                                        : "bg-white/10"
+                            }`}
+                        />
+                    ))}
+                </ol>
             </div>
-            <div className="mt-3 grid grid-cols-7 gap-1.5" aria-hidden="true">
-                {Array.from({ length: WEEK }, (_, index) => (
-                    <span
-                        key={index}
-                        className={`h-1.5 rounded-full ${index < filled ? "bg-linear-to-r from-amber-400 to-orange-500" : "bg-white/10"}`}
-                    />
-                ))}
-            </div>
-            <p className="mt-2 text-xs text-zinc-400">{getStreakHint(streak, posted)}</p>
+            <p className="mt-1.5 text-xs text-zinc-500">{getStreakHint(streak, posted)}</p>
         </div>
     );
 }
@@ -88,33 +130,38 @@ function TodayCard({ user, posted, ownMemory }) {
     return (
         <section
             className={`${CARD} relative overflow-hidden`}
-            style={{ backgroundImage: `radial-gradient(120% 90% at 0% 0%, ${color}${posted ? "33" : "26"}, transparent 65%), radial-gradient(90% 80% at 100% 100%, #EC48991a, transparent 70%)` }}
+            style={{ backgroundImage: `radial-gradient(110% 80% at 15% 30%, ${color}${posted ? "38" : "22"}, transparent 70%), radial-gradient(90% 80% at 100% 100%, #EC48991a, transparent 70%)` }}
             aria-labelledby="today-title"
         >
-            <h2 id="today-title" className={LABEL}>Today</h2>
+            <div className="flex items-center justify-between gap-3">
+                <h2 id="today-title" className={LABEL}>Today</h2>
+                {posted ? (
+                    <span className="flex items-center gap-1 text-xs font-medium text-emerald-300">
+                        <FiCheck aria-hidden="true" strokeWidth={3} />
+                        Posted
+                    </span>
+                ) : (
+                    <span className="text-xs text-zinc-500">Not posted yet</span>
+                )}
+            </div>
 
-            <div className="mt-4 flex items-center gap-4">
+            <div className="mt-5 flex items-center gap-5 pl-1">
                 <MiniPrint memory={posted ? ownMemory : null} />
 
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                     {posted ? (
                         <>
-                            <p className="flex items-center gap-2 font-semibold text-white">
-                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-400/20 text-xs text-emerald-300">
-                                    <FiCheck aria-hidden="true" />
-                                </span>
-                                You posted today
-                            </p>
-                            {mood.name && (
-                                <p className="mt-1.5 truncate text-sm font-medium" style={{ color }}>
-                                    Feeling {mood.name.toLowerCase()}
-                                </p>
+                            {mood.name ? (
+                                <>
+                                    <p className="text-xs text-zinc-400">Feeling</p>
+                                    <p className="truncate text-2xl font-semibold leading-tight" style={{ color }}>
+                                        {mood.name}
+                                    </p>
+                                </>
+                            ) : (
+                                <p className="font-semibold text-white">Your Echo is in</p>
                             )}
-                            {song && (
-                                <p className="truncate text-sm text-zinc-400">
-                                    <span aria-hidden="true">♪ </span>{song.title}
-                                </p>
-                            )}
+                            {song && <SongRecord song={song} />}
                         </>
                     ) : (
                         <>
@@ -130,7 +177,7 @@ function TodayCard({ user, posted, ownMemory }) {
             {!posted && (
                 <Link
                     to="/create"
-                    className="mt-4 flex items-center justify-center gap-2 rounded-full bg-linear-to-r from-purple-500 to-pink-500 px-5 py-2.5 text-sm font-medium text-white transition hover:scale-[1.02] focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 focus:ring-offset-[#15151D]"
+                    className="mt-5 flex items-center justify-center gap-2 rounded-full bg-linear-to-r from-purple-500 to-pink-500 px-5 py-2.5 text-sm font-medium text-white transition hover:scale-[1.02] focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 focus:ring-offset-[#15151D]"
                 >
                     <FiPlus aria-hidden="true" />
                     Create your Echo
