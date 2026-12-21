@@ -70,7 +70,7 @@ function Feed() {
                 className="
                     mx-auto
                     max-w-3xl
-                    lg:max-w-[54.5rem]
+                    lg:max-w-[58.5rem]
                 "
             >
 
@@ -280,7 +280,7 @@ function Feed() {
                     )}
                     </div>
 
-                    <aside className="sticky top-6 mt-12 hidden w-80 shrink-0 lg:block" aria-label="Today">
+                    <aside className="sticky top-6 mt-12 hidden w-96 shrink-0 lg:block" aria-label="Today">
                         <TodayPanel
                             user={user}
                             posted={posted}

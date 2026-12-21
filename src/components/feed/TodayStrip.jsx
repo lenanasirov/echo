@@ -64,7 +64,9 @@ function TodayStrip({ user, posted, friends, memories }) {
                 <p className="text-xs text-zinc-400">
                     {streak > 0 && (
                         <>
-                            <span aria-hidden="true">🔥 </span>{streak} day streak
+                            <span className="text-amber-300/80">
+                                <span aria-hidden="true">🔥 </span><span className="font-semibold text-amber-300">{streak}</span> day streak
+                            </span>
                             <span aria-hidden="true" className="text-zinc-600"> · </span>
                         </>
                     )}
