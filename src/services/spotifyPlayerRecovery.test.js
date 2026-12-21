@@ -111,6 +111,30 @@ test('does not report the harmless "no list was loaded" playback error', async (
   service.disconnectSpotifyPlayer();
 });
 
+test('a start replaced by a disconnect ends as a cancellation, not a failure', async () => {
+  service.disconnectSpotifyPlayer();
+  let finishConnect;
+  class FakePlayer {
+    constructor() { this.listeners = {}; }
+    addListener(name, listener) { this.listeners[name] = listener; }
+    connect() { return new Promise((resolve) => { finishConnect = resolve; }); }
+    disconnect() {}
+  }
+  globalThis.window = { Spotify: { Player: FakePlayer } };
+
+  const start = service.initializeSpotifyPlayer();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  service.disconnectSpotifyPlayer();
+  finishConnect(true);
+
+  const error = await start.then(() => null, (caught) => caught);
+  assert.ok(error, 'the old start should not resolve');
+  assert.equal(service.isSpotifyCancellation(error), true);
+  assert.equal(service.isSpotifyCancellation(new Error('Could not connect to the Spotify player.')), false);
+  assert.equal(service.isSpotifyCancellation(undefined), false);
+  service.disconnectSpotifyPlayer();
+});
+
 process.on('exit', () => {
   console.info = priorConsoleInfo;
   console.warn = priorConsoleWarn;

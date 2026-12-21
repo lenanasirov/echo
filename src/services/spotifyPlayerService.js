@@ -181,6 +181,19 @@ const loadSpotifySDK = () => {
 const isCurrentPlayer = (candidate, generation) =>
     player === candidate && lifecycleGeneration === generation;
 
+// A start replaced by a newer one (after a disconnect, or while the
+// player is rebuilt) ends with this. It isn't a failure: whatever
+// cancelled it starts the next player, so callers shouldn't report it.
+const CANCELLED = "spotify_player_cancelled";
+
+const cancelledError = () => {
+    const error = new Error("Spotify player initialization was cancelled.");
+    error.code = CANCELLED;
+    return error;
+};
+
+export const isSpotifyCancellation = (error) => error?.code === CANCELLED;
+
 export const initializeSpotifyPlayer = async (callbacks = {}) => {
     activeCallbacks = callbacks;
 
@@ -212,7 +225,7 @@ export const initializeSpotifyPlayer = async (callbacks = {}) => {
         // Cleanup may have happened while the SDK was loading.
         if (generation !== lifecycleGeneration) {
             warnSpotify("Initialization cancelled before player creation.");
-            throw new Error("Spotify player initialization was cancelled.");
+            throw cancelledError();
         }
 
         logSpotify("Creating Spotify Web Playback SDK player.");
@@ -352,7 +365,7 @@ export const initializeSpotifyPlayer = async (callbacks = {}) => {
             warnSpotify("Player became stale during connection; disconnecting.");
             newPlayer.disconnect();
 
-            throw new Error("Spotify player initialization was cancelled.");
+            throw cancelledError();
         }
 
         if (!connected) {
