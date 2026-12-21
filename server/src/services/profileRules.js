@@ -251,6 +251,14 @@ export function toUserUpdates(body = {}) {
         columns.favorite_genres = normalizeFavoriteGenres(body.favoriteGenres);
     }
 
+    if (has(body, "shareLocation")) {
+        if (typeof body.shareLocation !== "boolean") {
+            throw createStatusError("Location sharing is on or off.", 400, "invalid_share_location");
+        }
+
+        columns.share_location = body.shareLocation;
+    }
+
     return {
         updates: Object.keys(columns).map((column) => `${column} = ?`),
         values: Object.values(columns)
@@ -331,7 +339,9 @@ export function withProfileDetails(row) {
         avatar_original_url: row.avatar_original_url ?? null,
         avatar_crop: row.avatar_original_url ? parseAvatarCrop(row.avatar_crop) : null,
         profile_song: presentProfileSong(row),
-        favorite_genres: parseFavoriteGenres(row.favorite_genres)
+        favorite_genres: parseFavoriteGenres(row.favorite_genres),
+        // The user's own setting, only on their own account
+        ...(has(row, "share_location") ? { share_location: Boolean(row.share_location) } : {})
     };
 }
 
@@ -346,5 +356,6 @@ export const PROFILE_COLUMNS = `
     profile_song_title,
     profile_song_artist,
     profile_song_album_art_url,
-    favorite_genres
+    favorite_genres,
+    share_location
 `;

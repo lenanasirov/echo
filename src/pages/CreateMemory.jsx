@@ -5,6 +5,8 @@ import { FiChevronLeft } from "react-icons/fi";
 
 import { createMemory } from "../store/slices/memoriesSlice";
 import { useAuth } from "../hooks/useAuth";
+import useLocationSharing from "../hooks/useLocationSharing";
+import useEchoLocation from "../hooks/useEchoLocation";
 import useSpotifyPlayer from "../components/spotify/useSpotifyPlayer";
 import { createClientRequestId } from "../utils/clientRequestId";
 import { getMood, getMoodColor } from "../utils/moods";
@@ -17,11 +19,11 @@ import MoodSongStrip from "../components/memory/MoodSongStrip";
 import EchoPhoto from "../components/memory/EchoPhoto";
 import UserAvatar from "../components/friends/UserAvatar";
 import ScaleToFit from "../components/create/ScaleToFit";
+import EchoPlace from "../components/create/EchoPlace";
 import { CAPTION_MAX } from "../utils/printCaption";
 
 const STEPS = ["photo", "mood", "song", "caption"];
 // Where Echoes are posted from, until places can be chosen.
-const LOCATION = "Ashdod, Israel";
 
 // The draft lives in this tab's session storage (see echoDraft.js).
 const draftStorage = () => window.sessionStorage;
@@ -57,6 +59,13 @@ function CreateMemory() {
     const navigate = useNavigate();
     const location = useLocation();
     const { user, applyStreak } = useAuth();
+
+    // Where it's posted from, looked up as the page opens when the user
+    // shares their location; it can be left out of this Echo.
+    const locationSharing = useLocationSharing();
+    const echoLocation = useEchoLocation(locationSharing.isOn);
+    const [isPlaceLeftOut, setIsPlaceLeftOut] = useState(false);
+    const place = !isPlaceLeftOut && echoLocation.status === "found" ? echoLocation.place : null;
     const { cycle } = useSelector((state) => state.echoCycle);
     const { pause } = useSpotifyPlayer();
 
@@ -172,7 +181,7 @@ function CreateMemory() {
                 song,
                 mood,
                 caption: caption.trim(),
-                location: LOCATION,
+                location: place,
                 createdAt: new Date().toISOString(),
                 vibeCount: 0,
                 viewerVibe: null,
@@ -300,38 +309,43 @@ function CreateMemory() {
                 )}
 
                 {step === "caption" && (
-                    <div className="mt-2 md:grid md:grid-cols-[auto_minmax(0,1fr)] md:items-start md:gap-x-10">
-                        <div className="md:col-start-2 md:row-start-1">
-                            <StepHeading headingRef={headingRef} hint="Optional">Caption this moment</StepHeading>
+                    <div className="mt-2 md:grid md:grid-cols-[auto_minmax(0,22rem)] md:grid-rows-[1fr_auto_auto_1fr] md:items-start md:justify-center md:gap-x-12">
+                        {/* On a computer: the print, with the caption beside it,
+                            centred on it, like the camera step. */}
+                        <div className="md:col-start-2 md:row-start-2">
+                            <StepHeading headingRef={headingRef}>Caption this moment</StepHeading>
                         </div>
 
-                        <div className="md:col-start-2">
+                        <div className="md:col-start-2 md:row-start-3">
                             {/* The caption: on a phone above the preview, on a computer
-                                beside it. It shows on the print as it's typed. */}
-                            <div className="mt-5 rounded-2xl border border-white/10 bg-[#15151D] transition focus-within:border-purple-500">
-                                <div className="flex items-baseline justify-between gap-3 px-4 pt-3">
-                                    <label htmlFor="echo-caption" className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">
-                                        Caption
-                                    </label>
-                                    <span className={`text-xs tabular-nums ${caption.length >= CAPTION_MAX ? "text-amber-300" : "text-zinc-500"}`}>
-                                        {caption.length}/{CAPTION_MAX}
-                                    </span>
-                                </div>
+                                beside it. It shows on the print as it's typed, so
+                                it needs no explaining; the count shows once typing. */}
+                            <div className="mt-5 flex items-center gap-3 rounded-2xl border border-white/10 bg-[#15151D] pr-4 transition focus-within:border-purple-500">
+                                <label htmlFor="echo-caption" className="sr-only">Caption (optional)</label>
                                 <input
                                     id="echo-caption"
                                     type="text"
                                     value={caption}
                                     onChange={(event) => setCaption(event.target.value)}
-                                    placeholder="What makes this moment special?"
+                                    placeholder="Add a caption (optional)"
                                     maxLength={CAPTION_MAX}
                                     autoComplete="off"
-                                    aria-describedby="echo-caption-hint"
-                                    className="w-full bg-transparent px-4 pb-3.5 pt-1.5 text-base sm:text-[15px] text-white outline-none placeholder:text-zinc-500"
+                                    className="h-13 min-w-0 flex-1 bg-transparent pl-4 text-base sm:text-[15px] text-white outline-none placeholder:text-zinc-500"
                                 />
+                                {caption && (
+                                    <span className={`shrink-0 text-xs tabular-nums ${caption.length >= CAPTION_MAX ? "text-amber-300" : "text-zinc-500"}`}>
+                                        <span className="sr-only">Characters: </span>
+                                        {caption.length}/{CAPTION_MAX}
+                                    </span>
+                                )}
                             </div>
-                            <p id="echo-caption-hint" className="mt-2 px-1 text-sm text-zinc-500">
-                                Shows on the bottom of your photo, up to 40 characters.
-                            </p>
+
+                            <EchoPlace
+                                sharing={locationSharing}
+                                echoLocation={echoLocation}
+                                isLeftOut={isPlaceLeftOut}
+                                onLeaveOut={setIsPlaceLeftOut}
+                            />
 
                             {error && (
                                 <p role="alert" className="mt-4 text-sm text-red-400">{error}</p>
@@ -346,7 +360,7 @@ function CreateMemory() {
                             shown at phone size beside the caption, scaled
                             down if the window is too short for it. */}
                         <ScaleToFit
-                            className="mt-5 md:col-start-1 md:row-span-3 md:row-start-1 md:mt-0 md:max-h-[calc(100dvh-10.5rem)]"
+                            className="mt-5 md:col-start-1 md:row-span-4 md:row-start-1 md:mt-0 md:max-h-[calc(100dvh-10.5rem)]"
                             innerClassName="md:w-80"
                         >
                             <EchoPhoto
@@ -359,7 +373,7 @@ function CreateMemory() {
                                         <UserAvatar user={user} size="xs" />
                                         <span className="truncate text-sm font-semibold text-[#26263A]">{user?.name}</span>
                                         <span className="ml-auto shrink-0 truncate pr-[0.2em] font-hand text-base font-semibold text-zinc-500">
-                                            {LOCATION} · now
+                                            {place ? `${place} · now` : "now"}
                                         </span>
                                     </div>
                                 }

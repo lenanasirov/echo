@@ -33,6 +33,9 @@ CREATE TABLE users (
     profile_song_album_art_url VARCHAR(500) NULL,
     favorite_genres VARCHAR(255) NULL,
 
+    -- Whether new Echoes get the place from the phone's location (013).
+    share_location BOOLEAN NOT NULL DEFAULT FALSE,
+
     -- The vibe a one-tap reaction gives next (issue #55).
     last_vibe VARCHAR(32) NULL,
 
