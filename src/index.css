@@ -69,6 +69,34 @@ body {
 }
 
 
+/* A thin, quiet scrollbar for small panels (the notifications). Chrome
+   ignores the ::-webkit-scrollbar rules below (and draws arrow buttons)
+   once scrollbar-width or scrollbar-color is set, so those go only to
+   browsers without them, like Firefox. */
+@supports not selector(::-webkit-scrollbar) {
+  .quiet-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  }
+}
+
+.quiet-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.quiet-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.quiet-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}
+
+.quiet-scrollbar::-webkit-scrollbar-button {
+  display: none;
+}
+
 /* Echo scrollbar */
 .echo-scrollbar {
   scrollbar-width: thin;

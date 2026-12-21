@@ -99,7 +99,9 @@ export function presentNotification(row) {
                 id: Number(row.memory_id),
                 songTitle: row.memory_song_title ?? null,
                 songArtist: row.memory_song_artist ?? null,
-                albumArtUrl: row.memory_album_art_url ?? null
+                albumArtUrl: row.memory_album_art_url ?? null,
+                // The recipient's own photo, to show the Echo at a glance
+                imageUrl: row.memory_image_url ?? null
             },
         comment: row.comment_id == null
             ? null

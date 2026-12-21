@@ -11,6 +11,8 @@ import {
     getAcceptOutcome,
     getCommentAnchor,
     getNewestId,
+    getNotificationBadge,
+    groupByDay,
     isHighlighted,
     parseCommentHash,
     shouldRefresh
@@ -50,7 +52,7 @@ describe("describeNotification", () => {
 
     it("names the vibe, shows the song and opens the memory", () => {
         const result = describeNotification({ type: "memory_like", actor, memory, vibe: "dying" });
-        assert.equal(result.text, "Dana reacted 😂 to your Echo");
+        assert.equal(result.text, "Dana vibed 😂 on your Echo");
         assert.equal(result.detail, "Holocene · Bon Iver");
         assert.equal(result.href, "/memory/7");
     });
@@ -76,15 +78,15 @@ describe("describeNotification", () => {
     it("names both people when two liked, and counts the rest beyond two", () => {
         assert.equal(
             describeNotification({ type: "memory_like", actor, memory, othersCount: 1, secondActor: eli }).text,
-            "Dana and Eli vibed with your Echo"
+            "Dana and Eli vibed on your Echo"
         );
         assert.equal(
             describeNotification({ type: "memory_like", actor, memory, othersCount: 2, secondActor: eli }).text,
-            "Dana, Eli and 1 other vibed with your Echo"
+            "Dana, Eli and 1 other vibed on your Echo"
         );
         assert.equal(
             describeNotification({ type: "memory_like", actor, memory, othersCount: 4, secondActor: eli }).text,
-            "Dana, Eli and 3 others vibed with your Echo"
+            "Dana, Eli and 3 others vibed on your Echo"
         );
     });
 
@@ -121,17 +123,47 @@ describe("describeNotification", () => {
     it("names the actor by username, then Someone", () => {
         assert.equal(
             describeNotification({ type: "memory_like", actor: { name: " ", username: "dana.k" }, memory }).text,
-            "dana.k reacted to your Echo"
+            "dana.k vibed on your Echo"
         );
         assert.equal(
             describeNotification({ type: "memory_like", actor: null, memory: null }).text,
-            "Someone reacted to your Echo"
+            "Someone vibed on your Echo"
         );
         assert.equal(
             describeNotification({ type: "memory_like", actor, memory, vibe: "gone" }).text,
-            "Dana reacted to your Echo"
+            "Dana vibed on your Echo"
         );
         assert.equal(describeNotification({ type: "memory_like", actor, memory: null }).href, "/feed");
+    });
+});
+
+describe("getNotificationBadge", () => {
+    it("shows the vibe given, or a mark for each kind", () => {
+        assert.equal(getNotificationBadge({ type: "memory_like", vibe: "dying" }), "😂");
+        assert.equal(getNotificationBadge({ type: "memory_like", vibe: "gone" }), "💜");
+        assert.equal(getNotificationBadge({ type: "memory_comment" }), "💬");
+        assert.equal(getNotificationBadge({ type: "friends_posted" }), "📷");
+        assert.equal(getNotificationBadge({ type: "friend_request" }), "👋");
+        assert.equal(getNotificationBadge({ type: "friend_accepted" }), "🤝");
+        assert.equal(getNotificationBadge({ type: "something_new" }), null);
+    });
+});
+
+describe("groupByDay", () => {
+    const now = new Date(2026, 11, 21, 15, 0);
+    const at = (day, hour) => ({ id: `${day}-${hour}`, createdAt: new Date(2026, 11, day, hour).toISOString() });
+
+    it("puts each in Today, Yesterday or Earlier, by the local day", () => {
+        const sections = groupByDay([at(21, 14), at(21, 0), at(20, 23), at(20, 1), at(19, 22), at(3, 9)], now);
+        assert.deepEqual(
+            sections.map((section) => [section.label, section.notifications.map((n) => n.id)]),
+            [["Today", ["21-14", "21-0"]], ["Yesterday", ["20-23", "20-1"]], ["Earlier", ["19-22", "3-9"]]]
+        );
+    });
+
+    it("leaves out empty sections, and puts a bad date under Earlier", () => {
+        assert.deepEqual(groupByDay([at(19, 1), { id: "x", createdAt: "nope" }], now).map((s) => s.key), ["earlier"]);
+        assert.deepEqual(groupByDay([], now), []);
     });
 });
 

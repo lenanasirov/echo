@@ -82,6 +82,7 @@ describe("presentNotification", () => {
         memory_song_title: "Song",
         memory_song_artist: "Artist",
         memory_album_art_url: "art.jpg",
+        memory_image_url: "photo.jpg",
         comment_id: 9,
         comment_content: "Nice!",
         cycle_id: null
@@ -94,7 +95,7 @@ describe("presentNotification", () => {
             createdAt: base.created_at,
             read: false,
             actor: { id: 202, name: "Bob Brown", username: "bob", avatarUrl: null },
-            memory: { id: 5, songTitle: "Song", songArtist: "Artist", albumArtUrl: "art.jpg" },
+            memory: { id: 5, songTitle: "Song", songArtist: "Artist", albumArtUrl: "art.jpg", imageUrl: "photo.jpg" },
             comment: { id: 9, excerpt: "Nice!" },
             cycleId: null,
             vibe: null,

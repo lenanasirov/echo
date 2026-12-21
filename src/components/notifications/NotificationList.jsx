@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useDispatch, useSelector, useStore } from "react-redux";
 import { Link } from "react-router-dom";
-import { FiBell, FiCheck } from "react-icons/fi";
+import { FiBell, FiCamera, FiCheck } from "react-icons/fi";
 
 import UserAvatar from "../friends/UserAvatar";
 import formatRelativeTime from "../../utils/formatRelativeTime";
@@ -11,6 +11,8 @@ import {
     describeNotification,
     getAcceptOutcome,
     getNewestId,
+    getNotificationBadge,
+    groupByDay,
     isHighlighted
 } from "../../utils/notifications";
 import {
@@ -94,9 +96,54 @@ function AcceptRequestButton({ actor }) {
     );
 }
 
+// What the notification is about, on the right: your Echo as a tiny
+// print (its song cover if the photo is missing), or for a friend's new
+// Echo a blank print, since theirs may still be locked.
+function Thumbnail({ notification }) {
+    const memory = notification.memory;
+    const print = "block w-9 shrink-0 rotate-3 rounded-[3px] bg-[#F6F5F1] p-[3px] pb-2 shadow-md shadow-black/40";
+
+    if (memory?.imageUrl) {
+        return (
+            <span aria-hidden="true" className={print}>
+                <img src={memory.imageUrl} alt="" className="aspect-3/4 w-full rounded-[2px] object-cover" />
+            </span>
+        );
+    }
+
+    if (memory?.albumArtUrl) {
+        return <img src={memory.albumArtUrl} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />;
+    }
+
+    if (notification.type === "friends_posted") {
+        return (
+            <span aria-hidden="true" className={print}>
+                <span className="flex aspect-3/4 w-full items-center justify-center rounded-[2px] bg-zinc-300 text-xs text-zinc-500">
+                    <FiCamera />
+                </span>
+            </span>
+        );
+    }
+
+    return null;
+}
+
 function NotificationRow({ notification, highlighted, onNavigate }) {
     const { people, action, text, detail, href, profileHref } = describeNotification(notification);
-    const albumArt = notification.memory?.albumArtUrl;
+    const badge = getNotificationBadge(notification);
+    const avatar = (
+        <span className="relative block">
+            <UserAvatar user={notification.actor} size="sm" />
+            {badge && (
+                <span
+                    aria-hidden="true"
+                    className="absolute -bottom-1 -right-1.5 flex h-[1.375rem] w-[1.375rem] items-center justify-center rounded-full bg-[#1F1F2A] text-[13px] leading-none shadow-[0_0_0_2px_var(--surface,#15151D)]"
+                >
+                    {badge}
+                </span>
+            )}
+        </span>
+    );
 
     // The whole row opens the notification; the name and avatar sit
     // above that link and open the person's profile.
@@ -108,31 +155,40 @@ function NotificationRow({ notification, highlighted, onNavigate }) {
                 items-center
                 gap-3
                 rounded-2xl
-                px-3
                 py-3
+                pl-4
+                pr-3
                 transition
                 hover:bg-white/5
                 has-[.notification-link:focus-visible]:outline-2
                 has-[.notification-link:focus-visible]:outline-purple-400
-                ${highlighted ? "bg-purple-500/10" : ""}
+                ${highlighted ? "bg-purple-500/[0.08]" : ""}
             `}
         >
+            {/* New ones: a dot at the left edge */}
+            {highlighted && (
+                <>
+                    <span aria-hidden="true" className="absolute left-1 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full bg-pink-500 shadow-[0_0_8px_rgba(236,72,153,0.7)]" />
+                    <span className="sr-only">New: </span>
+                </>
+            )}
+
             {profileHref ? (
                 <Link
                     to={profileHref}
                     onClick={onNavigate}
                     tabIndex={-1}
                     aria-hidden="true"
-                    className="relative z-10 rounded-full"
+                    className="relative z-10 shrink-0 rounded-full"
                 >
-                    <UserAvatar user={notification.actor} size="sm" />
+                    {avatar}
                 </Link>
             ) : (
-                <UserAvatar user={notification.actor} size="sm" />
+                <span className="shrink-0">{avatar}</span>
             )}
 
             <span className="min-w-0 flex-1">
-                <span className="block text-sm text-zinc-300 text-pretty">
+                <span className={`block text-sm text-pretty ${highlighted ? "text-zinc-200" : "text-zinc-400"}`}>
                     {people.map((part, index) =>
                         part.type === "text" ? (
                             <span key={index}>{part.text}</span>
@@ -165,29 +221,14 @@ function NotificationRow({ notification, highlighted, onNavigate }) {
                         {detail}
                     </span>
                 )}
-                <span className="mt-1 flex items-center gap-2 text-xs text-zinc-500">
+                <span className={`mt-1 block text-xs ${highlighted ? "text-pink-300/80" : "text-zinc-500"}`}>
                     <time dateTime={notification.createdAt}>
                         {formatRelativeTime(notification.createdAt)}
                     </time>
-                    {highlighted && (
-                        <>
-                            <span
-                                aria-hidden="true"
-                                className="h-1.5 w-1.5 rounded-full bg-pink-500"
-                            />
-                            <span className="sr-only">New</span>
-                        </>
-                    )}
                 </span>
             </span>
 
-            {albumArt && (
-                <img
-                    src={albumArt}
-                    alt=""
-                    className="h-10 w-10 shrink-0 rounded-lg object-cover"
-                />
-            )}
+            <Thumbnail notification={notification} />
 
             {notification.type === "friend_request" && notification.actor?.id && (
                 <AcceptRequestButton actor={notification.actor} />
@@ -332,18 +373,31 @@ function NotificationList({ onNavigate }) {
         );
     }
 
+    // Each row's place in the whole list, for which were new on opening
+    const positions = new Map(notifications.map((notification, index) => [notification.id, index]));
+
     return (
         <div>
-            <ul className="space-y-1">
-                {notifications.map((notification, index) => (
-                    <NotificationRow
-                        key={notification.id}
-                        notification={notification}
-                        highlighted={isHighlighted(notification, index, unreadAtOpen)}
-                        onNavigate={onNavigate}
-                    />
-                ))}
-            </ul>
+            {groupByDay(notifications).map((section) => (
+                <section key={section.key} aria-labelledby={`notifications-${section.key}`} className="mt-2 first:mt-0">
+                    <h3
+                        id={`notifications-${section.key}`}
+                        className="px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-[0.08em] text-zinc-500"
+                    >
+                        {section.label}
+                    </h3>
+                    <ul className="space-y-1">
+                        {section.notifications.map((notification) => (
+                            <NotificationRow
+                                key={notification.id}
+                                notification={notification}
+                                highlighted={isHighlighted(notification, positions.get(notification.id), unreadAtOpen)}
+                                onNavigate={onNavigate}
+                            />
+                        ))}
+                    </ul>
+                </section>
+            ))}
 
             {nextBefore !== null && (
                 <div className="mt-3 flex flex-col items-center gap-3 pb-2">

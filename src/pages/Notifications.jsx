@@ -10,7 +10,7 @@ function Notifications() {
                 </p>
 
                 {/* A framed box from sm up; on phones the list uses the full width. */}
-                <div className="mt-3 sm:mt-8 sm:rounded-3xl sm:border sm:border-white/10 sm:bg-white/2 sm:p-2">
+                <div className="mt-3 [--surface:#0B0B10] sm:mt-8 sm:rounded-3xl sm:border sm:border-white/10 sm:bg-white/2 sm:p-2 sm:[--surface:#0F0F14]">
                     <NotificationList />
                 </div>
             </div>

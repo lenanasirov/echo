@@ -160,6 +160,7 @@ export function createNotificationRepository({ query }) {
                     m.song_title AS memory_song_title,
                     m.song_artist AS memory_song_artist,
                     m.song_album_art_url AS memory_album_art_url,
+                    m.image_url AS memory_image_url,
                     c.content AS comment_content,
                     -- The vibe the newest person gave, for "reacted 😂 Dying".
                     v.vibe AS actor_vibe,

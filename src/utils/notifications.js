@@ -100,11 +100,10 @@ function describeAction(notification) {
             const vibe = getVibe(notification.vibe);
 
             return {
-                action: notification.othersCount > 0
-                    ? "vibed with your Echo"
-                    : vibe
-                        ? `reacted ${vibe.emoji} to your Echo`
-                        : "reacted to your Echo",
+                // One word for vibes, the same for one person or several
+                action: notification.othersCount > 0 || !vibe
+                    ? "vibed on your Echo"
+                    : `vibed ${vibe.emoji} on your Echo`,
                 detail: songLine(memory),
                 href: memoryHref(memory)
             };
@@ -157,6 +156,50 @@ export function describeNotification(notification) {
         href,
         profileHref: profileHref(notification?.actor)
     };
+}
+
+// The small mark on the avatar's corner, saying at a glance what
+// happened: the vibe given (the newest person's), or one per kind.
+const BADGES = {
+    friend_request: "👋",
+    friend_accepted: "🤝",
+    memory_comment: "💬",
+    friends_posted: "📷"
+};
+
+export function getNotificationBadge(notification) {
+    if (notification?.type === "memory_like") {
+        return getVibe(notification.vibe)?.emoji ?? "💜";
+    }
+
+    return BADGES[notification?.type] ?? null;
+}
+
+function dayStart(date) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+}
+
+/**
+ * The list in sections by when each came, newest first: Today,
+ * Yesterday and Earlier, in the user's own time zone. Empty sections are
+ * left out. Each is { key, label, notifications }.
+ */
+export function groupByDay(notifications, now = new Date()) {
+    const today = dayStart(now);
+    const yesterday = dayStart(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+    const sections = [
+        { key: "today", label: "Today", notifications: [] },
+        { key: "yesterday", label: "Yesterday", notifications: [] },
+        { key: "earlier", label: "Earlier", notifications: [] }
+    ];
+
+    notifications.forEach((notification) => {
+        const time = new Date(notification.createdAt).getTime();
+        const index = Number.isNaN(time) || time < yesterday ? 2 : time < today ? 1 : 0;
+        sections[index].notifications.push(notification);
+    });
+
+    return sections.filter((section) => section.notifications.length > 0);
 }
 
 /**
