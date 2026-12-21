@@ -16,7 +16,7 @@ const DAY = 24 * 60 * 60 * 1000;
 function createHarness(options = {}) {
     const fake = createFakeNotificationRepository({
         memories: new Map([
-            [5, { song_title: "Song", song_artist: "Artist", song_album_art_url: "art.jpg" }],
+            [5, { song_title: "Song", song_artist: "Artist", song_album_art_url: "art.jpg", image_url: "photo.jpg" }],
             [6, { song_title: "Other", song_artist: "Artist", song_album_art_url: null }]
         ]),
         comments: new Map([[9, { content: "Nice!" }]]),
@@ -59,7 +59,7 @@ describe("list", () => {
         assert.deepEqual(notifications.map((n) => n.type), ["memory_comment", "friend_request"]);
         assert.equal(nextBefore, null);
         assert.deepEqual(notifications[0].actor, { id: CAROL, name: "Carol Cole", username: "carol", avatarUrl: null });
-        assert.deepEqual(notifications[0].memory, { id: 5, songTitle: "Song", songArtist: "Artist", albumArtUrl: "art.jpg" });
+        assert.deepEqual(notifications[0].memory, { id: 5, songTitle: "Song", songArtist: "Artist", albumArtUrl: "art.jpg", imageUrl: "photo.jpg" });
         assert.deepEqual(notifications[0].comment, { id: 9, excerpt: "Nice!" });
         assert.ok(!JSON.stringify(notifications).includes("@example.com"));
     });

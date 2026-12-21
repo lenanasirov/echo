@@ -134,6 +134,7 @@ export function createFakeNotificationRepository({
                         memory_song_title: memory?.song_title ?? null,
                         memory_song_artist: memory?.song_artist ?? null,
                         memory_album_art_url: memory?.song_album_art_url ?? null,
+                        memory_image_url: memory?.image_url ?? null,
                         comment_content: comment?.content ?? null,
                         others_count: othersCount(row),
                         second_actor_id: second?.id ?? null,

@@ -133,7 +133,8 @@ function NotificationBell({ count }) {
                         mt-3
                         flex
                         max-h-[min(32rem,calc(100vh-8rem))]
-                        w-96
+                        w-[26rem]
+                        max-w-[calc(100vw-2rem)]
                         flex-col
                         rounded-3xl
                         border
@@ -161,7 +162,7 @@ function NotificationBell({ count }) {
                         </Link>
                     </div>
 
-                    <div className="overflow-y-auto overscroll-contain p-2">
+                    <div className="quiet-scrollbar overflow-y-auto overscroll-contain p-2 [--surface:#15151D]">
                         <NotificationList onNavigate={() => setOpen(false)} />
                     </div>
                 </div>
