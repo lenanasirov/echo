@@ -8,6 +8,7 @@ import {
 import { useLocation } from "react-router-dom";
 import {
     initializeSpotifyPlayer,
+    isSpotifyCancellation,
     disconnectSpotifyPlayer,
     playSpotifyTrack,
     activateSpotifyPlayer,
@@ -168,6 +169,12 @@ export function SpotifyPlayerProvider({ children }) {
     }, [requestRestore]);
 
     const handleError = useCallback((playerError) => {
+        // Replaced by a newer start: not an error to show.
+        if (isSpotifyCancellation(playerError)) {
+            debugSpotify("Player start was replaced by a newer one.");
+            return;
+        }
+
         console.error(
             "[Echo Spotify] Provider received player error:",
             playerError
@@ -220,6 +227,13 @@ export function SpotifyPlayerProvider({ children }) {
                     onError: handleError,
                 });
             } catch (playerError) {
+                // Replaced by a newer start (the player is being rebuilt,
+                // or Spotify was disconnected): that one reports instead.
+                if (isSpotifyCancellation(playerError)) {
+                    debugSpotify("Player start was replaced by a newer one.");
+                    return;
+                }
+
                 console.error(
                     "[Echo Spotify] Provider initialization failed.",
                     playerError
@@ -398,6 +412,8 @@ export function SpotifyPlayerProvider({ children }) {
         isReady: ready,
         error,
         status: shownStatus,
+        // Check the saved connection again and restart the player.
+        retry: requestRestore,
         isConnected,
         connectSpotify,
         disconnect,
