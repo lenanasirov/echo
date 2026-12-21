@@ -16,6 +16,7 @@ export function mapUserFromApi(user) {
         favoriteGenres: user.favorite_genres ?? [],
         // Whether new Echoes get the place from the phone's location.
         shareLocation: user.share_location ?? false,
+        shareNeighbourhood: user.share_neighbourhood ?? false,
         streak: user.streak,
         lastStreakCycleId: user.last_streak_cycle_id,
         // The vibe a one-tap reaction gives next; null until the first one.

@@ -4,57 +4,77 @@ import { getCurrentPosition } from "../utils/geolocation";
 import { findPlace } from "../services/locationService";
 
 /**
- * Where a new Echo is posted from, when `enabled` (the user shares their
- * location). `status` is "off", "finding", "found" (with `place`, which is
+ * Where a new Echo is posted from, at `level` ("off", "city" or
+ * "neighborhood"). `status` is "off", "finding", "found" (with `place`,
  * null when there's no place to name), "blocked" or "failed" (with
- * `message`). `retry` looks again.
+ * `message`). `names` has each level's name once known: a neighborhood's
+ * lookup names the city too, so going from one to the other asks only
+ * once. `retry` looks again at this level.
  */
-function useEchoLocation(enabled) {
-    // The last lookup's outcome, and which try it answered
-    const [result, setResult] = useState({ attempt: -1, status: "finding", place: null, message: "" });
-    const [attempt, setAttempt] = useState(0);
+function useEchoLocation(level) {
+    // Each level's outcome: { status, place, message }
+    const [results, setResults] = useState({});
+    const known = level === "off" ? null : results[level];
 
     useEffect(() => {
-        if (!enabled) {
+        if (level === "off" || known) {
             return undefined;
         }
 
         let isActive = true;
 
         getCurrentPosition()
-            .then(findPlace)
-            .then((place) => {
+            .then((position) => findPlace(position, level))
+            .then(({ place, city }) => {
                 if (isActive) {
-                    setResult({ attempt, status: "found", place, message: "" });
+                    setResults((current) => ({
+                        ...current,
+                        [level]: { status: "found", place, message: "" },
+                        ...(level === "neighborhood" && !current.city
+                            ? { city: { status: "found", place: city, message: "" } }
+                            : {})
+                    }));
                 }
             }, (error) => {
                 if (isActive) {
-                    setResult({
-                        attempt,
-                        status: error.code === "blocked" ? "blocked" : "failed",
-                        place: null,
-                        message: error.code ? error.message : "Couldn't find the name of this place. Try again in a moment."
-                    });
+                    setResults((current) => ({
+                        ...current,
+                        [level]: {
+                            status: error.code === "blocked" ? "blocked" : "failed",
+                            place: null,
+                            message: error.code ? error.message : "Couldn't find the name of this place. Try again in a moment."
+                        }
+                    }));
                 }
             });
 
         return () => {
             isActive = false;
         };
-    }, [enabled, attempt]);
+    }, [level, known]);
 
-    const retry = useCallback(() => setAttempt((current) => current + 1), []);
+    const retry = useCallback(() => {
+        setResults((current) => {
+            const next = { ...current };
+            delete next[level];
+            return next;
+        });
+    }, [level]);
 
-    if (!enabled) {
-        return { status: "off", place: null, message: "", retry };
+    const names = {
+        city: results.city?.status === "found" ? results.city.place : null,
+        neighborhood: results.neighborhood?.status === "found" ? results.neighborhood.place : null
+    };
+
+    if (level === "off") {
+        return { status: "off", place: null, message: "", names, retry };
     }
 
-    // Still looking: this try hasn't answered yet
-    if (result.attempt !== attempt) {
-        return { status: "finding", place: null, message: "", retry };
+    if (!known) {
+        return { status: "finding", place: null, message: "", names, retry };
     }
 
-    return { status: result.status, place: result.place, message: result.message, retry };
+    return { status: known.status, place: known.place, message: known.message, names, retry };
 }
 
 export default useEchoLocation;
