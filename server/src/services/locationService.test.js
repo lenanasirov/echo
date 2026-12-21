@@ -8,6 +8,7 @@ import {
     createLocationService,
     formatPlace,
     parseCoordinates,
+    parseDetail,
     parseLanguage
 } from "./locationService.js";
 
@@ -38,10 +39,22 @@ describe("parseCoordinates", () => {
         assert.deepEqual(parseCoordinates("31.80412", "34.65531"), { latitude: 31.8, longitude: 34.66 });
     });
 
+    it("rounds to about 100 metres for a neighborhood", () => {
+        assert.deepEqual(parseCoordinates("31.80412", "34.65531", "neighborhood"), { latitude: 31.804, longitude: 34.655 });
+    });
+
     it("refuses missing or impossible positions", () => {
         for (const [lat, lon] of [[undefined, "1"], ["", "1"], ["x", "1"], ["91", "0"], ["0", "-181"]]) {
             assert.throws(() => parseCoordinates(lat, lon), { status: 400, code: "invalid_coordinates" });
         }
+    });
+});
+
+describe("parseDetail", () => {
+    it("is a city by default, or a neighborhood, and nothing else", () => {
+        assert.equal(parseDetail(undefined), "city");
+        assert.equal(parseDetail("neighborhood"), "neighborhood");
+        assert.throws(() => parseDetail("street"), { status: 400, code: "invalid_detail" });
     });
 });
 
@@ -60,6 +73,15 @@ describe("formatPlace", () => {
         assert.equal(formatPlace({ village: "Nir Am", country: "Israel" }), "Nir Am, Israel");
     });
 
+    it("names the neighborhood and the town, when asked and there is one", () => {
+        const address = { neighbourhood: "Rova Gimel", suburb: "West", city: "Ashdod", country: "Israel" };
+        assert.equal(formatPlace(address, "neighborhood"), "Rova Gimel, Ashdod");
+        assert.equal(formatPlace({ suburb: "Ramat Aviv", city: "Tel Aviv", country: "Israel" }, "neighborhood"), "Ramat Aviv, Tel Aviv");
+        assert.equal(formatPlace(address), "Ashdod, Israel");
+        // No neighbourhood: the town as usual
+        assert.equal(formatPlace(ASHDOD.address, "neighborhood"), "Ashdod, Israel");
+    });
+
     it("uses a bigger area out of town, and null with nothing", () => {
         assert.equal(formatPlace({ county: "Hof Ashkelon", country: "Israel" }), "Hof Ashkelon, Israel");
         assert.equal(formatPlace({ country: "Israel" }), "Israel");
@@ -73,7 +95,7 @@ describe("createLocationService", () => {
         const lookup = fakeLookup();
         const service = createLocationService({ fetchImpl: lookup.fetchImpl, userAgent: "Echo test", wait: async () => {} });
 
-        assert.equal(await service.findPlace({ latitude: 31.8, longitude: 34.66, language: "he" }), "Ashdod, Israel");
+        assert.deepEqual(await service.findPlace({ latitude: 31.8, longitude: 34.66, language: "he" }), { place: "Ashdod, Israel", city: "Ashdod, Israel" });
 
         const [{ url, options }] = lookup.requests;
         assert.equal(`${url.origin}${url.pathname}`, LOOKUP_URL);
@@ -82,6 +104,27 @@ describe("createLocationService", () => {
         assert.equal(url.searchParams.get("zoom"), "10");
         assert.equal(url.searchParams.get("accept-language"), "he");
         assert.equal(options.headers["User-Agent"], "Echo test");
+    });
+
+    it("looks closer for a neighborhood, and keeps it apart from the town", async () => {
+        const lookup = fakeLookup();
+        const service = createLocationService({ fetchImpl: lookup.fetchImpl, wait: async () => {} });
+
+        await service.findPlace({ latitude: 31.8, longitude: 34.66 });
+        await service.findPlace({ latitude: 31.8, longitude: 34.66, detail: "neighborhood" });
+
+        assert.equal(lookup.requests.length, 2);
+        assert.equal(lookup.requests[1].url.searchParams.get("zoom"), "14");
+    });
+
+    it("names the city too, for a neighborhood", async () => {
+        const lookup = fakeLookup([{ address: { neighbourhood: "Rova 2", city: "Ashdod", country: "Israel" } }]);
+        const service = createLocationService({ fetchImpl: lookup.fetchImpl, wait: async () => {} });
+
+        assert.deepEqual(
+            await service.findPlace({ latitude: 31.804, longitude: 34.655, detail: "neighborhood" }),
+            { place: "Rova 2, Ashdod", city: "Ashdod, Israel" }
+        );
     });
 
     it("keeps answers instead of asking again", async () => {
@@ -135,6 +178,6 @@ describe("createLocationService", () => {
 
         await assert.rejects(service.findPlace({ latitude: 1, longitude: 1 }), { status: 502, code: "location_lookup_failed" });
         await assert.rejects(service.findPlace({ latitude: 1, longitude: 1 }), { status: 502 });
-        assert.equal(await service.findPlace({ latitude: 1, longitude: 1 }), "Ashdod, Israel");
+        assert.equal((await service.findPlace({ latitude: 1, longitude: 1 })).place, "Ashdod, Israel");
     });
 });

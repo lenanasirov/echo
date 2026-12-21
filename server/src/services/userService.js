@@ -33,16 +33,6 @@ export async function getUser(userId) {
     );
 }
 
-/** Whether the user shares their location with new Echoes. */
-export async function isSharingLocation(userId) {
-    const [rows] = await pool.query(
-        "SELECT share_location FROM users WHERE id = ?",
-        [userId]
-    );
-
-    return Boolean(rows[0]?.share_location);
-}
-
 /**
  * Saves the profile fields the request includes (see toUserUpdates) and
  * returns the user. Invalid details are a 400 and nothing is saved.

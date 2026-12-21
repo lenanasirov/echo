@@ -24,6 +24,11 @@ describe("toUserUpdates", () => {
         }
     });
 
+    it("turns showing the neighbourhood on or off", () => {
+        assert.deepEqual(toUserUpdates({ shareNeighbourhood: true }), { updates: ["share_neighbourhood = ?"], values: [true] });
+        assert.throws(() => toUserUpdates({ shareNeighbourhood: "yes" }), { status: 400, code: "invalid_share_neighbourhood" });
+    });
+
     it("keeps profile fields", () => {
         assert.deepEqual(
             toUserUpdates({ name: "Lena", bio: "Hi" }),
@@ -215,5 +220,7 @@ describe("withProfileDetails and location sharing", () => {
         assert.equal(withProfileDetails({ id: 1, share_location: 1 }).share_location, true);
         assert.equal(withProfileDetails({ id: 1, share_location: 0 }).share_location, false);
         assert.equal("share_location" in withProfileDetails({ id: 1 }), false);
+        assert.equal(withProfileDetails({ id: 1, share_neighbourhood: 1 }).share_neighbourhood, true);
+        assert.equal("share_neighbourhood" in withProfileDetails({ id: 1 }), false);
     });
 });

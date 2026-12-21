@@ -23,7 +23,6 @@ import EchoPlace from "../components/create/EchoPlace";
 import { CAPTION_MAX } from "../utils/printCaption";
 
 const STEPS = ["photo", "mood", "song", "caption"];
-// Where Echoes are posted from, until places can be chosen.
 
 // The draft lives in this tab's session storage (see echoDraft.js).
 const draftStorage = () => window.sessionStorage;
@@ -60,12 +59,14 @@ function CreateMemory() {
     const location = useLocation();
     const { user, applyStreak } = useAuth();
 
-    // Where it's posted from, looked up as the page opens when the user
-    // shares their location; it can be left out of this Echo.
+    // Where it's posted from: as exact as the user's setting, looked up as
+    // the page opens, and changeable for this Echo (more exact, less, or
+    // left out).
     const locationSharing = useLocationSharing();
-    const echoLocation = useEchoLocation(locationSharing.isOn);
-    const [isPlaceLeftOut, setIsPlaceLeftOut] = useState(false);
-    const place = !isPlaceLeftOut && echoLocation.status === "found" ? echoLocation.place : null;
+    const [chosenLevel, setChosenLevel] = useState(null);
+    const placeLevel = chosenLevel ?? locationSharing.level;
+    const echoLocation = useEchoLocation(placeLevel);
+    const place = echoLocation.status === "found" ? echoLocation.place : null;
     const { cycle } = useSelector((state) => state.echoCycle);
     const { pause } = useSpotifyPlayer();
 
@@ -341,10 +342,9 @@ function CreateMemory() {
                             </div>
 
                             <EchoPlace
-                                sharing={locationSharing}
+                                level={placeLevel}
+                                onLevelChange={setChosenLevel}
                                 echoLocation={echoLocation}
-                                isLeftOut={isPlaceLeftOut}
-                                onLeaveOut={setIsPlaceLeftOut}
                             />
 
                             {error && (

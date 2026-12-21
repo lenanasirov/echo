@@ -36,6 +36,9 @@ CREATE TABLE users (
     -- Whether new Echoes get the place from the phone's location (013).
     share_location BOOLEAN NOT NULL DEFAULT FALSE,
 
+    -- Whether that place names the neighbourhood too (014).
+    share_neighbourhood BOOLEAN NOT NULL DEFAULT FALSE,
+
     -- The vibe a one-tap reaction gives next (issue #55).
     last_vibe VARCHAR(32) NULL,
 

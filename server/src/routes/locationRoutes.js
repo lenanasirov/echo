@@ -1,39 +1,32 @@
 import { Router } from "express";
 
 import { authenticate as defaultAuthenticate } from "../middleware/authMiddleware.js";
-import { parseCoordinates, parseLanguage } from "../services/locationService.js";
-import { createStatusError } from "../services/profileRules.js";
+import { parseCoordinates, parseDetail, parseLanguage } from "../services/locationService.js";
 
 /**
- * GET /place?lat=&lon=&lang= : the name of the place at the signed-in
- * user's location ({ place: "Ashdod, Israel" }, or null), for a new Echo.
- * Only for users who share their location; 403 otherwise.
+ * GET /place?lat=&lon=&detail=&lang= : the name of the place at the
+ * signed-in user's location, for a new Echo: { place, city }, where `place`
+ * is at the detail asked for ("city", the default, or "neighborhood") and
+ * `city` at the city's level. Either can be null. The user chooses the
+ * detail for each Echo (their setting is only where Create starts), so
+ * asking is their choice; signing in is all it needs.
  */
 export function createLocationRouter({
     locationService,
-    isSharingLocation,
     authenticate = defaultAuthenticate
 }) {
     const router = Router();
 
     router.get("/place", authenticate, async (req, res, next) => {
         try {
-            const coordinates = parseCoordinates(req.query.lat, req.query.lon);
-
-            if (!await isSharingLocation(req.user.id)) {
-                throw createStatusError(
-                    "Turn on location sharing in your settings first.",
-                    403,
-                    "location_sharing_off"
-                );
-            }
-
-            const place = await locationService.findPlace({
-                ...coordinates,
-                language: parseLanguage(req.query.lang)
+            const detail = parseDetail(req.query.detail);
+            const { place, city } = await locationService.findPlace({
+                ...parseCoordinates(req.query.lat, req.query.lon, detail),
+                language: parseLanguage(req.query.lang),
+                detail
             });
 
-            res.status(200).json({ success: true, data: { place } });
+            res.status(200).json({ success: true, data: { place, city } });
         } catch (error) {
             next(error);
         }

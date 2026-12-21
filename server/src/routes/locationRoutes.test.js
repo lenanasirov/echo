@@ -20,8 +20,7 @@ describe("location routes", () => {
     let server;
     let baseUrl;
     const lookups = [];
-    const SHARING = 1;
-    const NOT_SHARING = 2;
+    const USER = 1;
 
     before(async () => {
         const app = express();
@@ -29,10 +28,11 @@ describe("location routes", () => {
             locationService: {
                 findPlace: async (query) => {
                     lookups.push(query);
-                    return "Ashdod, Israel";
+                    return query.detail === "neighborhood"
+                        ? { place: "Rova 2, Ashdod", city: "Ashdod, Israel" }
+                        : { place: "Ashdod, Israel", city: "Ashdod, Israel" };
                 }
             },
-            isSharingLocation: async (userId) => userId === SHARING,
             authenticate: fakeAuthenticate
         }));
         app.use((err, req, res, next) => {
@@ -57,23 +57,30 @@ describe("location routes", () => {
         headers: userId ? { "x-test-user": String(userId) } : {}
     });
 
-    it("names the place, from a rounded position", async () => {
-        const response = await get("lat=31.80412&lon=34.65531&lang=he", SHARING);
+    it("names the city, from a rounded position", async () => {
+        const response = await get("lat=31.80412&lon=34.65531&lang=he", USER);
 
         assert.equal(response.status, 200);
-        assert.deepEqual((await response.json()).data, { place: "Ashdod, Israel" });
-        assert.deepEqual(lookups.at(-1), { latitude: 31.8, longitude: 34.66, language: "he" });
+        assert.deepEqual((await response.json()).data, { place: "Ashdod, Israel", city: "Ashdod, Israel" });
+        assert.deepEqual(lookups.at(-1), { latitude: 31.8, longitude: 34.66, language: "he", detail: "city" });
     });
 
-    it("needs a signed-in user who shares their location", async () => {
+    it("names the neighborhood when asked, from a finer position, with the city too", async () => {
+        const response = await get("lat=31.80412&lon=34.65531&detail=neighborhood", USER);
+
+        assert.deepEqual((await response.json()).data, { place: "Rova 2, Ashdod", city: "Ashdod, Israel" });
+        assert.deepEqual(lookups.at(-1), { latitude: 31.804, longitude: 34.655, language: "en", detail: "neighborhood" });
+    });
+
+    it("needs a signed-in user", async () => {
         assert.equal((await get("lat=1&lon=1")).status, 401);
-
-        const response = await get("lat=1&lon=1", NOT_SHARING);
-        assert.equal(response.status, 403);
-        assert.equal((await response.json()).code, "location_sharing_off");
     });
 
-    it("refuses a missing position", async () => {
-        assert.equal((await get("lat=1", SHARING)).status, 400);
+    it("refuses a missing position or an unknown detail", async () => {
+        assert.equal((await get("lat=1", USER)).status, 400);
+
+        const response = await get("lat=1&lon=1&detail=street", USER);
+        assert.equal(response.status, 400);
+        assert.equal((await response.json()).code, "invalid_detail");
     });
 });

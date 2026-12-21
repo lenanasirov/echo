@@ -20,7 +20,6 @@ import echoCycleService from "./services/echoCycles.js";
 import { createEchoCycleRouter } from "./routes/echoCycleRoutes.js";
 import { createLocationService } from "./services/locationService.js";
 import { createLocationRouter } from "./routes/locationRoutes.js";
-import { isSharingLocation } from "./services/userService.js";
 import authRoutes from "./routes/authRoutes.js";
 
 import { errorHandler } from "./middleware/errorHandler.js";
@@ -98,8 +97,7 @@ app.use("/api/memories", memoryRoutes);
 app.use("/api/echo-cycles", createEchoCycleRouter({ echoCycleService }));
 app.use("/api/auth", authRoutes);
 app.use("/api/location", createLocationRouter({
-    locationService: createLocationService(),
-    isSharingLocation
+    locationService: createLocationService()
 }));
 app.use("/api/spotify", createSpotifyRouter({
     config: env.spotify,
