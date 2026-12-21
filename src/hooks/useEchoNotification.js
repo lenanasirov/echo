@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { useSelector, useDispatch } from "react-redux";
 
@@ -42,7 +42,7 @@ function useEchoNotification() {
         /* 
         * Make sure the UI state belongs to the current cycle. 
         */
-        if (cycleUI.cycleId !== cycle.id) {
+        if (cycleUI.cycleId !== cycle.id || cycleUI.userId !== user.id) {
             return;
         }
 
@@ -128,12 +128,18 @@ function useEchoNotification() {
         dispatch
     ]);
 
-    const dismissNotification = () => {
+    // Stable, so the notification can close itself from an effect.
+    const dismissNotification = useCallback(() => {
         setNotification(null);
-    };
+    }, []);
+
+    // Once today's Echo is posted, neither one is needed.
+    const hasPosted = Boolean(cycle && user) && memories.some(
+        (memory) => memory.cycleId === cycle.id && memory.user?.id === user.id
+    );
 
     return {
-        notification,
+        notification: hasPosted ? null : notification,
         dismissNotification
     };
 }

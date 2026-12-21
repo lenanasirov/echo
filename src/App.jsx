@@ -34,12 +34,10 @@ function App() {
     <BrowserRouter>
           <ScrollToTop />
 
-          {notification && (
-            <EchoNotification
-              type={notification.type}
-              onClose={dismissNotification}
-            />
-          )}
+          <EchoNotification
+            type={notification?.type}
+            onClose={dismissNotification}
+          />
 
           <Routes>
 

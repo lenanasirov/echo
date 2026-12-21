@@ -27,7 +27,7 @@ describe("getCycleUIState", () => {
         assert.equal(getCycleUIState(stored, cycle), stored);
     });
 
-    it("announces a new cycle when the browser knew an older one", () => {
+    it("announces a new cycle", () => {
         const state = getCycleUIState({ cycleId: "cycle-1" }, cycle, () => 0);
 
         assert.equal(state.cycleId, "cycle-2");
@@ -38,8 +38,8 @@ describe("getCycleUIState", () => {
         assert.equal(state.reminderAt, "2026-12-09T13:00:00.000Z");
     });
 
-    it("doesn't announce the first cycle this browser sees", () => {
-        assert.equal(getCycleUIState(null, cycle).notificationPending, false);
+    it("announces the first cycle the user opens Echo in, too", () => {
+        assert.equal(getCycleUIState(null, cycle).notificationPending, true);
     });
 });
 

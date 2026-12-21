@@ -9,7 +9,7 @@ import { hasPostedToday } from "../utils/todayPanel";
 import { fetchMemories } from "../store/slices/memoriesSlice";
 import { fetchFriends } from "../store/slices/friendsSlice";
 import MemoryCard from "../components/memory/MemoryCard";
-import EmptyState from "../components/common/EmptyState";
+import EmptyFeed from "../components/feed/EmptyFeed";
 import SoundJourneyBanner from "../components/recap/SoundJourneyBanner";
 import TodayPanel from "../components/feed/TodayPanel";
 
@@ -49,7 +49,8 @@ function Feed() {
         (memory) => memory.user.id !== user?.id
     );
     const hasNoFriends = friendsStatus === "succeeded" && friends.length === 0;
-    const showFriendsHint = status === "success" && !hasFriendMemories;
+    // With nothing posted at all, the empty Feed says it all.
+    const showFriendsHint = status === "success" && !hasFriendMemories && !showEmptyState;
 
     return (
         <section
@@ -113,7 +114,8 @@ function Feed() {
 
                     </div>
 
-                    {/* Desktop New Echo button */}
+                    {/* New Echo, on a tablet: on a phone the tab bar has Create,
+                        and on a wide screen the Today panel beside the Feed. */}
                     <Link
                         to="/create"
                         className="
@@ -138,6 +140,7 @@ function Feed() {
                             focus:ring-offset-2
                             focus:ring-offset-[#0F0F14]
                             md:inline-flex
+                            lg:hidden
                         "
                     >
                         <FiPlus />
@@ -175,40 +178,7 @@ function Feed() {
                     {/* Memories */}
                     {status !== "loading" && (
                         showEmptyState ? (
-                            <EmptyState
-                                title="No Echoes yet."
-                                description="Be the first to capture this moment 🎵"
-                                action={
-                                    <Link
-                                        to="/create"
-                                        className="
-                                            mt-6
-                                            inline-flex
-                                            items-center
-                                            gap-2
-                                            rounded-full
-                                            bg-linear-to-r
-                                            from-purple-500
-                                            to-pink-500
-                                            px-5
-                                            py-3
-                                            text-sm
-                                            font-medium
-                                            text-white
-                                            transition
-                                            hover:scale-105
-                                            focus:outline-none
-                                            focus:ring-2
-                                            focus:ring-purple-500
-                                            focus:ring-offset-2
-                                            focus:ring-offset-[#0F0F14]
-                                        "
-                                    >
-                                        <FiPlus />
-                                        Create Echo
-                                    </Link>
-                                }
-                            />
+                            <EmptyFeed hasNoFriends={hasNoFriends} />
                         ) : (
                             <div
                                 className="

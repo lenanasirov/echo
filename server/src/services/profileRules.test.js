@@ -16,6 +16,14 @@ import {
 const TRACK_ID = "4uLU6hMCjMI75M1A2tKUQC";
 
 describe("toUserUpdates", () => {
+    it("turns location sharing on or off, and nothing else", () => {
+        assert.deepEqual(toUserUpdates({ shareLocation: true }), { updates: ["share_location = ?"], values: [true] });
+        assert.deepEqual(toUserUpdates({ shareLocation: false }).values, [false]);
+        for (const value of ["true", 1, null]) {
+            assert.throws(() => toUserUpdates({ shareLocation: value }), { status: 400, code: "invalid_share_location" });
+        }
+    });
+
     it("keeps profile fields", () => {
         assert.deepEqual(
             toUserUpdates({ name: "Lena", bio: "Hi" }),
@@ -199,5 +207,13 @@ describe("withProfileDetails", () => {
             profile_song: null,
             favorite_genres: []
         });
+    });
+});
+
+describe("withProfileDetails and location sharing", () => {
+    it("shows the setting on the user's own account only", () => {
+        assert.equal(withProfileDetails({ id: 1, share_location: 1 }).share_location, true);
+        assert.equal(withProfileDetails({ id: 1, share_location: 0 }).share_location, false);
+        assert.equal("share_location" in withProfileDetails({ id: 1 }), false);
     });
 });

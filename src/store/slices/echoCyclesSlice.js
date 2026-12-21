@@ -4,14 +4,16 @@ import { saveToStorage, getFromStorage } from "../../utils/storage";
 import { getCycleUIState } from "../../utils/echoCycle";
 import { getCurrentEchoCycle } from "../../services/echoCycleService";
 
-const CYCLE_UI_STORAGE_KEY = "echo-cycle-ui";
+// Each user's own: whoever signs in on this browser hears about their day.
+const cycleUIKey = (userId) => `echo-cycle-ui:${userId}`;
 
 const initialState = {
     // The Echo cycle itself is owned by the backend.
     cycle: null,
 
-    // Frontend-only notification/reminder state.
-    ui: getFromStorage(CYCLE_UI_STORAGE_KEY) || {
+    // Frontend-only notification/reminder state, for the signed-in user.
+    ui: {
+        userId: null,
         cycleId: null,
         notificationSent: false,
         notificationPending: false,
@@ -24,9 +26,10 @@ const initialState = {
     error: null
 };
 
+/** Today's cycle, for the signed-in user (`userId`). */
 export const fetchCurrentCycle = createAsyncThunk(
     "echoCycle/fetchCurrentCycle",
-    async (_, { rejectWithValue }) => {
+    async (_userId, { rejectWithValue }) => {
         try {
             return await getCurrentEchoCycle();
         } catch (error) {
@@ -45,7 +48,9 @@ export const fetchCurrentCycle = createAsyncThunk(
 );
 
 function saveUI(state) {
-    saveToStorage(CYCLE_UI_STORAGE_KEY, { ...state.ui });
+    if (state.ui.userId !== null) {
+        saveToStorage(cycleUIKey(state.ui.userId), { ...state.ui });
+    }
 }
 
 const echoCyclesSlice = createSlice({
@@ -86,12 +91,13 @@ const echoCyclesSlice = createSlice({
                 state.error = null;
                 state.cycle = action.payload;
 
+                const userId = action.meta.arg ?? null;
                 const nextUI = getCycleUIState(
-                    getFromStorage(CYCLE_UI_STORAGE_KEY),
+                    userId === null ? null : getFromStorage(cycleUIKey(userId)),
                     action.payload
                 );
 
-                state.ui = nextUI;
+                state.ui = { ...nextUI, userId };
                 saveUI(state);
             })
 

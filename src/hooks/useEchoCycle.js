@@ -29,7 +29,7 @@ function useEchoCycle() {
     // Load the current cycle once signed in (the endpoint needs a session).
     useEffect(() => {
         if (userId !== null) {
-            dispatch(fetchCurrentCycle());
+            dispatch(fetchCurrentCycle(userId));
         }
     }, [userId, dispatch]);
 
@@ -41,7 +41,7 @@ function useEchoCycle() {
         }
 
         const timer = setTimeout(() => {
-            dispatch(fetchCurrentCycle());
+            dispatch(fetchCurrentCycle(userId));
         }, getDelayUntilCycleEnds(cycle));
 
         const refreshIfEnded = () => {
@@ -49,7 +49,7 @@ function useEchoCycle() {
                 document.visibilityState === "visible" &&
                 hasCycleEnded(cycle)
             ) {
-                dispatch(fetchCurrentCycle());
+                dispatch(fetchCurrentCycle(userId));
             }
         };
 

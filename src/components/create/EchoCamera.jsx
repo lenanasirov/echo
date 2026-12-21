@@ -50,7 +50,9 @@ function grabFrame(video, { mirrored, maxSide }) {
     return canvas.toDataURL("image/jpeg", 0.88);
 }
 
-const ROUND_BUTTON = "flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-40";
+const ROUND_BUTTON = "flex h-12 w-12 tall:h-14 tall:w-14 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-40";
+// The frame's width from sm up; the buttons under it keep within it.
+const FRAME_WIDTH = "sm:w-[min(24rem,calc((100dvh-20rem)*0.75))] md:w-[min(28rem,calc((100dvh-18rem)*0.75))] tall:w-[min(30rem,calc((100dvh-21rem)*0.75))]";
 const PILL = "flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-[15px] font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400";
 
 /**
@@ -296,7 +298,7 @@ function EchoCamera({ step, totalSteps, onPhotos, onClose }) {
 
             {isReviewing && taken ? (
                 // The photos as the Echo will show them, to use or retake.
-                <div className="mx-auto flex w-[min(100%-2rem,calc((100dvh-12rem)*0.66))] flex-col sm:w-[min(24rem,calc((100dvh-14rem)*0.66))] short:w-[min(24rem,calc((100dvh-14.5rem)*0.66))]">
+                <div className="mx-auto flex w-[min(100%-2rem,calc((100dvh-12rem)*0.66))] flex-col sm:w-[min(24rem,calc((100dvh-14rem)*0.66))] short:w-[min(24rem,calc((100dvh-14.5rem)*0.66))] md:w-[min(26rem,calc((100dvh-14.5rem)*0.66))] short:md:w-[min(26rem,calc((100dvh-14.5rem)*0.66))]">
                     <EchoPhoto image={taken.image} selfie={taken.selfie} alt="Your photo" />
                     {taken.selfie && (
                         <p className="mt-3 text-center text-sm text-zinc-400">Tap the small photo to swap them</p>
@@ -320,7 +322,7 @@ function EchoCamera({ step, totalSteps, onPhotos, onClose }) {
                 <>
                     {/* The frame: what the photo will be, with the buttons over
                         its bottom. On phones it fits the screen; from sm up the page. */}
-                    <div className="relative mx-auto aspect-[3/4] w-[min(100%,calc((100dvh-15rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))*0.75))] shrink-0 overflow-hidden rounded-3xl bg-zinc-950 sm:w-[min(24rem,calc((100dvh-20rem)*0.75))] sm:border sm:border-white/10">
+                    <div className={`relative mx-auto aspect-[3/4] w-[min(100%,calc((100dvh-15rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))*0.75))] shrink-0 overflow-hidden rounded-3xl bg-zinc-950 ${FRAME_WIDTH} sm:border sm:border-white/10`}>
                         {problem ? (
                             <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center text-sm text-zinc-300">
                                 <FiCameraOff aria-hidden="true" className="text-4xl text-zinc-500" />
@@ -380,12 +382,12 @@ function EchoCamera({ step, totalSteps, onPhotos, onClose }) {
 
                     {/* Photos, the shutter and Flip, under the frame so they hide none of it */}
                     {!problem && (
-                        <div className="mx-auto flex w-full max-w-sm items-center justify-between px-8 pt-5">
-                            <span className="flex w-14 flex-col items-center gap-1.5">
+                        <div className={`mx-auto flex w-full max-w-sm items-center justify-between px-8 pt-5 sm:px-1 md:pb-4 tall:pt-8 ${FRAME_WIDTH}`}>
+                            <span className="relative flex w-14 justify-center">
                                 <button type="button" onClick={() => fileRef.current?.click()} disabled={isCountingDown} className={ROUND_BUTTON} aria-label="Choose from photos">
                                     <FiImage size={20} aria-hidden="true" />
                                 </button>
-                                <span aria-hidden="true" className="text-xs text-zinc-400">Photos</span>
+                                <span aria-hidden="true" className="absolute top-full mt-1.5 text-xs text-zinc-400">Photos</span>
                             </span>
 
                             <button
@@ -393,12 +395,12 @@ function EchoCamera({ step, totalSteps, onPhotos, onClose }) {
                                 onClick={capture}
                                 disabled={!isReady}
                                 aria-label={isCountingDown ? "Take it now" : canFlip ? "Take the photos: back camera and selfie" : "Take the photo"}
-                                className="flex h-20 w-20 items-center justify-center rounded-full ring-4 ring-white transition focus:outline-none focus-visible:ring-purple-400 disabled:opacity-50"
+                                className="flex h-20 w-20 items-center justify-center rounded-full ring-4 md:h-16 md:w-16 tall:h-20 tall:w-20 ring-white transition focus:outline-none focus-visible:ring-purple-400 disabled:opacity-50"
                             >
-                                <span className="h-16 w-16 rounded-full bg-white transition active:scale-90 motion-reduce:transition-none" />
+                                <span className="h-16 w-16 rounded-full bg-white transition md:h-12 md:w-12 tall:h-16 tall:w-16 active:scale-90 motion-reduce:transition-none" />
                             </button>
 
-                            <span className="flex w-14 flex-col items-center gap-1.5">
+                            <span className="relative flex w-14 justify-center">
                                 {canFlip && (
                                     <>
                                         <button
@@ -410,7 +412,7 @@ function EchoCamera({ step, totalSteps, onPhotos, onClose }) {
                                         >
                                             <FiRefreshCw size={20} aria-hidden="true" />
                                         </button>
-                                        <span aria-hidden="true" className="text-xs text-zinc-400">Flip</span>
+                                        <span aria-hidden="true" className="absolute top-full mt-1.5 text-xs text-zinc-400">Flip</span>
                                     </>
                                 )}
                             </span>

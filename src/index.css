@@ -4,6 +4,8 @@
 @custom-variant paper (&:where(.echo-paper, .echo-paper *));
 /* A computer window too short for the phone-sized steps (under 960px tall). */
 @custom-variant short (@media (min-width: 40rem) and (max-height: 60rem));
+/* A computer window with room to spare (over 832px tall). */
+@custom-variant tall (@media (min-width: 48rem) and (min-height: 52rem));
 
 /* The handwriting, a thin marker (SIL Open Font License, see
    assets/fonts). Each font has one weight, used for every weight, and is

@@ -1,8 +1,9 @@
 import { useContext, useEffect, useId, useRef, useState } from "react";
-import { FiLogOut, FiSettings } from "react-icons/fi";
+import { FiLogOut, FiMapPin, FiSettings } from "react-icons/fi";
 
 import SpotifyPlayerContext from "../spotify/SpotifyPlayerContext";
 import { useAuth } from "../../hooks/useAuth";
+import useLocationSharing from "../../hooks/useLocationSharing";
 
 const ITEM_CLASSES = `
     flex
@@ -34,8 +35,9 @@ function SpotifyIcon() {
 }
 
 /**
- * The gear beside Edit profile: connect or disconnect Spotify, and log
- * out (phones have no account menu). Errors go to onError. Keyboard use
+ * The gear beside Edit profile: share your location with new Echoes (a
+ * switch), connect or disconnect Spotify, and log out (phones have no
+ * account menu). Errors go to onError. Keyboard use
  * matches the account menu.
  */
 function ProfileSettingsMenu({ onError }) {
@@ -47,6 +49,7 @@ function ProfileSettingsMenu({ onError }) {
     const menuRef = useRef(null);
 
     const { logout } = useAuth();
+    const location = useLocationSharing();
     const {
         isConnected,
         isAvailable: isSpotifyAvailable,
@@ -56,7 +59,7 @@ function ProfileSettingsMenu({ onError }) {
     } = useContext(SpotifyPlayerContext);
     const isSpotifyRestoring = !isConnected && spotifyStatus === "connecting";
 
-    const items = () => [...(menuRef.current?.querySelectorAll("[role=menuitem]") ?? [])];
+    const items = () => [...(menuRef.current?.querySelectorAll("[role^=menuitem]") ?? [])];
 
     const close = ({ returnFocus = false } = {}) => {
         setOpen(false);
@@ -133,6 +136,12 @@ function ProfileSettingsMenu({ onError }) {
         }
     };
 
+    // A switch: the menu stays open to show it flip, or why it can't.
+    const handleLocation = () => {
+        onError("");
+        location.setSharing(!location.isOn);
+    };
+
     const handleLogout = async () => {
         close();
         onError("");
@@ -179,8 +188,33 @@ function ProfileSettingsMenu({ onError }) {
                     role="menu"
                     aria-label="Profile settings"
                     onKeyDown={handleMenuKeyDown}
-                    className="absolute right-0 top-full z-40 mt-2 w-56 rounded-2xl border border-white/10 bg-[#15151D] p-2 shadow-2xl shadow-black/50"
+                    className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-white/10 bg-[#15151D] p-2 shadow-2xl shadow-black/50"
                 >
+                    <button
+                        role="menuitemcheckbox"
+                        aria-checked={location.isOn}
+                        tabIndex={-1}
+                        type="button"
+                        onClick={handleLocation}
+                        disabled={location.isPending}
+                        className={ITEM_CLASSES}
+                    >
+                        <FiMapPin aria-hidden="true" className="shrink-0" />
+                        <span className="flex-1">
+                            Share location
+                            <span role="status" className={`block text-xs ${location.error && !location.isPending ? "text-red-300" : "text-zinc-500"}`}>
+                                {location.isPending ? "Checking..." : location.error || "Adds where you are"}
+                            </span>
+                        </span>
+                        {/* The switch */}
+                        <span
+                            aria-hidden="true"
+                            className={`relative h-5 w-9 shrink-0 rounded-full transition motion-reduce:transition-none ${location.isOn ? "bg-purple-500" : "bg-white/15"}`}
+                        >
+                            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-[left] motion-reduce:transition-none ${location.isOn ? "left-[1.125rem]" : "left-0.5"}`} />
+                        </span>
+                    </button>
+
                     {isSpotifyAvailable && (
                         <button
                             role="menuitem"

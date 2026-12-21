@@ -27,9 +27,10 @@ function getRandomReminderTime(startDate = new Date(), random = Math.random) {
 }
 
 /**
- * The browser-only notification state for a cycle from the server.
- * Keeps the stored state when it belongs to the same cycle. When the
- * browser knew an older cycle, the new one is announced.
+ * The browser-only notification state for a cycle from the server, for one
+ * user. Keeps the stored state when it belongs to the same cycle; a new
+ * cycle is announced the first time the user opens Echo in it, the user's
+ * first day included.
  */
 function getCycleUIState(storedState, cycle, random = Math.random) {
     if (storedState?.cycleId === cycle.id) {
@@ -39,7 +40,7 @@ function getCycleUIState(storedState, cycle, random = Math.random) {
     return {
         cycleId: cycle.id,
         notificationSent: false,
-        notificationPending: Boolean(storedState?.cycleId),
+        notificationPending: true,
         reminderAt: getRandomReminderTime(
             new Date(cycle.startedAt),
             random
