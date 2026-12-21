@@ -156,7 +156,7 @@ function VibeTray({ id, currentVibe, initialVibe, selfies, autoFocus = true, onP
                             tabIndex={index === activeIndex ? 0 : -1}
                             onClick={() => (isSelfieMode ? onSelfie(vibe.id) : onPick(vibe.id))}
                             onFocus={() => setActiveIndex(index)}
-                            className="group relative flex min-w-0 items-center justify-center rounded-2xl py-2 transition hover:bg-white/5 focus:outline-none focus-visible:bg-white/10"
+                            className="group relative flex min-w-0 items-center justify-center rounded-2xl py-2 transition focus:outline-none focus-visible:bg-white/10"
                         >
                             <span
                                 aria-hidden="true"
@@ -245,8 +245,9 @@ function VibeTray({ id, currentVibe, initialVibe, selfies, autoFocus = true, onP
  * React to a friend's Echo. One tap gives your last-used vibe (Love it
  * the first time); holding the button, resting the mouse on it, or the
  * arrow beside it opens the tray. When you already gave a vibe, the button shows it and one tap
- * removes it. Shown as your emoji (greyed until you react) with a small
- * arrow, in the Echo's action row. Nothing on your own Echo.
+ * removes it. A pill in the Echo's action row: the emoji and "Vibe",
+ * then the arrow; once you react it fills with your vibe's colour and
+ * says which. Nothing on your own Echo.
  */
 function VibeButton({ memory, className = "" }) {
     const dispatch = useDispatch();
@@ -412,7 +413,8 @@ function VibeButton({ memory, className = "" }) {
             ref={rootRef}
             onPointerEnter={onHoverStart}
             onPointerLeave={onHoverEnd}
-            className={`relative flex items-center ${className}`}
+            className={`relative flex h-10 items-center rounded-full border transition ${current ? "" : "border-white/10 bg-white/[0.03] paper:border-black/10 paper:bg-white/70"} ${className}`}
+            style={current ? { backgroundColor: tint(current.color, 0.16), borderColor: current.color } : undefined}
         >
             <button
                 type="button"
@@ -425,21 +427,34 @@ function VibeButton({ memory, className = "" }) {
                 onContextMenu={(event) => event.preventDefault()}
                 disabled={isSaving}
                 aria-label={label}
-                className="group flex h-10 w-10 select-none items-center justify-center rounded-full transition hover:bg-white/5 paper:hover:bg-black/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 disabled:cursor-wait [-webkit-touch-callout:none] paper:shadow-[inset_0_0_0_2px_var(--vibe-color)]"
-                // On paper the pale tint alone barely shows, so a ring in the vibe's colour marks it.
-                style={current ? { backgroundColor: tint(current.color, 0.16), "--vibe-color": current.color } : undefined}
+                className="group flex h-full select-none items-center gap-1.5 rounded-l-full pl-2 pr-2.5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 disabled:cursor-wait [-webkit-touch-callout:none]"
             >
                 {isSaving ? (
-                    <span aria-hidden="true" className="h-5 w-5 animate-spin rounded-full border-2 border-white/20 border-t-purple-400" />
+                    <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center">
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-purple-400 paper:border-black/15" />
+                    </span>
                 ) : (
                     <span
                         aria-hidden="true"
-                        className={`text-2xl leading-none transition group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:scale-100 ${current ? "" : "opacity-60 grayscale"}`}
+                        className="text-[1.35rem] leading-none transition group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                     >
                         {shown.emoji}
                     </span>
                 )}
+                {/* On the narrowest phones the emoji alone */}
+                <span
+                    aria-hidden="true"
+                    className={`text-sm font-medium max-[359px]:hidden ${current ? "text-white paper:text-[#26263A]" : "text-zinc-300 paper:text-zinc-600"}`}
+                >
+                    {current ? current.label : "Vibe"}
+                </span>
             </button>
+
+            <span
+                aria-hidden="true"
+                className={`h-5 w-px ${current ? "" : "bg-white/10 paper:bg-black/10"}`}
+                style={current ? { backgroundColor: current.color, opacity: 0.5 } : undefined}
+            />
 
             <button
                 ref={arrowRef}
@@ -461,7 +476,7 @@ function VibeButton({ memory, className = "" }) {
                 aria-haspopup="menu"
                 aria-expanded={isOpen}
                 aria-controls={isOpen ? trayId : undefined}
-                className="-ml-1 flex h-8 w-6 items-center justify-center rounded-full text-zinc-500 transition hover:text-white paper:hover:text-[#26263A] focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 disabled:cursor-wait"
+                className="flex h-full w-8 items-center justify-center rounded-r-full text-zinc-400 transition hover:text-white paper:text-zinc-500 paper:hover:text-[#26263A] focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 disabled:cursor-wait"
             >
                 <FiChevronUp aria-hidden="true" className={`transition ${isOpen ? "" : "rotate-180"}`} />
             </button>

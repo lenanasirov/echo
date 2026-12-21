@@ -16,6 +16,7 @@ import Button from "../components/common/Button";
 import CommentsSection from "../components/memory/CommentsSection";
 import EchoTalk from "../components/memory/EchoTalk";
 import UserAvatar from "../components/friends/UserAvatar";
+import PrintDetails from "../components/memory/PrintDetails";
 import formatRelativeTime from "../utils/formatRelativeTime";
 import MemoryActions from "../components/memory/MemoryActions";
 import VibeAura from "../components/memory/VibeAura";
@@ -191,7 +192,7 @@ function MemoryDetails() {
         );
     }
 
-    const details = [memory.location, formatRelativeTime(memory.createdAt)].filter(Boolean).join(" · ");
+    const time = formatRelativeTime(memory.createdAt);
     const nameLink = (
         <Link
             to={`/u/${encodeURIComponent(memory.user.username)}`}
@@ -249,7 +250,8 @@ function MemoryDetails() {
                 <LockedPrint
                     memory={memory}
                     name={nameLink}
-                    details={details}
+                    place={memory.location}
+                    time={time}
                     onCreate={() => navigate("/create")}
                 />
             </div>
@@ -362,11 +364,7 @@ function MemoryDetails() {
                                 <header className="flex min-w-0 flex-1 items-center gap-2.5">
                                     <UserAvatar user={memory.user} size="sm" />
                                     <h1 className="min-w-0 max-w-[55%] shrink-0 truncate font-semibold text-[#26263A]">{nameLink}</h1>
-                                    {details && (
-                                        <p className="ml-auto min-w-0 truncate pr-[0.2em] font-hand text-lg font-semibold text-zinc-500">
-                                            {details}
-                                        </p>
-                                    )}
+                                    <PrintDetails place={memory.location} time={time} className="text-lg" />
                                 </header>
                             }
                         >

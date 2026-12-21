@@ -18,6 +18,7 @@ import SongSelector from "../components/memory/SongSelector";
 import MoodSongStrip from "../components/memory/MoodSongStrip";
 import EchoPhoto from "../components/memory/EchoPhoto";
 import UserAvatar from "../components/friends/UserAvatar";
+import PrintDetails from "../components/memory/PrintDetails";
 import ScaleToFit from "../components/create/ScaleToFit";
 import EchoPlace from "../components/create/EchoPlace";
 import { CAPTION_MAX } from "../utils/printCaption";
@@ -371,10 +372,8 @@ function CreateMemory() {
                                 header={
                                     <div className="flex min-w-0 flex-1 items-center gap-2">
                                         <UserAvatar user={user} size="xs" />
-                                        <span className="truncate text-sm font-semibold text-[#26263A]">{user?.name}</span>
-                                        <span className="ml-auto shrink-0 truncate pr-[0.2em] font-hand text-base font-semibold text-zinc-500">
-                                            {place ? `${place} · now` : "now"}
-                                        </span>
+                                        <span className="min-w-0 max-w-[55%] shrink-0 truncate text-sm font-semibold text-[#26263A]">{user?.name}</span>
+                                        <PrintDetails place={place} time="now" />
                                     </div>
                                 }
                             >

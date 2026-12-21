@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import formatRelativeTime from "../../utils/formatRelativeTime";
 import useImage from "../../hooks/useImage";
 import UserAvatar from "../friends/UserAvatar";
+import PrintDetails from "./PrintDetails";
 import MemoryActions from "./MemoryActions";
 import MoodSongStrip from "./MoodSongStrip";
 import EchoPhoto from "./EchoPhoto";
@@ -32,7 +33,8 @@ function MemoryCard({ memory, isLocked = false }) {
     const caption = memory.caption?.trim();
     // A short caption is handwritten on the print instead.
     const isWritten = Boolean(imageUrl) && Boolean(getPrintCaption(caption));
-    const details = [memory.location, formatRelativeTime(memory.createdAt)].filter(Boolean).join(" · ");
+    const time = formatRelativeTime(memory.createdAt);
+    const details = [memory.location, time].filter(Boolean).join(" · ");
 
     const handleCardClick = () => {
         if (isLocked) {
@@ -122,7 +124,8 @@ function MemoryCard({ memory, isLocked = false }) {
                         <LockedPrint
                             memory={memory}
                             name={name}
-                            details={details}
+                            place={memory.location}
+                            time={time}
                             onCreate={() => navigate("/create")}
                         />
                     ) : imageUrl ? (
@@ -134,12 +137,8 @@ function MemoryCard({ memory, isLocked = false }) {
                             header={
                                 <header className="flex min-w-0 flex-1 items-center gap-2">
                                     <UserAvatar user={memory.user} size="xs" />
-                                    <h3 className="truncate text-sm font-semibold text-[#26263A]">{name}</h3>
-                                    {details && (
-                                        <p className="ml-auto shrink-0 truncate pr-[0.2em] font-hand text-base font-semibold text-zinc-500">
-                                            {details}
-                                        </p>
-                                    )}
+                                    <h3 className="min-w-0 max-w-[55%] shrink-0 truncate text-sm font-semibold text-[#26263A]">{name}</h3>
+                                    <PrintDetails place={memory.location} time={time} />
                                 </header>
                             }
                             alt={caption || ""}
