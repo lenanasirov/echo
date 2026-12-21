@@ -24,6 +24,18 @@ test("friends who posted come first, then by name, with their latest mood", () =
     );
 });
 
+test("each friend who posted points to their latest Echo", () => {
+    const memories = [
+        { id: 10, user: { id: 4 }, mood: "grateful" },
+        { id: 8, user: { id: 4 }, mood: "sad" }
+    ];
+
+    assert.deepEqual(
+        getFriendsToday(friends, memories).map(({ friend, memoryId }) => [friend.name, memoryId]),
+        [["Maya", 10], ["Avi", null], ["Dana", null], ["Noa", null]]
+    );
+});
+
 test("no friends gives an empty list", () => {
     assert.deepEqual(getFriendsToday([], [{ id: 1, user: { id: 2 } }]), []);
 });

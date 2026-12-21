@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { FiCamera, FiMusic, FiPlus } from "react-icons/fi";
+import { FiCamera, FiMusic, FiPlus, FiUserPlus } from "react-icons/fi";
 
 const PAPER = "absolute w-28 rounded-[4px] bg-linear-to-b from-[#FFFFFD] to-[#F1EFEA] p-2 pb-0 shadow-[0_10px_26px_rgba(0,0,0,0.45)] sm:w-32";
 
@@ -45,8 +45,9 @@ function EmptyFeed({ hasNoFriends }) {
             {hasNoFriends && (
                 <Link
                     to="/friends?tab=find"
-                    className="mt-3 rounded-full px-4 py-2 text-sm text-zinc-400 transition hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+                    className="mt-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-medium text-zinc-200 transition hover:border-purple-400/60 hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 lg:mt-6"
                 >
+                    <FiUserPlus aria-hidden="true" />
                     Find friends to share with
                 </Link>
             )}

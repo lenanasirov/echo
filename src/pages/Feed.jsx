@@ -12,6 +12,7 @@ import MemoryCard from "../components/memory/MemoryCard";
 import EmptyFeed from "../components/feed/EmptyFeed";
 import SoundJourneyBanner from "../components/recap/SoundJourneyBanner";
 import TodayPanel from "../components/feed/TodayPanel";
+import TodayStrip from "../components/feed/TodayStrip";
 
 function Feed() {
     const dispatch = useDispatch();
@@ -50,6 +51,7 @@ function Feed() {
     );
     const hasNoFriends = friendsStatus === "succeeded" && friends.length === 0;
     // With nothing posted at all, the empty Feed says it all.
+    const posted = hasPostedToday(user, cycle, currentCycleMemories);
     const showFriendsHint = status === "success" && !hasFriendMemories && !showEmptyState;
 
     return (
@@ -150,6 +152,14 @@ function Feed() {
 
                 <SoundJourneyBanner userId={user?.id} />
 
+                {/* Below a computer's width, the Today panel as a row */}
+                <TodayStrip
+                    user={user}
+                    posted={posted}
+                    friends={friends}
+                    memories={currentCycleMemories}
+                />
+
                 {/* On a computer, the Feed (one print wide) with the Today
                     panel beside it, which stays in view while scrolling. */}
                 <div className="lg:flex lg:items-start lg:gap-10">
@@ -193,6 +203,8 @@ function Feed() {
                                 {currentCycleMemories.map((memory, index) => (
                                     <motion.div
                                         key={memory.id}
+                                        id={`echo-${memory.id}`}
+                                        className="scroll-mt-4"
                                         initial={{
                                             opacity: 0,
                                             y: 30
@@ -271,7 +283,7 @@ function Feed() {
                     <aside className="sticky top-6 mt-12 hidden w-80 shrink-0 lg:block" aria-label="Today">
                         <TodayPanel
                             user={user}
-                            posted={hasPostedToday(user, cycle, currentCycleMemories)}
+                            posted={posted}
                             friends={friends}
                             friendsStatus={friendsStatus}
                             memories={currentCycleMemories}

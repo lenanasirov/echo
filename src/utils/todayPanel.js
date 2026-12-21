@@ -1,10 +1,11 @@
-// The Today panel beside the Feed on a computer: who has posted in the
+// The Today panel beside the Feed on a computer, and the Today strip
+// above it on smaller screens: who has posted in the
 // current Echo cycle. It never shows when the cycle ends, since that is
 // when the next Echo arrives and users shouldn't know it in advance.
 
 /**
  * The user's friends, each with whether they've posted in this cycle and
- * the mood of their latest Echo. Friends who posted come first; within
+ * the mood and id of their latest Echo. Friends who posted come first; within
  * each group, by name. memories are this cycle's, newest first.
  */
 export function getFriendsToday(friends, memories) {
@@ -21,7 +22,7 @@ export function getFriendsToday(friends, memories) {
     return friends
         .map((friend) => {
             const memory = latestByUser.get(friend.id);
-            return { friend, posted: Boolean(memory), mood: memory?.mood ?? null };
+            return { friend, posted: Boolean(memory), mood: memory?.mood ?? null, memoryId: memory?.id ?? null };
         })
         .sort((a, b) => (
             Number(b.posted) - Number(a.posted)
