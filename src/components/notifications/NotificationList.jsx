@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useDispatch, useSelector, useStore } from "react-redux";
 import { Link } from "react-router-dom";
-import { FiBell, FiCamera, FiCheck } from "react-icons/fi";
+import { FiBell, FiCheck, FiMusic } from "react-icons/fi";
 
 import UserAvatar from "../friends/UserAvatar";
 import formatRelativeTime from "../../utils/formatRelativeTime";
@@ -12,6 +12,7 @@ import {
     getAcceptOutcome,
     getNewestId,
     getNotificationBadge,
+    getSongDetail,
     groupByDay,
     isHighlighted
 } from "../../utils/notifications";
@@ -97,8 +98,8 @@ function AcceptRequestButton({ actor }) {
 }
 
 // What the notification is about, on the right: your Echo as a tiny
-// print (its song cover if the photo is missing), or for a friend's new
-// Echo a blank print, since theirs may still be locked.
+// print (its song cover if the photo is missing). A friend's new Echo
+// shows nothing here: the 📷 badge says it, and their photo may be locked.
 function Thumbnail({ notification }) {
     const memory = notification.memory;
     const print = "block w-9 shrink-0 rotate-3 rounded-[3px] bg-[#F6F5F1] p-[3px] pb-2 shadow-md shadow-black/40";
@@ -115,22 +116,13 @@ function Thumbnail({ notification }) {
         return <img src={memory.albumArtUrl} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />;
     }
 
-    if (notification.type === "friends_posted") {
-        return (
-            <span aria-hidden="true" className={print}>
-                <span className="flex aspect-3/4 w-full items-center justify-center rounded-[2px] bg-zinc-300 text-xs text-zinc-500">
-                    <FiCamera />
-                </span>
-            </span>
-        );
-    }
-
     return null;
 }
 
 function NotificationRow({ notification, highlighted, onNavigate }) {
     const { people, action, text, detail, href, profileHref } = describeNotification(notification);
     const badge = getNotificationBadge(notification);
+    const song = getSongDetail(notification);
     const avatar = (
         <span className="relative block">
             <UserAvatar user={notification.actor} size="sm" />
@@ -216,7 +208,16 @@ function NotificationRow({ notification, highlighted, onNavigate }) {
                         {action}
                     </Link>
                 </span>
-                {detail && (
+                {song ? (
+                    <span className="mt-1 flex min-w-0 items-center gap-1.5 text-sm">
+                        <FiMusic aria-hidden="true" className="shrink-0 text-xs text-purple-300" />
+                        <span className="sr-only">Song: </span>
+                        <span className="truncate">
+                            <span className="text-zinc-200">{song.title}</span>
+                            {song.artist && <span className="text-zinc-500"> · {song.artist}</span>}
+                        </span>
+                    </span>
+                ) : detail && (
                     <span className="mt-0.5 block truncate text-sm text-zinc-400">
                         {detail}
                     </span>

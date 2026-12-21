@@ -12,6 +12,7 @@ import {
     getCommentAnchor,
     getNewestId,
     getNotificationBadge,
+    getSongDetail,
     groupByDay,
     isHighlighted,
     parseCommentHash,
@@ -146,6 +147,16 @@ describe("getNotificationBadge", () => {
         assert.equal(getNotificationBadge({ type: "friend_request" }), "👋");
         assert.equal(getNotificationBadge({ type: "friend_accepted" }), "🤝");
         assert.equal(getNotificationBadge({ type: "something_new" }), null);
+    });
+});
+
+describe("getSongDetail", () => {
+    it("names the song on vibes, and on comments only without text", () => {
+        assert.deepEqual(getSongDetail({ type: "memory_like", memory }), { title: "Holocene", artist: "Bon Iver" });
+        assert.deepEqual(getSongDetail({ type: "memory_comment", memory, comment: null }), { title: "Holocene", artist: "Bon Iver" });
+        assert.equal(getSongDetail({ type: "memory_comment", memory, comment: { excerpt: "Nice" } }), null);
+        assert.equal(getSongDetail({ type: "memory_like", memory: { id: 7, songTitle: null } }), null);
+        assert.equal(getSongDetail({ type: "friends_posted", memory }), null);
     });
 });
 

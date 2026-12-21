@@ -158,6 +158,21 @@ export function describeNotification(notification) {
     };
 }
 
+/**
+ * The song a notification's second line names, as { title, artist }, or
+ * null when that line is something else (a comment) or there is none.
+ * The list marks it with a note so it reads as a song.
+ */
+export function getSongDetail(notification) {
+    const memory = notification?.memory;
+    const isSongLine = notification?.type === "memory_like"
+        || (notification?.type === "memory_comment" && !notification.comment?.excerpt);
+
+    return isSongLine && memory?.songTitle
+        ? { title: memory.songTitle, artist: memory.songArtist ?? null }
+        : null;
+}
+
 // The small mark on the avatar's corner, saying at a glance what
 // happened: the vibe given (the newest person's), or one per kind.
 const BADGES = {
