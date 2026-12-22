@@ -413,8 +413,11 @@ function VibeButton({ memory, className = "" }) {
             ref={rootRef}
             onPointerEnter={onHoverStart}
             onPointerLeave={onHoverEnd}
-            className={`relative flex h-10 items-center rounded-full border transition ${current ? "" : "border-white/10 bg-white/[0.03] paper:border-black/10 paper:bg-white/70"} ${className}`}
-            style={current ? { backgroundColor: tint(current.color, 0.16), borderColor: current.color } : undefined}
+            // Small and quiet beside the faces: a soft tint of your vibe, not a
+            // solid outline. With a mouse in a narrow row (the Feed on a
+            // desktop) smaller still; touch keeps a finger-sized target.
+            className={`relative flex h-9 items-center pointer-fine:@max-[30rem]:h-8 rounded-full border transition ${current ? "" : "border-white/10 bg-white/[0.03] paper:border-black/10 paper:bg-white/60"} ${className}`}
+            style={current ? { backgroundColor: tint(current.color, 0.12), borderColor: tint(current.color, 0.4) } : undefined}
         >
             <button
                 type="button"
@@ -427,7 +430,7 @@ function VibeButton({ memory, className = "" }) {
                 onContextMenu={(event) => event.preventDefault()}
                 disabled={isSaving}
                 aria-label={label}
-                className="group flex h-full select-none items-center gap-1.5 rounded-l-full pl-2 pr-2.5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 disabled:cursor-wait [-webkit-touch-callout:none]"
+                className="group flex h-full select-none items-center gap-1.5 rounded-l-full pl-2 pr-2 pointer-fine:@max-[30rem]:pl-1.5 pointer-fine:@max-[30rem]:pr-1.5 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 disabled:cursor-wait [-webkit-touch-callout:none]"
             >
                 {isSaving ? (
                     <span aria-hidden="true" className="flex h-6 w-6 items-center justify-center">
@@ -436,15 +439,16 @@ function VibeButton({ memory, className = "" }) {
                 ) : (
                     <span
                         aria-hidden="true"
-                        className="text-[1.35rem] leading-none transition group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                        className="text-[1.15rem] leading-none pointer-fine:@max-[30rem]:text-base transition group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                     >
                         {shown.emoji}
                     </span>
                 )}
-                {/* On the narrowest phones the emoji alone */}
+                {/* In a narrow row (phones, the Feed on a desktop) the emoji
+                    alone, so there's room for the faces and names */}
                 <span
                     aria-hidden="true"
-                    className={`text-sm font-medium max-[359px]:hidden ${current ? "text-white paper:text-[#26263A]" : "text-zinc-300 paper:text-zinc-600"}`}
+                    className={`text-sm font-medium @max-[30rem]:hidden ${current ? "text-white paper:text-[#26263A]" : "text-zinc-300 paper:text-zinc-600"}`}
                 >
                     {current ? current.label : "Vibe"}
                 </span>
@@ -452,8 +456,8 @@ function VibeButton({ memory, className = "" }) {
 
             <span
                 aria-hidden="true"
-                className={`h-5 w-px ${current ? "" : "bg-white/10 paper:bg-black/10"}`}
-                style={current ? { backgroundColor: current.color, opacity: 0.5 } : undefined}
+                className={`h-4 w-px pointer-fine:@max-[30rem]:h-3.5 ${current ? "" : "bg-white/10 paper:bg-black/10"}`}
+                style={current ? { backgroundColor: current.color, opacity: 0.3 } : undefined}
             />
 
             <button
@@ -476,7 +480,7 @@ function VibeButton({ memory, className = "" }) {
                 aria-haspopup="menu"
                 aria-expanded={isOpen}
                 aria-controls={isOpen ? trayId : undefined}
-                className="flex h-full w-8 items-center justify-center rounded-r-full text-zinc-400 transition hover:text-white paper:text-zinc-500 paper:hover:text-[#26263A] focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 disabled:cursor-wait"
+                className="flex h-full w-7 items-center justify-center rounded-r-full text-sm pointer-fine:@max-[30rem]:w-6 pointer-fine:@max-[30rem]:text-xs text-zinc-400 transition hover:text-white paper:text-zinc-500 paper:hover:text-[#26263A] focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 disabled:cursor-wait"
             >
                 <FiChevronUp aria-hidden="true" className={`transition ${isOpen ? "" : "rotate-180"}`} />
             </button>

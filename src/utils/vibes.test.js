@@ -8,6 +8,7 @@ import {
     describeVibeLead,
     describeVibeSummary,
     describeVibers,
+    describeVibersShort,
     getAuraBackdrop,
     getAuraColors,
     getAuraStops,
@@ -130,6 +131,21 @@ describe("describeVibeLead", () => {
             describeVibeLead({ hyped: 1, wow: 1, aww: 1, crying: 1 }),
             { emoji: "😮🥹😭", text: "Mixed vibes" }
         );
+    });
+});
+
+describe("describeVibersShort", () => {
+    it("is null without vibes", () => {
+        assert.equal(describeVibersShort([], 0), null);
+    });
+
+    it("names the newest person and counts the rest", () => {
+        assert.deepEqual(describeVibersShort([person(1, "Ana")], 1), { name: "Ana", more: 0 });
+        assert.deepEqual(describeVibersShort([person(1, "Ana"), person(2, "Ben")], 4), { name: "Ana", more: 3 });
+    });
+
+    it("calls the viewer you", () => {
+        assert.deepEqual(describeVibersShort([person(7, "Me"), person(2, "Ben")], 2, 7), { name: "you", more: 1 });
     });
 });
 

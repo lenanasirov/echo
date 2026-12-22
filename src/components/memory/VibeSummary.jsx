@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import UserAvatar from "../friends/UserAvatar";
 import VibesPanel from "./VibesPanel";
 import { useAuth } from "../../hooks/useAuth";
-import { VIBES, describeVibeSummary, getVibe } from "../../utils/vibes";
+import { VIBES, describeVibeSummary, describeVibersShort, getVibe } from "../../utils/vibes";
 
 // Stand-ins for the faces on your own Echo before anyone reacts.
 const WAITING = VIBES.slice(0, 3);
@@ -34,7 +34,7 @@ export function WaitingForVibes({ text = "Waiting for vibes", className = "" }) 
 /**
  * The vibes line under an Echo: the newest 3 people's faces, overlapping,
  * each ringed in its vibe's colour and wearing its emoji, then "Ana, Ben
- * and 3 others". Screen readers hear "Mostly Dying, from Ana, Ben and 3
+ * and 3 others" ("Ana and 4 others" for three or more, or in a narrow row). Screen readers hear "Mostly Dying, from Ana, Ben and 3
  * others". Opens the full list. Nothing on locked Echoes; without vibes,
  * nothing, or with `showEmpty` (on your own Echo) the same line waiting:
  * dashed circles where the faces go, each with a faint vibe, and
@@ -54,6 +54,10 @@ function VibeSummary({ memory, showEmpty = false, className = "" }) {
     }
 
     const faces = (memory.recentVibers ?? []).slice(0, 3);
+    const short = describeVibersShort(memory.recentVibers, memory.vibeCount, user?.id);
+    // Three or more names never fit beside the button, so "Ana +3" shows
+    // on every screen; one or two are written out where the row has room.
+    const alwaysShort = short && short.more >= 2;
 
     return (
         <>
@@ -96,9 +100,26 @@ function VibeSummary({ memory, showEmpty = false, className = "" }) {
                     })}
                 </span>
 
-                {/* On the narrowest phones only the faces show; screen readers
-                    still hear the names. */}
-                <span className="line-clamp-2 min-w-0 leading-tight max-[359px]:sr-only">
+                {/* The newest name and a count ("Ana and 3 others") for three or more
+                    people, or in a narrow row (phones); on the narrowest
+                    phones only the faces. Screen readers always hear the
+                    full names. */}
+                {short && (
+                    <span aria-hidden="true" className={`flex min-w-0 pr-0.5 leading-tight max-[359px]:hidden ${alwaysShort ? "" : "@min-[26rem]:hidden"}`}>
+                        {/* A long name gives way, never the count. The bit of
+                            padding is slack, so browser zoom rounding can't
+                            cut a short name like "xxx". */}
+                        <span className="truncate font-medium text-zinc-200 group-hover:text-white paper:text-[#26263A] paper:group-hover:text-black">
+                            {short.name}
+                        </span>
+                        {short.more > 0 && (
+                            <span className="shrink-0 whitespace-pre">
+                                {` and ${short.more} ${short.more === 1 ? "other" : "others"}`}
+                            </span>
+                        )}
+                    </span>
+                )}
+                <span className={`line-clamp-2 min-w-0 leading-tight ${alwaysShort ? "sr-only" : "@max-[26rem]:sr-only"}`}>
                     <span className="sr-only">{summary.lead.text}, from </span>
                     {summary.people.map((part, index) => (part.strong ? (
                         <span key={index} className="font-medium text-zinc-200 group-hover:text-white paper:text-[#26263A] paper:group-hover:text-black">
