@@ -9,6 +9,29 @@ import { VIBES, describeVibeSummary, getVibe } from "../../utils/vibes";
 const WAITING = VIBES.slice(0, 3);
 
 /**
+ * An Echo without vibes: dashed circles where the faces go, each with a
+ * faint vibe, and a line of text ("Waiting for vibes" by default).
+ */
+export function WaitingForVibes({ text = "Waiting for vibes", className = "" }) {
+    return (
+        <p className={`flex min-w-0 items-center gap-2 py-1 text-sm text-zinc-400 paper:text-zinc-600 ${className}`}>
+            <span aria-hidden="true" className="flex shrink-0 items-center pr-1">
+                {WAITING.map((vibe, index) => (
+                    <span
+                        key={vibe.id}
+                        className={`flex h-7 w-7 items-center justify-center rounded-full border-[1.5px] border-dashed border-white/25 bg-[#15151D] text-xs paper:border-zinc-400/70 paper:bg-[#F6F5F1] ${index > 0 ? "-ml-2" : ""}`}
+                        style={{ zIndex: WAITING.length - index }}
+                    >
+                        <span className="opacity-60 grayscale-[35%]">{vibe.emoji}</span>
+                    </span>
+                ))}
+            </span>
+            <span className="truncate">{text}</span>
+        </p>
+    );
+}
+
+/**
  * The vibes line under an Echo: the newest 3 people's faces, overlapping,
  * each ringed in its vibe's colour and wearing its emoji, then "Ana, Ben
  * and 3 others". Screen readers hear "Mostly Dying, from Ana, Ben and 3
@@ -26,20 +49,7 @@ function VibeSummary({ memory, showEmpty = false, className = "" }) {
 
     if (!summary) {
         return showEmpty && memory && !memory.locked ? (
-            <p className={`flex min-w-0 items-center gap-2 py-1 text-sm text-zinc-400 paper:text-zinc-600 ${className}`}>
-                <span aria-hidden="true" className="flex shrink-0 items-center pr-1">
-                    {WAITING.map((vibe, index) => (
-                        <span
-                            key={vibe.id}
-                            className={`flex h-7 w-7 items-center justify-center rounded-full border-[1.5px] border-dashed border-white/25 bg-[#15151D] text-xs paper:border-zinc-400/70 paper:bg-[#F6F5F1] ${index > 0 ? "-ml-2" : ""}`}
-                            style={{ zIndex: WAITING.length - index }}
-                        >
-                            <span className="opacity-60 grayscale-[35%]">{vibe.emoji}</span>
-                        </span>
-                    ))}
-                </span>
-                <span className="truncate">Waiting for vibes</span>
-            </p>
+            <WaitingForVibes className={className} />
         ) : null;
     }
 
