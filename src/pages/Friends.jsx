@@ -7,6 +7,7 @@ import {
     fetchFriends,
     fetchFriendRequests
 } from "../store/slices/friendsSlice";
+import { useFriendSuggestions } from "../hooks/useFriendSuggestions";
 import { searchUsers } from "../services/friendService";
 import {
     FRIENDSHIP_STATUS,
@@ -15,8 +16,9 @@ import {
     normalizeSearchQuery
 } from "../utils/friendship";
 import formatRelativeTime from "../utils/formatRelativeTime";
-import UserRow, { UserRowSkeleton } from "../components/friends/UserRow";
+import UserRow, { UserList, UserRowSkeleton } from "../components/friends/UserRow";
 import FriendActions from "../components/friends/FriendActions";
+import AddFriendButton from "../components/friends/AddFriendButton";
 
 const TABS = [
     { id: "friends", label: "Friends" },
@@ -26,12 +28,19 @@ const TABS = [
 
 const SEARCH_DELAY_MS = 300;
 
+// The search box takes focus only with a mouse or trackpad: on a touch
+// screen that would open the keyboard over the suggestions.
+function canAutoFocus() {
+    return typeof window !== "undefined"
+        && window.matchMedia?.("(pointer: fine)").matches === true;
+}
+
 function formatFriendsSince(date) {
     if (!date) {
         return null;
     }
 
-    return `Friends since ${new Date(date).toLocaleDateString(undefined, {
+    return `since ${new Date(date).toLocaleDateString(undefined, {
         month: "short",
         year: "numeric"
     })}`;
@@ -39,23 +48,21 @@ function formatFriendsSince(date) {
 
 function SkeletonList({ count = 3 }) {
     return (
-        <ul className="mt-6 space-y-3" aria-label="Loading">
+        <UserList className="mt-4 sm:mt-6" aria-label="Loading">
             {Array.from({ length: count }, (_, index) => (
                 <UserRowSkeleton key={index} />
             ))}
-        </ul>
+        </UserList>
     );
 }
 
 function EmptyPanel({ icon: Icon, title, description, action }) {
     return (
-        <div className="mt-6 flex flex-col items-center rounded-3xl border border-dashed border-white/10 px-6 py-12 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-purple-500/10 text-xl text-purple-300">
-                <Icon aria-hidden="true" />
-            </div>
-            <p className="mt-4 font-semibold text-white">{title}</p>
+        <div className="mt-10 flex flex-col items-center px-6 text-center sm:mt-14">
+            <Icon aria-hidden="true" className="text-2xl text-zinc-600" />
+            <p className="mt-3 font-medium text-zinc-200">{title}</p>
             {description && (
-                <p className="mt-1 max-w-sm text-sm text-zinc-400">{description}</p>
+                <p className="mt-1 max-w-xs text-sm text-zinc-500">{description}</p>
             )}
             {action && <div className="mt-5">{action}</div>}
         </div>
@@ -73,12 +80,16 @@ function ErrorBanner({ children }) {
     );
 }
 
-function GoToFindButton({ onClick, children = "Find friends" }) {
+// The gradient button when finding friends is the next step; outlined
+// where it is only one of the ways on.
+function GoToFindButton({ onClick, outlined = false, children = "Find friends" }) {
     return (
         <button
             type="button"
             onClick={onClick}
-            className="inline-flex items-center gap-2 rounded-full bg-linear-to-r from-purple-500 to-pink-500 px-5 py-2.5 text-sm font-medium text-white transition hover:opacity-90"
+            className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition ${outlined
+                ? "border border-purple-400/40 text-purple-200 hover:border-purple-300 hover:text-white"
+                : "bg-linear-to-r from-purple-500 to-pink-500 text-white hover:opacity-90"}`}
         >
             <FiSearch aria-hidden="true" />
             {children}
@@ -110,7 +121,7 @@ function FriendsTab({ onFind }) {
             )}
 
             {friends.length > 0 && (
-                <ul className="mt-4 space-y-2 sm:mt-6 sm:space-y-3">
+                <UserList className="mt-4 sm:mt-6">
                     {friends.map((friend) => (
                         <UserRow
                             key={friend.id}
@@ -125,37 +136,38 @@ function FriendsTab({ onFind }) {
                             />
                         </UserRow>
                     ))}
-                </ul>
+                </UserList>
             )}
         </>
     );
 }
 
-function RequestSection({ title, requests, status, detailPrefix }) {
+function RequestSection({ title, requests, status }) {
     if (requests.length === 0) {
         return null;
     }
 
     return (
-        <section className="mt-8">
-            <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-zinc-400">
+        <section className="mt-6 sm:mt-8">
+            <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-400">
                 {title}
                 <span className="rounded-full bg-white/5 px-2 py-0.5 text-xs text-zinc-300">
                     {requests.length}
                 </span>
             </h2>
 
-            <ul className="mt-3 space-y-3">
+            <UserList className="mt-3">
                 {requests.map((request) => (
                     <UserRow
                         key={request.user.id}
                         user={request.user}
-                        detail={`${detailPrefix} ${formatRelativeTime(request.createdAt)}`}
+                        detail={formatRelativeTime(request.createdAt)}
+                        inline
                     >
-                        <FriendActions user={request.user} status={status} />
+                        <FriendActions user={request.user} status={status} compact />
                     </UserRow>
                 ))}
-            </ul>
+            </UserList>
         </section>
     );
 }
@@ -181,7 +193,7 @@ function RequestsTab({ onFind }) {
                     icon={FiInbox}
                     title="No pending requests"
                     description="Requests you send or receive will show up here."
-                    action={<GoToFindButton onClick={onFind} />}
+                    action={<GoToFindButton onClick={onFind} outlined />}
                 />
             )}
 
@@ -189,21 +201,53 @@ function RequestsTab({ onFind }) {
                 title="Received"
                 requests={requests.incoming}
                 status={FRIENDSHIP_STATUS.PENDING_INCOMING}
-                detailPrefix="Sent you a request"
             />
 
             <RequestSection
                 title="Sent"
                 requests={requests.outgoing}
                 status={FRIENDSHIP_STATUS.PENDING_OUTGOING}
-                detailPrefix="Requested"
             />
         </>
     );
 }
 
+// People the user may know, shown before they search.
+function Suggestions() {
+    const friendCount = useSelector((state) => state.friends.friends.length);
+    const suggestions = useFriendSuggestions({ enabled: true, reloadKey: friendCount });
+
+    if (suggestions.length === 0) {
+        return null;
+    }
+
+    return (
+        <section className="mt-6 sm:mt-8" aria-labelledby="suggestions-title">
+            <h2 id="suggestions-title" className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                People you may know
+            </h2>
+
+            <UserList className="mt-3">
+                {suggestions.map((person) => (
+                    <UserRow
+                        key={person.id}
+                        user={person}
+                        detail={person.mutualFriends > 0
+                            ? `${person.mutualFriends} mutual ${person.mutualFriends === 1 ? "friend" : "friends"}`
+                            : null}
+                        inline
+                    >
+                        <AddFriendButton person={person} size="md" />
+                    </UserRow>
+                ))}
+            </UserList>
+        </section>
+    );
+}
+
 function FindTab() {
     const [text, setText] = useState("");
+    const [autoFocus] = useState(canAutoFocus);
 
     // The latest finished search. Loading and empty states are derived
     // from whether it belongs to the current query.
@@ -278,7 +322,7 @@ function FindTab() {
     };
 
     return (
-        <div className="mt-6">
+        <div className="mt-4 sm:mt-6">
             <label htmlFor="friend-search" className="sr-only">
                 Search by name or username
             </label>
@@ -298,7 +342,7 @@ function FindTab() {
                     maxLength={50}
                     placeholder="Search by name or username"
                     autoComplete="off"
-                    autoFocus
+                    autoFocus={autoFocus}
                     className="
                         w-full
                         rounded-full
@@ -335,13 +379,13 @@ function FindTab() {
                 </div>
             </div>
 
-            {!query && (
+            {!query && text.trim() && (
                 <p className="mt-3 px-4 text-sm text-zinc-500">
-                    {text.trim()
-                        ? `Keep typing: at least ${SEARCH_MIN_LENGTH} characters.`
-                        : "Search for people you know by their name or username."}
+                    Keep typing: at least {SEARCH_MIN_LENGTH} characters.
                 </p>
             )}
+
+            {!text.trim() && <Suggestions />}
 
             {error && <ErrorBanner>{error}</ErrorBanner>}
 
@@ -356,9 +400,9 @@ function FindTab() {
             )}
 
             {query && results.length > 0 && (
-                <ul
+                <UserList
                     aria-busy={isSearching}
-                    className={`mt-6 space-y-3 transition ${isSearching ? "opacity-60" : ""}`}
+                    className={`mt-4 transition sm:mt-6 ${isSearching ? "opacity-60" : ""}`}
                 >
                     {results.map((user) => (
                         <UserRow key={user.id} user={user}>
@@ -370,7 +414,7 @@ function FindTab() {
                             />
                         </UserRow>
                     ))}
-                </ul>
+                </UserList>
             )}
         </div>
     );

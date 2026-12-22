@@ -1,13 +1,12 @@
 import { useState } from "react";
-import { useDispatch } from "react-redux";
 import { Link } from "react-router-dom";
-import { FiCheck, FiClock, FiMusic, FiPlus, FiUserPlus } from "react-icons/fi";
+import { FiCheck, FiMusic, FiPlus } from "react-icons/fi";
 
 import RecordDisc from "../recap/RecordDisc";
 import UserAvatar from "../friends/UserAvatar";
+import AddFriendButton from "../friends/AddFriendButton";
 import useImage from "../../hooks/useImage";
 import { useFriendSuggestions } from "../../hooks/useFriendSuggestions";
-import { sendFriendRequest } from "../../store/slices/friendsSlice";
 import { getMood, getMoodColor } from "../../utils/moods";
 import { FEW_FRIENDS, WEEK, getFriendsToday, getStreakHint } from "../../utils/todayPanel";
 
@@ -218,23 +217,8 @@ function FriendRow({ friend, posted, mood }) {
     );
 }
 
-// One person the user may know, with Add. After Add it says Requested;
-// someone who had already asked the user becomes a friend right away.
+// One person the user may know, with Add.
 function SuggestionRow({ person }) {
-    const dispatch = useDispatch();
-    const [state, setState] = useState("idle");
-
-    const add = async () => {
-        setState("sending");
-
-        try {
-            const result = await dispatch(sendFriendRequest({ userId: person.id })).unwrap();
-            setState(result.status === "friends" ? "friends" : "sent");
-        } catch {
-            setState("failed");
-        }
-    };
-
     const detail = person.mutualFriends > 0
         ? `${person.mutualFriends} mutual ${person.mutualFriends === 1 ? "friend" : "friends"}`
         : `@${person.username}`;
@@ -249,22 +233,7 @@ function SuggestionRow({ person }) {
                 </span>
             </Link>
 
-            {state === "sent" || state === "friends" ? (
-                <span className="flex shrink-0 items-center gap-1 text-xs text-zinc-400">
-                    {state === "sent" ? <><FiClock aria-hidden="true" /> Requested</> : <><FiCheck aria-hidden="true" /> Friends</>}
-                </span>
-            ) : (
-                <button
-                    type="button"
-                    onClick={add}
-                    disabled={state === "sending"}
-                    className="flex shrink-0 items-center gap-1.5 rounded-full border border-purple-400/40 bg-purple-500/10 px-3 py-1.5 text-xs font-medium text-purple-200 transition hover:border-purple-300 hover:bg-purple-500/20 hover:text-white disabled:opacity-50"
-                    aria-label={`Add ${person.name} as a friend`}
-                >
-                    <FiUserPlus aria-hidden="true" />
-                    {state === "sending" ? "Adding..." : state === "failed" ? "Try again" : "Add"}
-                </button>
-            )}
+            <AddFriendButton person={person} />
         </li>
     );
 }
