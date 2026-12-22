@@ -83,7 +83,13 @@ function ProfileHeader({
         ...counts,
         ...(showStreak ? [{
             label: "Day streak",
-            value: `🔥 ${streak}`,
+            // The flame is faded until there's a streak to keep.
+            value: (
+                <>
+                    <span aria-hidden="true" className={streak === 0 ? "opacity-40 grayscale" : ""}>🔥</span>
+                    {" "}{streak}
+                </>
+            ),
             title: "Days in a row with an Echo",
             valueClass: streak >= STREAK_GLOW_DAYS
                 ? "text-orange-300 drop-shadow-[0_0_10px_rgba(251,146,60,0.6)]"

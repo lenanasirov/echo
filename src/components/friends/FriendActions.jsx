@@ -85,12 +85,6 @@ const VARIANTS = {
     `
 };
 
-// A short line under an action in the status menu.
-const MENU_HINTS = {
-    remove: "Stop sharing Echoes",
-    cancel: "Withdraw your request"
-};
-
 const STATUS_CHIPS = {
     [FRIENDSHIP_STATUS.FRIENDS]: { icon: FiUserCheck, label: "Friends" },
     [FRIENDSHIP_STATUS.PENDING_OUTGOING]: { icon: FiClock, label: "Requested" }
@@ -235,25 +229,8 @@ function StatusMenu({ chip, action, disabled, pendingLabel, onSelect, iconOnly =
                     role="menu"
                     aria-label={chip.label}
                     tabIndex={-1}
-                    className={iconOnly
-                        ? "absolute right-0 top-full z-20 mt-1 rounded-xl border border-white/10 bg-[#1C1C26] p-1 text-left shadow-xl shadow-black/60 outline-none"
-                        : "absolute left-1/2 top-full z-20 mt-2 w-56 -translate-x-1/2 rounded-2xl border border-white/10 bg-[#1C1C26] p-1.5 text-left shadow-2xl shadow-black/60 outline-none"}
+                    className={`absolute top-full z-20 mt-1 rounded-xl border border-white/10 bg-[#1C1C26] p-1 text-left shadow-xl shadow-black/60 outline-none ${iconOnly ? "right-0" : "left-1/2 -translate-x-1/2"}`}
                 >
-                    {iconOnly ? (
-                        <button
-                            ref={itemRef}
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                                setOpen(false);
-                                onSelect();
-                            }}
-                            className="flex w-full items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-red-300 outline-none transition hover:bg-red-500/10 hover:text-red-200 focus-visible:bg-red-500/10"
-                        >
-                            {Icon && <Icon size={15} aria-hidden="true" />}
-                            {action.label}
-                        </button>
-                    ) : (
                     <button
                         ref={itemRef}
                         type="button"
@@ -262,23 +239,11 @@ function StatusMenu({ chip, action, disabled, pendingLabel, onSelect, iconOnly =
                             setOpen(false);
                             onSelect();
                         }}
-                        className="group flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left outline-none transition hover:bg-white/5 focus-visible:bg-white/5"
+                        className="flex w-full items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-red-300 outline-none transition hover:bg-red-500/10 hover:text-red-200 focus-visible:bg-red-500/10"
                     >
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-500/10 text-red-300 transition group-hover:bg-red-500/20">
-                            {Icon && <Icon size={15} aria-hidden="true" />}
-                        </span>
-                        <span className="min-w-0">
-                            <span className="block text-sm font-medium text-red-300 group-hover:text-red-200">
-                                {action.label}
-                            </span>
-                            {MENU_HINTS[action.type] && (
-                                <span className="block text-xs text-zinc-500">
-                                    {MENU_HINTS[action.type]}
-                                </span>
-                            )}
-                        </span>
+                        {Icon && <Icon size={15} aria-hidden="true" />}
+                        {action.label}
                     </button>
-                    )}
                 </div>
             )}
         </div>
