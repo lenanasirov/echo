@@ -36,8 +36,10 @@ function MemoryActions({ memory, isOwnEcho, onComment, onFeed = false, className
     );
 
     return (
-        <div className={className}>
-            <div className="-mr-2 flex min-h-10 items-center gap-2">
+        // A container, so the vibe button and line can fit themselves to
+        // the row's width rather than the screen's.
+        <div className={`@container ${className ?? ""}`}>
+            <div className="-mr-2 mt-1 flex min-h-10 items-center gap-2">
                 {!isOwnEcho && <VibeButton memory={memory} className="shrink-0" />}
                 <VibeSummary memory={memory} showEmpty={isOwnEcho} />
                 <div className="ml-auto shrink-0">{commentButton}</div>

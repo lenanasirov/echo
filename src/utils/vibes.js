@@ -185,6 +185,22 @@ export function describeVibers(recentVibers = [], vibeCount = 0, viewerId = null
 }
 
 /**
+ * Who gave the vibes in a few characters, for a narrow row: the newest
+ * person and how many more, { name: "Ana", more: 3 } (shown "Ana and 3 others"), or
+ * null without vibes. The viewer is "you".
+ */
+export function describeVibersShort(recentVibers = [], vibeCount = 0, viewerId = null) {
+    const count = Math.max(Number(vibeCount) || 0, recentVibers.length);
+    const first = recentVibers[0];
+
+    if (count === 0 || !first) {
+        return null;
+    }
+
+    return { name: isViewer(first, viewerId) ? "you" : first.name, more: count - 1 };
+}
+
+/**
  * The whole summary line, e.g. "😂 Mostly Dying · Ana, Ben and 3 others":
  * { lead, people, text }, or null without vibes. The words carry the
  * meaning, so it never relies on colour.
