@@ -5,6 +5,7 @@ import { describeCameraError, fitWithin, getCameraUnavailableReason, getCentered
 import { ECHO_IMAGE_TYPES, getEchoImageError } from "../../utils/echoImage";
 import EchoPhoto from "../memory/EchoPhoto";
 import StepProgress from "./StepProgress";
+import { getFromStorage, saveToStorage } from "../../utils/storage";
 
 // Echo photos are 3:4, as the camera shows them. The main photo is saved
 // at most 1440 tall, the selfie at most 960.
@@ -52,6 +53,26 @@ function grabFrame(video, { mirrored, maxSide }) {
 
 const ROUND_BUTTON = "flex h-12 w-12 tall:h-14 tall:w-14 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-40";
 // The frame's width from sm up; the buttons under it keep within it.
+// The two-photo hint shows until this many pairs have been taken.
+const HINT_KEY = "echo.cameraPairsTaken";
+const HINT_PAIRS = 3;
+
+function readPairsTaken() {
+    try {
+        return Number(getFromStorage(HINT_KEY)) || 0;
+    } catch {
+        return HINT_PAIRS;
+    }
+}
+
+function countPairTaken() {
+    try {
+        saveToStorage(HINT_KEY, readPairsTaken() + 1);
+    } catch {
+        // Without storage the hint just keeps showing.
+    }
+}
+
 const FRAME_WIDTH = "sm:w-[min(24rem,calc((100dvh-20rem)*0.75))] md:w-[min(28rem,calc((100dvh-18rem)*0.75))] tall:w-[min(30rem,calc((100dvh-21rem)*0.75))]";
 const PILL = "flex h-12 flex-1 items-center justify-center gap-2 rounded-full text-[15px] font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400";
 
@@ -87,6 +108,8 @@ function EchoCamera({ step, totalSteps, onPhotos, onClose }) {
     const [firstShot, setFirstShot] = useState(null);
     const [secondsLeft, setSecondsLeft] = useState(COUNTDOWN);
     const [taken, setTaken] = useState(null);
+    // Read once, so the hint doesn't vanish while the camera is open.
+    const [showHint] = useState(() => readPairsTaken() < HINT_PAIRS);
 
     const isReviewing = phase === "review";
 
@@ -177,6 +200,7 @@ function EchoCamera({ step, totalSteps, onPhotos, onClose }) {
             setTaken(isSelfie
                 ? { image: first.dataUrl, selfie: second }
                 : { image: second, selfie: first.dataUrl });
+            countPairTaken();
         } catch (error) {
             console.error("Failed to take the second photo:", error);
             setTaken({ image: first.dataUrl, selfie: null });
@@ -297,9 +321,10 @@ function EchoCamera({ step, totalSteps, onPhotos, onClose }) {
             </div>
 
             {isReviewing && taken ? (
-                // The photos as the Echo will show them, to use or retake.
-                <div className="mx-auto flex w-[min(100%-2rem,calc((100dvh-12rem)*0.66))] flex-col sm:w-[min(24rem,calc((100dvh-14rem)*0.66))] short:w-[min(24rem,calc((100dvh-14.5rem)*0.66))] md:w-[min(26rem,calc((100dvh-14.5rem)*0.66))] short:md:w-[min(26rem,calc((100dvh-14.5rem)*0.66))]">
-                    <EchoPhoto image={taken.image} selfie={taken.selfie} alt="Your photo" />
+                // The photos as the Echo will show them, to use or retake,
+                // on a print with a Polaroid's deep bottom edge.
+                <div className="mx-auto flex w-[min(100%-2rem,calc((100dvh-12rem)*0.66))] flex-col sm:w-[min(24rem,calc((100dvh-14rem)*0.6))] short:w-[min(24rem,calc((100dvh-14.5rem)*0.6))] md:w-[min(26rem,calc((100dvh-14.5rem)*0.6))] short:md:w-[min(26rem,calc((100dvh-14.5rem)*0.6))]">
+                    <EchoPhoto image={taken.image} selfie={taken.selfie} alt="Your photo" deepEdge />
                     {taken.selfie && (
                         <p className="mt-3 text-center text-sm text-zinc-400">Tap the small photo to swap them</p>
                     )}
@@ -322,7 +347,7 @@ function EchoCamera({ step, totalSteps, onPhotos, onClose }) {
                 <>
                     {/* The frame: what the photo will be, with the buttons over
                         its bottom. On phones it fits the screen; from sm up the page. */}
-                    <div className={`relative mx-auto aspect-[3/4] w-[min(100%,calc((100dvh-15rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))*0.75))] shrink-0 overflow-hidden rounded-3xl bg-zinc-950 ${FRAME_WIDTH} sm:border sm:border-white/10`}>
+                    <div className={`relative mx-auto aspect-[3/4] w-[min(100%-1rem,calc((100dvh-15rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))*0.75))] shrink-0 overflow-hidden rounded-3xl bg-zinc-950 ${FRAME_WIDTH} sm:border sm:border-white/10`}>
                         {problem ? (
                             <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center text-sm text-zinc-300">
                                 <FiCameraOff aria-hidden="true" className="text-4xl text-zinc-500" />
@@ -362,7 +387,7 @@ function EchoCamera({ step, totalSteps, onPhotos, onClose }) {
                                             alt=""
                                             className="absolute left-3 top-3 aspect-[3/4] w-[24%] rounded-xl object-cover shadow-lg shadow-black/50 ring-2 ring-black/60"
                                         />
-                                        <div role="status" className="absolute inset-x-0 top-[30%] flex flex-col items-center text-white [text-shadow:0_2px_12px_rgba(0,0,0,0.7)]">
+                                        <div role="status" className="absolute inset-0 flex flex-col items-center justify-center text-white [text-shadow:0_2px_12px_rgba(0,0,0,0.7)]">
                                             <span className="text-base font-semibold">
                                                 {facing === "user" ? "Now your selfie" : "Now the back camera"}
                                             </span>
@@ -423,9 +448,15 @@ function EchoCamera({ step, totalSteps, onPhotos, onClose }) {
                         <p role="alert" className="mt-3 px-5 text-center text-sm text-red-400">{fileError}</p>
                     )}
 
-                    {canFlip && !problem && (
+                    {/* How the two photos work, in the order Flip set, for
+                        the first few pairs; during the countdown, always */}
+                    {canFlip && !problem && (isCountingDown || showHint) && (
                         <p className="mt-auto pb-3 pt-2 text-center text-xs text-zinc-500 sm:mt-3">
-                            {isCountingDown ? "Tap the shutter to take it now" : "One tap takes both: the back camera, then a selfie"}
+                            {isCountingDown
+                                ? "Tap the shutter to take it now"
+                                : facing === "user"
+                                    ? "One tap takes both: a selfie, then the back camera"
+                                    : "One tap takes both: the back camera, then a selfie"}
                         </p>
                     )}
                 </>

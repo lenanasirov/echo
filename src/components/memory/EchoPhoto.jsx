@@ -18,9 +18,11 @@ const MAX_HEIGHT = "min(42rem, 80vh)";
  * top-left corner. Tapping the inset swaps the two photos. `header`, when
  * given, sits on the print's thin top edge; `footer` is handwritten under
  * the caption, in grey; `children` are printed at the bottom, under both.
- * `alt` describes the main photo; `className` places the print.
+ * `alt` describes the main photo; `className` places the print. With
+ * `deepEdge`, the bottom edge is deep even without a caption, like a
+ * Polaroid (before the caption is written).
  */
-function EchoPhoto({ image, selfie = null, caption = "", header = null, footer = null, children = null, alt = "", className = "", maxHeight = MAX_HEIGHT }) {
+function EchoPhoto({ image, selfie = null, caption = "", header = null, footer = null, children = null, alt = "", className = "", maxHeight = MAX_HEIGHT, deepEdge = false }) {
     const [isSwapped, setIsSwapped] = useState(false);
     const [ratio, setRatio] = useState(selfie ? TALL : WIDE);
 
@@ -74,7 +76,7 @@ function EchoPhoto({ image, selfie = null, caption = "", header = null, footer =
                 </div>
 
                 {/* The print's deep bottom edge, with the caption on it */}
-                <div className={`flex flex-col items-center justify-center px-[4cqw] ${written || footer ? "min-h-[min(22cqw,7rem)] py-[min(2.5cqw,0.75rem)]" : children ? "h-2" : "h-[min(9cqw,3rem)]"}`}>
+                <div className={`flex flex-col items-center justify-center px-[4cqw] ${written || footer || deepEdge ? "min-h-[min(22cqw,7rem)] py-[min(2.5cqw,0.75rem)]" : children ? "h-2" : "h-[min(9cqw,3rem)]"}`}>
                     {written && (
                         // dir="auto": Hebrew reads right to left, punctuation too
                         <p dir="auto" className="line-clamp-2 px-[0.2em] pb-[0.12em] text-center font-hand text-[min(8cqw,2rem)] font-semibold leading-[1.25] max-w-full wrap-anywhere text-[#26263A]">
