@@ -2,94 +2,98 @@ import { FiMessageCircle, FiMusic } from "react-icons/fi";
 import { Link } from "react-router-dom";
 
 import useImage from "../../hooks/useImage";
-import { describeEcho, formatEchoDay, groupEchoesByMonth } from "../../utils/echoGrid";
+import { describeEcho, formatEchoDay, getEchoTilt, groupEchoesByMonth } from "../../utils/echoGrid";
+import { getPrintCaption } from "../../utils/printCaption";
 import { splitMood } from "../../utils/recap";
 import EmptyState from "../common/EmptyState";
 import Button from "../common/Button";
 import VibeCount from "./VibeCount";
 
-const CHIP = "rounded-full bg-black/45 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-md";
-
-function SongArt({ song, className }) {
-    return song?.albumArtUrl ? (
-        <img src={song.albumArtUrl} alt="" className={`object-cover ${className}`} />
-    ) : (
-        <span className={`flex items-center justify-center bg-zinc-800 text-zinc-400 ${className}`}>
-            <FiMusic aria-hidden="true" />
-        </span>
-    );
-}
-
 /**
- * One Echo as a square tile: its photo (or, without one, its album art),
- * the day and mood on top and the song along the bottom. Vibes and
- * comments show on hover.
+ * One Echo as a Polaroid in the album: its photo (or, without one, its
+ * album art) in the 3:4 shape it was taken in, the caption handwritten on
+ * the deep bottom edge (or the day, when the caption is long or missing),
+ * the song under it and the mood as a sticker on the corner. Each leans a
+ * little (half as much on phones), always the same way; on hover it
+ * straightens and lifts, and shows its vibes and comments on a label.
  */
 function EchoTile({ memory }) {
     const { imageUrl } = useImage(memory.image);
     const { emoji } = splitMood(memory.mood);
-    const day = formatEchoDay(memory.createdAt);
+    const written = getPrintCaption(memory.caption) ?? formatEchoDay(memory.createdAt);
+    const tilt = getEchoTilt(memory.id);
+    const song = memory.song?.title
+        ? [memory.song.title, memory.song.artist].filter(Boolean).join(" · ")
+        : null;
 
     return (
         <Link
             to={`/memory/${memory.id}`}
             aria-label={describeEcho(memory)}
-            className="group relative block aspect-square overflow-hidden rounded-2xl border border-white/10 bg-[#15151D] outline-none transition hover:border-purple-500/40 focus-visible:ring-2 focus-visible:ring-purple-400"
+            className="@container group block rounded-[4px] outline-none focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:ring-offset-4 focus-visible:ring-offset-[#0B0B10]"
         >
-            {imageUrl ? (
-                <img
-                    src={imageUrl}
-                    alt=""
-                    loading="lazy"
-                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-                />
-            ) : memory.song?.albumArtUrl ? (
-                // No photo: the album art, blurred behind a sharp copy.
-                <span className="absolute inset-0 flex items-center justify-center">
-                    <img src={memory.song.albumArtUrl} alt="" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-50 blur-2xl" />
-                    <img src={memory.song.albumArtUrl} alt="" className="relative w-1/2 rounded-lg shadow-2xl shadow-black/50" />
-                </span>
-            ) : (
-                <span className="flex h-full w-full items-center justify-center bg-linear-to-br from-purple-500/20 to-pink-500/10 text-3xl text-zinc-500">
-                    <FiMusic aria-hidden="true" />
-                </span>
-            )}
-
-            {/* Day and mood */}
-            <span className="pointer-events-none absolute inset-x-2 top-2 flex items-start justify-between gap-2 sm:inset-x-3 sm:top-3">
-                {day ? <span className={CHIP}>{day}</span> : <span />}
-                {emoji && <span className={`${CHIP} px-2 text-sm`}>{emoji}</span>}
-            </span>
-
-            {/* Vibes and comments, on hover */}
-            <span className="pointer-events-none absolute inset-0 hidden items-center justify-center gap-4 bg-black/35 text-sm font-semibold text-white opacity-0 transition group-hover:opacity-100 sm:flex">
-                <VibeCount memory={memory} />
-                <span className="flex items-center gap-1.5">
-                    <FiMessageCircle aria-hidden="true" /> {memory.commentCount ?? 0}
-                </span>
-            </span>
-
-            {/* Song */}
-            {memory.song?.title && (
-                <span className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-2 bg-linear-to-t from-black/85 via-black/50 to-transparent px-2.5 pb-2.5 pt-8 sm:gap-2.5 sm:px-3 sm:pb-3">
-                    <SongArt song={memory.song} className="h-8 w-8 shrink-0 rounded-md sm:h-9 sm:w-9" />
-                    <span className="min-w-0 text-left">
-                        <span className="block truncate text-sm font-semibold text-white">
-                            {memory.song.title}
+            <div
+                style={{ "--tilt": `${tilt}deg` }}
+                className="relative rotate-(--tilt) max-sm:rotate-[calc(var(--tilt)*0.5)] rounded-[3px] bg-linear-to-b from-[#FFFFFD] to-[#F1EFEA] px-[5cqw] pt-[5cqw] shadow-[0_8px_20px_rgba(0,0,0,0.45)] motion-safe:transition motion-safe:duration-300 motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:rotate-0 motion-safe:group-hover:shadow-[0_16px_32px_rgba(0,0,0,0.55)]"
+            >
+                <div className="relative aspect-[3/4] overflow-hidden rounded-[2px] bg-zinc-900">
+                    {imageUrl ? (
+                        <img src={imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                    ) : memory.song?.albumArtUrl ? (
+                        // No photo: the album art, blurred behind a sharp copy.
+                        <span className="absolute inset-0 flex items-center justify-center">
+                            <img src={memory.song.albumArtUrl} alt="" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-50 blur-2xl" />
+                            <img src={memory.song.albumArtUrl} alt="" className="relative w-1/2 rounded-md shadow-2xl shadow-black/50" />
                         </span>
-                        {memory.song.artist && (
-                            <span className="block truncate text-xs text-zinc-300">
-                                {memory.song.artist}
+                    ) : (
+                        <span className="flex h-full w-full items-center justify-center bg-linear-to-br from-purple-500/20 to-pink-500/10 text-3xl text-zinc-500">
+                            <FiMusic aria-hidden="true" />
+                        </span>
+                    )}
+
+                    {/* Vibes and comments on hover, on a paper label */}
+                    <span className="pointer-events-none absolute inset-x-0 bottom-[4cqw] hidden justify-center opacity-0 transition group-hover:opacity-100 motion-safe:translate-y-1 motion-safe:group-hover:translate-y-0 sm:flex">
+                        <span className="flex items-center gap-3 rounded-full bg-[#FFFFFD]/95 px-3 py-1.5 text-sm font-semibold text-[#26263A] shadow-[0_4px_12px_rgba(0,0,0,0.35)]">
+                            <VibeCount memory={memory} />
+                            <span className="flex items-center gap-1.5">
+                                <FiMessageCircle aria-hidden="true" className="text-zinc-500" /> {memory.commentCount ?? 0}
+                                <span className="sr-only">{memory.commentCount === 1 ? "comment" : "comments"}</span>
                             </span>
-                        )}
+                        </span>
                     </span>
-                </span>
-            )}
+                </div>
+
+                {/* The deep bottom edge: the caption or the day, then the song */}
+                <div className="flex h-[30cqw] flex-col items-center justify-center gap-[1cqw] px-[2cqw] text-center">
+                    {written && (
+                        <p dir="auto" className="line-clamp-2 max-w-full wrap-anywhere font-hand text-[min(8cqw,1.6rem)] font-semibold leading-[1.15] text-[#26263A]">
+                            {written}
+                        </p>
+                    )}
+                    {song && (
+                        <p className="flex max-w-full items-center gap-[1.5cqw] text-[min(5.5cqw,0.8rem)] leading-tight text-zinc-500">
+                            <FiMusic aria-hidden="true" className="shrink-0" />
+                            <span dir="auto" className="truncate">{song}</span>
+                        </p>
+                    )}
+                </div>
+
+                {/* The mood, as a sticker on the corner */}
+                {emoji && (
+                    <span
+                        aria-hidden="true"
+                        style={{ transform: `rotate(${-tilt * 4}deg)` }}
+                        className="absolute -right-[3cqw] -top-[3cqw] flex h-[min(15cqw,3rem)] w-[min(15cqw,3rem)] items-center justify-center rounded-full bg-[#FFFFFD] text-[min(8cqw,1.6rem)] shadow-[0_3px_8px_rgba(0,0,0,0.35)]"
+                    >
+                        {emoji}
+                    </span>
+                )}
+            </div>
         </Link>
     );
 }
 
-/** A user's Echoes, by month. */
+/** A user's Echoes, by month, as a Polaroid album. */
 function MemoryGrid({ memories }) {
     if (memories.length === 0) {
         return (
@@ -111,8 +115,8 @@ function MemoryGrid({ memories }) {
         <div className="space-y-10">
             {groupEchoesByMonth(memories).map((group) => (
                 <section key={group.key} aria-labelledby={`echoes-${group.key}`}>
-                    <div className="mb-4 flex items-baseline gap-3">
-                        <h3 id={`echoes-${group.key}`} className="text-lg font-semibold text-white">
+                    <div className="mb-5 flex items-baseline gap-3 sm:mb-6">
+                        <h3 id={`echoes-${group.key}`} className="font-hand text-2xl font-semibold text-white sm:text-3xl">
                             {group.label}
                         </h3>
                         <span className="text-sm text-zinc-500">
@@ -121,7 +125,8 @@ function MemoryGrid({ memories }) {
                         <span aria-hidden="true" className="h-px flex-1 self-center bg-white/10" />
                     </div>
 
-                    <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
+                    {/* Room between the Polaroids, so their tilts don't meet */}
+                    <ul className="grid grid-cols-2 gap-x-4 gap-y-6 px-1 sm:gap-x-8 sm:gap-y-10 md:grid-cols-3">
                         {group.echoes.map((memory) => (
                             <li key={memory.id}>
                                 <EchoTile memory={memory} />
