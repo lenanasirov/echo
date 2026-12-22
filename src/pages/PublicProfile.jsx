@@ -10,7 +10,7 @@ import {
 import ProfileHeader from "../components/profile/ProfileHeader";
 import FriendActions from "../components/friends/FriendActions";
 import Button from "../components/common/Button";
-import TodayEcho from "../components/profile/TodayEcho";
+import MemoryCard from "../components/memory/MemoryCard";
 import { fetchMemories } from "../store/slices/memoriesSlice";
 
 // A line under the friend buttons, where the buttons alone don't say
@@ -71,7 +71,7 @@ function PublicProfile() {
     // the server sends friends' current Echoes (locked until you post)
     // and nobody else's. Reloaded when you become friends.
     const dispatch = useDispatch();
-    const { memories } = useSelector((state) => state.memories);
+    const { memories, status: memoriesStatus } = useSelector((state) => state.memories);
     const { cycle } = useSelector((state) => state.echoCycle);
     const isFriend = profile?.friendshipStatus === FRIENDSHIP_STATUS.FRIENDS;
 
@@ -175,14 +175,27 @@ function PublicProfile() {
 
                 {/* Their Echo from today, for friends; nothing when
                     they haven't shared one. */}
+                {/* Said once today's Echoes have loaded, so it doesn't
+                    flash before their Echo shows */}
+                {isFriend && currentEchoes.length === 0 && memoriesStatus === "success" && (
+                    <p className="mt-8 text-center text-sm text-zinc-500">
+                        {profile.name} hasn&apos;t shared today&apos;s Echo yet.
+                    </p>
+                )}
+
                 {currentEchoes.length > 0 && (
-                    <section className="mt-10" aria-labelledby="today-echo-heading">
-                        <h2 id="today-echo-heading" className="text-lg font-semibold text-white">
+                    // The same print as in the Feed, to vibe and comment on
+                    <section className="mx-auto mt-10 max-w-lg" aria-labelledby="today-echo-heading">
+                        <h2 id="today-echo-heading" className="text-center text-xs font-semibold uppercase tracking-[0.15em] text-zinc-400">
                             Today&apos;s Echo
                         </h2>
                         <div className="mt-4 space-y-6">
                             {currentEchoes.map((memory) => (
-                                <TodayEcho key={memory.id} memory={memory} />
+                                <MemoryCard
+                                    key={memory.id}
+                                    memory={memory}
+                                    isLocked={memory.locked}
+                                />
                             ))}
                         </div>
                     </section>
