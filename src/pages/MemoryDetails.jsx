@@ -13,6 +13,7 @@ import { canEditMemory } from "../utils/memoryAccess";
 import useImage from "../hooks/useImage";
 import useShrinkOnScroll from "../hooks/useShrinkOnScroll";
 import Button from "../components/common/Button";
+import ConfirmDialog from "../components/common/ConfirmDialog";
 import CommentsSection from "../components/memory/CommentsSection";
 import EchoTalk from "../components/memory/EchoTalk";
 import UserAvatar from "../components/friends/UserAvatar";
@@ -41,7 +42,7 @@ const PRINT_COLUMN = "max-w-[calc(min(42rem,80vh)*0.75)]";
 // The print's photo height. On a computer the print stays in view beside
 // the comments, so it's short enough to fit the screen with its paper; on
 // a short screen it stays big enough to read, and scrolls.
-const PRINT_HEIGHT = "[--print-h:min(42rem,80vh)] lg:[--print-h:clamp(26rem,calc(100dvh-19rem),40rem)]";
+const PRINT_HEIGHT = "[--print-h:min(42rem,80vh)] lg:[--print-h:clamp(26rem,calc(100dvh-24rem),40rem)]";
 
 // Brings the comment box into view and puts the cursor in it
 function focusCommentInput() {
@@ -296,39 +297,6 @@ function MemoryDetails() {
                         {ownerButtons("-mr-2")}
                     </div>
 
-                    {/* Delete confirmation */}
-                    {showDeleteConfirmation && (
-                        <div className="mb-5 rounded-2xl border border-red-500/20 bg-red-500/5 p-4 sm:p-5">
-                            <h2 className="font-semibold text-white">
-                                Delete this Echo?
-                            </h2>
-
-                            <p className="mt-2 text-sm text-zinc-400">
-                                This action cannot be undone. The Echo and its photo
-                                will be permanently removed.
-                            </p>
-
-                            <div className="mt-4 flex gap-3">
-                                <button
-                                    type="button"
-                                    onClick={() => setShowDeleteConfirmation(false)}
-                                    disabled={isDeleting}
-                                    className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-zinc-300 transition hover:border-white/20 hover:text-white"
-                                >
-                                    Cancel
-                                </button>
-
-                                <button
-                                    type="button"
-                                    onClick={handleDelete}
-                                    disabled={isDeleting}
-                                    className="rounded-full bg-red-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                    {isDeleting ? "Deleting..." : "Delete Echo"}
-                                </button>
-                            </div>
-                        </div>
-                    )}
 
                     {/* The Echo as one print, as in the Feed: who, where and
                         when on the top edge, the caption handwritten, then
@@ -481,39 +449,6 @@ function MemoryDetails() {
                             )}
                         </header>
 
-                        {/* Delete confirmation */}
-                        {showDeleteConfirmation && (
-                            <div className="mt-5 rounded-2xl border border-red-500/20 bg-red-500/5 p-4 sm:p-5">
-                                <h2 className="font-semibold text-white">
-                                    Delete this Echo?
-                                </h2>
-
-                                <p className="mt-2 text-sm text-zinc-400">
-                                    This action cannot be undone. The Echo and its photo
-                                    will be permanently removed.
-                                </p>
-
-                                <div className="mt-4 flex gap-3">
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowDeleteConfirmation(false)}
-                                        disabled={isDeleting}
-                                        className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-zinc-300 transition hover:border-white/20 hover:text-white"
-                                    >
-                                        Cancel
-                                    </button>
-
-                                    <button
-                                        type="button"
-                                        onClick={handleDelete}
-                                        disabled={isDeleting}
-                                        className="rounded-full bg-red-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-50"
-                                    >
-                                        {isDeleting ? "Deleting..." : "Delete Echo"}
-                                    </button>
-                                </div>
-                            </div>
-                        )}
 
                         {/* What they shared: the photo and its record, as one */}
                         <div className="mt-5 flex flex-col gap-3 sm:mt-6 sm:gap-4">
@@ -566,6 +501,17 @@ function MemoryDetails() {
                     </article>
                 </motion.div>
             )}
+
+            <ConfirmDialog
+                open={showDeleteConfirmation}
+                title="Delete this Echo?"
+                description="This can't be undone. The Echo and its photo will be removed for good."
+                confirmLabel="Delete Echo"
+                pendingLabel="Deleting..."
+                isPending={isDeleting}
+                onConfirm={handleDelete}
+                onCancel={() => setShowDeleteConfirmation(false)}
+            />
         </div>
     );
 }

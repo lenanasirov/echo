@@ -2,6 +2,8 @@ import { motion, useReducedMotion } from "framer-motion";
 
 import CommentsSection from "./CommentsSection";
 import { VibersList } from "./VibesPanel";
+import { WaitingForVibes } from "./VibeSummary";
+import { useAuth } from "../../hooks/useAuth";
 
 const TABS = [
     { id: "comments", label: "Comments" },
@@ -17,6 +19,8 @@ const TABS = [
  */
 function EchoTalk({ memory, tab, onTab, className = "" }) {
     const reduceMotion = useReducedMotion();
+    const { user } = useAuth();
+    const isOwnEcho = Boolean(user) && memory.user?.id === user.id;
     const vibeCount = memory.vibeCount ?? 0;
     const commentCount = memory.commentCount ?? memory.comments?.length ?? 0;
     const counts = { comments: commentCount, vibes: vibeCount };
@@ -61,8 +65,17 @@ function EchoTalk({ memory, tab, onTab, className = "" }) {
                             compact
                         />
                     </div>
+                ) : isOwnEcho ? (
+                    // The print already says it's waiting for vibes.
+                    <p className="py-2 text-sm text-zinc-500 lg:mt-1">
+                        Your friends' vibes will show up here.
+                    </p>
                 ) : (
-                    <p className="py-2 text-sm text-zinc-500">No vibes yet.</p>
+                    // On a friend's Echo, you can be first.
+                    <WaitingForVibes
+                        text="Be the first to send a vibe"
+                        className="mt-2 lg:mt-3"
+                    />
                 )}
                 <div aria-hidden="true" className="my-4 hidden h-px bg-white/10 lg:block" />
             </div>
