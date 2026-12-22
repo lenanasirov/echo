@@ -96,6 +96,29 @@ const STATUS_CHIPS = {
     [FRIENDSHIP_STATUS.PENDING_OUTGOING]: { icon: FiClock, label: "Requested" }
 };
 
+// Small buttons for a one-line row (requests): Decline is a round ✕
+// and Cancel request is just "Cancel".
+const COMPACT_BASE = `
+    inline-flex
+    h-9
+    items-center
+    justify-center
+    gap-1.5
+    whitespace-nowrap
+    rounded-full
+    text-sm
+    font-medium
+    transition
+    disabled:cursor-not-allowed
+    disabled:opacity-50
+`;
+
+const COMPACT_LABELS = {
+    cancel: "Cancel"
+};
+
+const COMPACT_ICON_ONLY = new Set(["decline"]);
+
 const ALIGN = {
     // Stacked under the user on small screens, right-aligned beside it on
     // larger ones.
@@ -103,6 +126,12 @@ const ALIGN = {
         wrapper: "w-full sm:w-auto items-stretch sm:items-end",
         buttons: "w-full sm:w-auto [&>*]:flex-1 sm:[&>*]:flex-none",
         error: "text-left sm:text-right"
+    },
+    // Beside the user on every screen.
+    inline: {
+        wrapper: "shrink-0 items-end",
+        buttons: "",
+        error: "max-w-48 text-right"
     },
     center: {
         wrapper: "items-center",
@@ -206,8 +235,25 @@ function StatusMenu({ chip, action, disabled, pendingLabel, onSelect, iconOnly =
                     role="menu"
                     aria-label={chip.label}
                     tabIndex={-1}
-                    className={`absolute top-full z-20 mt-2 w-56 rounded-2xl border border-white/10 bg-[#1C1C26] p-1.5 text-left shadow-2xl shadow-black/60 outline-none ${iconOnly ? "right-0" : "left-1/2 -translate-x-1/2"}`}
+                    className={iconOnly
+                        ? "absolute right-0 top-full z-20 mt-1 rounded-xl border border-white/10 bg-[#1C1C26] p-1 text-left shadow-xl shadow-black/60 outline-none"
+                        : "absolute left-1/2 top-full z-20 mt-2 w-56 -translate-x-1/2 rounded-2xl border border-white/10 bg-[#1C1C26] p-1.5 text-left shadow-2xl shadow-black/60 outline-none"}
                 >
+                    {iconOnly ? (
+                        <button
+                            ref={itemRef}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                                setOpen(false);
+                                onSelect();
+                            }}
+                            className="flex w-full items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-red-300 outline-none transition hover:bg-red-500/10 hover:text-red-200 focus-visible:bg-red-500/10"
+                        >
+                            {Icon && <Icon size={15} aria-hidden="true" />}
+                            {action.label}
+                        </button>
+                    ) : (
                     <button
                         ref={itemRef}
                         type="button"
@@ -232,6 +278,7 @@ function StatusMenu({ chip, action, disabled, pendingLabel, onSelect, iconOnly =
                             )}
                         </span>
                     </button>
+                    )}
                 </div>
             )}
         </div>
@@ -247,7 +294,8 @@ function StatusMenu({ chip, action, disabled, pendingLabel, onSelect, iconOnly =
  * the action, as search results and profiles do. With asMenu as well, the
  * label is a button whose menu holds the action instead (profiles). With
  * asMoreMenu, a single action sits in the menu of a round "more" button,
- * for compact lists (the friends list).
+ * for compact lists (the friends list). With compact, small buttons sit
+ * beside the user on every screen (requests).
  */
 function FriendActions({
     user,
@@ -256,7 +304,8 @@ function FriendActions({
     align = "end",
     showStatus = false,
     asMenu = false,
-    asMoreMenu = false
+    asMoreMenu = false,
+    compact = false
 }) {
     const dispatch = useDispatch();
     const isLoading = useSelector(
@@ -302,7 +351,9 @@ function FriendActions({
         ? { icon: FiMoreHorizontal, label: `More options for ${user.name}` }
         : null;
     const chip = moreChip ?? (showStatus ? STATUS_CHIPS[status] : null);
-    const layout = moreChip ? ALIGN.center : (ALIGN[align] ?? ALIGN.end);
+    const layout = moreChip
+        ? ALIGN.center
+        : compact ? ALIGN.inline : (ALIGN[align] ?? ALIGN.end);
     const menuAction = (asMenu || moreChip) && chip && actions.length === 1 ? actions[0] : null;
 
     if (actions.length === 0 && !chip) {
@@ -341,6 +392,14 @@ function FriendActions({
                             ? (chip ? "subtle" : "secondary")
                             : "secondary";
 
+                    const iconOnly = compact && COMPACT_ICON_ONLY.has(action.type);
+                    const label = isThisPending
+                        ? PENDING_LABELS[action.type]
+                        : (compact && COMPACT_LABELS[action.type]) || action.label;
+                    const size = compact
+                        ? `${COMPACT_BASE} ${iconOnly ? "w-9" : "px-4"}`
+                        : BUTTON_BASE;
+
                     return (
                         <button
                             key={action.type}
@@ -351,10 +410,14 @@ function FriendActions({
                                     ? setIsConfirmingRemove(true)
                                     : run(action.type)
                             }
-                            className={`${BUTTON_BASE} ${VARIANTS[variant]}`}
+                            aria-label={compact && (iconOnly || COMPACT_LABELS[action.type])
+                                ? `${action.label}: ${user.name}`
+                                : undefined}
+                            title={iconOnly ? action.label : undefined}
+                            className={`${size} ${VARIANTS[variant]}`}
                         >
-                            {Icon && <Icon aria-hidden="true" />}
-                            {isThisPending ? PENDING_LABELS[action.type] : action.label}
+                            {Icon && !(compact && action.type === "cancel") && <Icon aria-hidden="true" />}
+                            {!iconOnly && label}
                         </button>
                     );
                 })}
