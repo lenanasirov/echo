@@ -63,3 +63,20 @@ export function describeEcho(echo) {
 
     return song ? `${when}: ${song}` : when;
 }
+
+/**
+ * How far an Echo's Polaroid leans in the album, in degrees: between 1
+ * and 2.5 either way, never straight, and always the same for the same
+ * Echo.
+ */
+export function getEchoTilt(id) {
+    const text = String(id ?? "");
+    let hash = 0;
+
+    for (const char of text) {
+        hash = (hash * 31 + char.charCodeAt(0)) % 1000003;
+    }
+
+    const size = 1 + (hash % 16) / 10;
+    return hash % 2 === 0 ? size : -size;
+}

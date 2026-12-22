@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { describeEcho, formatEchoDay, groupEchoesByMonth } from "./echoGrid.js";
+import { describeEcho, formatEchoDay, getEchoTilt, groupEchoesByMonth } from "./echoGrid.js";
 
 // Midday, so the local date is the same in any time zone a test runs in.
 const echo = (id, day) => ({ id, createdAt: day ? `${day}T12:00:00` : null });
@@ -48,5 +48,20 @@ describe("tile text", () => {
         );
         assert.equal(describeEcho({ ...base, song: { title: "Song" } }), "Echo from 12 December 2026: Song");
         assert.equal(describeEcho(echo(2, null)), "Echo");
+    });
+});
+
+describe("getEchoTilt", () => {
+    it("leans 1 to 2.5 degrees either way, never straight", () => {
+        for (let id = 1; id <= 200; id++) {
+            const tilt = Math.abs(getEchoTilt(id));
+            assert.ok(tilt >= 1 && tilt <= 2.5, `${id}: ${tilt}`);
+        }
+    });
+
+    it("is the same for the same Echo, and leans both ways", () => {
+        assert.equal(getEchoTilt(1796730640155), getEchoTilt("1796730640155"));
+        const tilts = [1, 2, 3, 4, 5, 6, 7, 8].map(getEchoTilt);
+        assert.ok(tilts.some((tilt) => tilt > 0) && tilts.some((tilt) => tilt < 0));
     });
 });
