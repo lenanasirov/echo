@@ -96,6 +96,7 @@ The design direction:
 * **Cloudinary** — Integrated cloud storage for memory images, including uploads, replacements, and deletion cleanup.
 * **Spotify Web API** — Song search, account connection (OAuth 2.0 with PKCE), and playback control.
 * **Spotify Web Playback SDK** — Plays songs directly in the browser as the "Echo Web Player" device.
+* **OpenStreetMap Nominatim** — Names the place a new Echo is posted from ("Ashdod, Israel"), from a rounded position (see [Places](#places)).
 
 ## Testing
 
@@ -166,9 +167,15 @@ mysql -u root -p < server/src/db/migrations/011_vibes.sql
 
 # Databases created before Echo selfies
 mysql -u root -p < server/src/db/migrations/012_echo_selfies.sql
+
+# Databases created before places on Echoes
+mysql -u root -p < server/src/db/migrations/013_location_sharing.sql
+
+# Databases created before neighborhood places (run after 013)
+mysql -u root -p < server/src/db/migrations/014_location_neighbourhood.sql
 ```
 
-Migrations `002` to `005`, `007` to `009`, `011` and `012` are required:
+Migrations `002` to `005`, `007` to `009`, and `011` to `014` are required:
 
 * Without `002`, creating a memory fails because the `client_request_id` column is missing.
 * Without `003`, every memory read fails because the `friendships` table is missing.
@@ -178,6 +185,7 @@ Migrations `002` to `005`, `007` to `009`, `011` and `012` are required:
 * Without `008` or `009`, signing in and loading the signed-in user fail, because those queries read the profile photo and detail columns these migrations add.
 * Without `011`, signing in and every memory read fail, because they read `users.last_vibe` and the `memory_vibes` table. Run it once: it copies existing likes as 🥰 Love it vibes (except likes on your own Echo, since vibes can't go there) and leaves `memory_likes` in place, unused.
 * Without `012`, every memory read and new Echo fail, because they use the `selfie_url` column for the selfie taken with each Echo's photo. Existing Echoes simply have no selfie.
+* Without `013` or `014`, signing in and loading users fail, because those queries read the `share_location` and `share_neighbourhood` settings these migrations add. Both start off for every existing user.
 
 Migration `010` converts moods saved as text (such as "😊 Happy") to mood IDs (`happy`). It's safe to run more than once, and the app shows and counts old moods correctly even before it runs.
 
@@ -359,7 +367,10 @@ Every user can add, change or remove:
 * **A signature song**, picked with the song search and playable on the profile.
 * **Up to 3 favourite genres** from a fixed list.
 
-The profile shows the photo on a vinyl record that spins while the signature song plays, and one row of numbers (Echoes, Friends, day streak and top mood) that everyone can see. A friend's profile also shows their Echo from today, locked until you've shared yours. Edit Profile (`/profile/edit`) and the welcome steps use the same fields and the same endpoints.
+The profile shows the photo on a vinyl record (the photo itself stays still) that spins while the signature song plays, and one row of numbers (Echoes, Friends, day streak and top mood) that everyone can see. A streak of 0 shows a faded, grey 🔥. Edit Profile (`/profile/edit`) and the welcome steps use the same fields and the same endpoints.
+
+* **Your Echoes, as a Polaroid album.** Your profile's Echoes tab groups your Echoes by month, under handwritten month headings. Each is a small Polaroid: the photo in its 3:4 shape (or the album art without one), the caption handwritten on the deep bottom edge (or the day, when the caption is long or missing), "♪ Song · Artist" under it, and the mood emoji as a sticker on the corner. Each Polaroid leans 1 to 2.5° (half that on phones), always the same for the same Echo (`getEchoTilt` in `src/utils/echoGrid.js`). On hover it straightens and lifts, and its vibes and comments show on a paper label; with reduced motion nothing moves.
+* **A friend's profile** has a Friends ▾ button whose menu holds **Remove friend** (which asks first). Their Echo from today shows under the card as the same print as in the Feed, so you can vibe and comment from there; it's locked until you've shared yours. When they haven't shared one, a quiet line says so.
 
 ## Welcome Steps
 
@@ -380,12 +391,11 @@ An Echo is shown the same way on the Feed and on its own page (issue #61), built
 
 * **The record.** The album cover sits on a vinyl record whose label is the mood's emoji, on the mood's colour; the record spins while the song plays and stays still with reduced motion. Beside it: "Feeling excited" in the mood's colour (just "Excited" on phones under 400 px), the song title (up to 2 lines) and the artist, then a round play button in the mood's colour. The strip is tinted with the mood's colour. Each of the 36 moods has its colour in `src/utils/moods.js`, all readable on the dark background. Without a song the record shows only the mood ("Feeling" over "Excited"), and without a mood the label is dark. The record is `MoodSongStrip`, with its play logic in the `useSongPlayback` hook.
 * **The Feed card.** Who posted it, with the place and time ("Ashdod, Israel · 2h ago"); the photo; the record; the caption led by the person's name; then the vibes row, the latest comment and the comment box (see [Vibes](#vibes)). A locked card shows "Echo to unlock" instead of the photo and hides the caption, vibes and comments; an Echo without a photo goes straight from the header to the record.
-* **The Echo page** (`/memory/:id`). The same pieces, larger, straight on the page rather than in a card:
-  1. **Who:** their photo, ringed in the mood's colour, the name with the time beside it, and the place. On your own Echo, a pencil (Edit, while the cycle is open) and a bin (Delete, which asks first) sit on the right.
-  2. **The photo**, with a neutral border and the vibe aura glowing from behind it.
-  3. **The record**, right under the photo.
-  4. **The caption**, large and on its own.
-  5. **The vibes row**, then a divider and **the comments**.
+* **The Echo page** (`/memory/:id`). The Echo as one print, as in the Feed: who, where and when on the top edge, the caption handwritten when it's short, then the record, and the vibes row and comment count on the paper.
+  * **On a computer,** the print stays in view on the left, short enough to fit a screen from about 800 px tall, with Back, Edit (while the cycle is open) and Delete in a column beside it. On the right, a panel lists who sent which vibe, then the comments and the comment box.
+  * **On a phone,** Back, Edit and Delete sit above the print, which shrinks towards the top as you scroll. The panel becomes a sheet under it, with a tab each for Comments and Vibes.
+  * **Without vibes,** the panel shows "Your friends' vibes will show up here." on your own Echo (the print already says it's waiting), and dashed circles with "Be the first to send a vibe" on a friend's.
+  * **Delete** asks first, in the same centred dialog as the rest of the app.
 * **The page glow.** The Echo page's background glows softly in the Echo's vibe colours, the most chosen at the top, and brighter with more vibes; without vibes it glows faintly in the mood's colour. It fades in below the navigation. The colours come from `getAuraBackdrop` in `src/utils/vibes.js`.
 * **Comments on the Echo page.** A thread: each comment shows the person's photo, name and time, then the text, and your own have edit and delete (on hover or keyboard focus on a computer). The "Comments" heading shows the count once there are any. The comment box below holds your photo, the text and a round send button, which lights up once there's text; Enter sends too. With no comments yet, the box says "Be the first to comment…".
 * **No sideways scrolling** down to 320 px wide: long titles wrap to 2 lines, and names, places and artists are cut with "…".
@@ -409,7 +419,7 @@ The lists, with each vibe's colour, live in `server/src/services/vibeRules.js`; 
 
 * **Emoji first.** Vibes are shown as their emoji, without words: in the tray, the snap picker, Vibe selfies, the summary line, the full list and notifications. Each vibe's name is still its accessible name for screen readers, and its tooltip on hover.
 * **The vibe button.** One tap gives your last-used regular vibe (🥰 Love it the first time). Holding the button on a phone, resting the mouse on it on a computer, or the arrow beside it opens the tray of 8 vibes, each showing your vibe selfie when you have one; picking another changes your vibe. Once you've given one, the button shows it, and tapping it (or picking it again in the tray) removes it. A tray opened by hovering closes when the mouse leaves it, unless you click inside it; one opened by a click stays until you pick or close it. The tray works with the arrow keys, Enter and Escape.
-* **Under an Echo.** On the Feed and the Echo page, one light row: on the left your vibe emoji (grey until you react, with an arrow for the tray) and the vibes line, and on the right a comment bubble with the count, which opens or scrolls to the comments. On your own Echo there's nothing to react with, so the row starts with the vibes line, which says "No vibes yet" until someone reacts. On the Feed, the latest comment follows ("**Ana** so good"), with "View all N comments" when there are more; both open the Echo at its comments. Last comes an "Add a comment…" box with your photo: type and press Enter (or Post, which shows once there's text) to comment without leaving the Feed.
+* **Under an Echo.** On the Feed and the Echo page, one light row: on the left your vibe emoji (grey until you react, with an arrow for the tray) and the vibes line, and on the right a comment bubble with the count, which opens or scrolls to the comments. On your own Echo there's nothing to react with, so the row starts with the vibes line, which shows "Waiting for vibes" with dashed circles until someone reacts. On the Feed, the latest comment follows ("**Ana** so good"), with "View all N comments" when there are more; both open the Echo at its comments. Last comes an "Add a comment…" box with your photo: type and press Enter (or Post, which shows once there's text) to comment without leaving the Feed.
 * **Vibe selfies.** Each of the 8 regular vibes can have one saved selfie: you making that face, taken with the camera or chosen and framed from your photos. It's shown whenever you react with that vibe, on every Echo, and changing it updates them all. Set them from the tray (the **My selfies** circle switches it to selfie mode, where tapping an emoji opens its selfie instead of reacting, so it works on phones) or from **Vibe selfies** in Edit Profile, where you can also replace or remove them. Without one, your profile photo shows.
 * **Snap a reaction.** The tray's camera circle (dashed, next to the vibes) takes a selfie of your reaction right now (the front camera on phones, the webcam on a computer; no gallery) and sends it with one of the 16 extra vibes. The photo belongs to that one reaction (an "in-the-moment" reaction in the API). When the camera can't be used (no camera, access blocked, or a page that isn't secure), the dialog says why. Extra vibes never become your one-tap vibe.
 * **Faces.** The summary line and the full list show each person's snapped selfie, else their selfie for that vibe, else their profile photo. The list marks snapped reactions with a camera.
@@ -421,11 +431,11 @@ The lists, with each vibe's colour, live in `server/src/services/vibeRules.js`; 
 
 ## Friends
 
-The Friends page (`/friends`) has three tabs:
+The Friends page (`/friends`) has three tabs. Each list is one card with its rows split by thin lines; a row shows the photo, the name, and "@username · detail" on one line.
 
-* **Friends** — the user's friends, each with a Remove action that asks for confirmation.
-* **Requests** — received requests with Accept and Decline, and sent requests with Cancel.
-* **Find** — search by name or username. Searches start 300 ms after typing stops, and an older response can never replace a newer one.
+* **Friends** — the user's friends, with when you became friends ("since Dec 2026"). The ⋯ button opens a one-line **Remove friend**, which asks for confirmation.
+* **Requests** — received requests first, each with **Accept** and a round ✕ to decline, then sent requests with **Cancel**, all on one line beside the person. Without requests, a short note and a **Find friends** button.
+* **Find** — before you type, **People you may know** (most mutual friends first), each with **Add**. Then search by name or username: searches start 300 ms after typing stops, and an older response can never replace a newer one. The search box takes focus only with a mouse or trackpad, so a phone's keyboard doesn't cover the suggestions.
 
 Public profiles live at `/u/:username` and show the friend action that matches the friendship status. Names on Feed cards, on the Echo page and on comments link to profiles.
 
@@ -445,14 +455,15 @@ A bell in the navigation shows how many notifications are unread (up to "9+"). I
 * **Phones:** the top bar has Friends (with the request badge) in the left corner, the logo in the centre, and the bell in the right corner, which opens the `/notifications` page. A tab bar at the bottom has **Feed**, a raised **Create** button, and **Profile** with the user's picture; Log out is on the Profile page.
 * **Polling:** the unread count is fetched when the app opens, every 60 seconds while the tab is visible, and when the user returns to the tab or window. There is no real-time connection.
 * **Marking read:** opening the list loads the newest 30 and marks everything up to the newest one as read, so notifications that arrive later stay unread. The ones that were unread stay highlighted until the list closes. **Load more** fetches older ones.
-* **Each row** shows the person's avatar and their name in bold, which opens their profile. The rest of the row opens the notification.
-* **Grouped notifications** name up to two people, each in bold and linking to their profile: "Dana reacted 😂 to your Echo", "Dana and Eli vibed with your Echo", or "Dana, Eli and 2 others vibed with your Echo". A single vibe names the vibe the person gives now, so changing it updates the notification without sending a new one.
+* **Days.** The list is split into Today, Yesterday and Earlier.
+* **Each row** shows the person's avatar with a small badge for the kind of notification (the vibe's emoji, 💬, 👋, 🤝, 📷), and their name in bold, which opens their profile. The rest of the row opens the notification. On the right, a vibe or comment shows your Echo's photo as a tiny print (or the album art without one). A vibe, and a comment without text, show the song on a second line (♪ title · artist). Unread rows are tinted, with a glowing dot.
+* **Grouped notifications** name up to two people, each in bold and linking to their profile: "Dana vibed 😂 on your Echo", "Dana and Eli vibed on your Echo", or "Dana, Eli and 2 others vibed on your Echo". A single vibe names the vibe the person gives now, so changing it updates the notification without sending a new one.
 
 | Type              | Text                                             | Opens                                     |
 | ----------------- | ------------------------------------------------ | ----------------------------------------- |
 | `friend_request`  | Dana sent you a friend request                   | Friends, on the Requests tab              |
 | `friend_accepted` | Dana accepted your friend request                | Dana's profile                            |
-| `memory_like`     | Dana reacted 😂 to your Echo / Dana, Eli and 2 others vibed with your Echo | The memory |
+| `memory_like`     | Dana vibed 😂 on your Echo / Dana, Eli and 2 others vibed on your Echo | The memory |
 | `memory_comment`  | Dana commented on your Echo, with an excerpt     | The memory, scrolled to that comment      |
 | `friends_posted`  | Dana posted an Echo / Dana and Eli posted Echoes | The Feed                                  |
 
@@ -461,6 +472,28 @@ A friend request notification has an **Accept** button, so the request can be ac
 A comment notification links to `/memory/:id#comment-:commentId`. The memory page scrolls to that comment, focuses it, and tints it for a few seconds.
 
 The unread count lives in the `notifications` Redux slice (`src/store/slices/notificationsSlice.js`); the list is loaded fresh each time it opens. A count requested before the list was marked read is ignored, so the badge can't show the old number again.
+
+## Today
+
+The Feed shows how today is going:
+
+* **On a computer,** a panel beside the Feed: your Echo today as a small print marked "today" with ✓ Posted (or **Create your Echo** and "Not posted yet"), your streak in amber with the last 7 days as dots, **Friends today** ("3 of 6 posted": up to 8 friends, those who posted first, ringed, with their mood and "Posted", the rest with "Not yet"), and, with fewer than 5 friends, **People you may know** with **Add**.
+* **On a phone,** a strip at the top of the Feed: you and your friends as round photos, those who posted first, ringed and wearing their mood; tapping one scrolls to their Echo. It ends with **Add friends**, and shows your streak.
+
+## Creating an Echo
+
+1. **The photos.** One tap of the shutter takes two photos: the back camera, then, after a 3-second countdown in the middle of the frame, a selfie (tap again to take it sooner). **Flip** swaps the order, and **Photos** picks one from the library instead. For the first 3 pairs, a line under the shutter says how it works. The photos are then shown as a Polaroid with a deep bottom edge, the selfie small in the corner (tap it to swap them), with **Retake** and **Use photos** under it.
+2. **The mood**, then **the song**, then **the caption**, with the place under it (see [Places](#places)).
+
+Editing an Echo (while the cycle is open) uses a page with the print beside the fields on wider screens, a header and a bottom **Save changes** button that work only once something changed, and a "Discard changes?" check when leaving with unsaved edits. The caption counter shows only near the 40-character limit.
+
+## Places
+
+An Echo can say where it was posted from, such as "Ashdod, Israel" or, more exactly, "Rova Gimel, Ashdod".
+
+* **The setting.** **Place on new Echoes** in the settings menu on your Profile page (a sheet from the bottom on phones): **Off**, **City** or **Neighborhood**. It's off until you turn it on, and turning it on first asks the browser for your location. It's saved as `share_location` and `share_neighbourhood`.
+* **Each Echo.** Create starts from the setting, and the place shows as one quiet line under the caption, with **Change** to pick the neighborhood, the city or no place for that Echo.
+* **Privacy.** The server rounds the position before looking it up, to about a kilometre for a city or about 100 metres for a neighborhood, so the exact spot never reaches OpenStreetMap, and only the place's name is saved with the Echo (`memories.location`), never coordinates. Lookups go through `GET /api/location/place`, which keeps answers and asks OpenStreetMap at most once a second.
 
 ## Data Flow
 
@@ -1447,6 +1480,12 @@ All five variables are needed to enable Spotify. If any is missing, Echo runs wi
 
 > ⚠️ **Keep `SPOTIFY_TOKEN_ENCRYPTION_KEY` safe and stable.** If it is lost or changed, saved Spotify connections can no longer be decrypted and every user has to connect Spotify again. Saved connections are not deleted, so restoring the original key brings them back.
 
+### Place Lookup Variable
+
+| Variable              | Purpose |
+| --------------------- | ------- |
+| `LOCATION_USER_AGENT` | Optional. How Echo names itself to OpenStreetMap's place lookup, whose rules ask every app to identify itself. Defaults to `Echo/1.0 (photo and song sharing app)`. |
+
 ---
 
 # 🗄 Database Structure
@@ -1480,6 +1519,8 @@ Stores user account, profile, authentication, and Echo streak data.
 | `profile_song_artist`           | Signature song: artist                                    |
 | `profile_song_album_art_url`    | Signature song: album art URL                             |
 | `favorite_genres`               | Up to 3 genre IDs, comma-separated                        |
+| `share_location`                | Whether new Echoes start with a place; off by default     |
+| `share_neighbourhood`           | Whether that place names the neighborhood; off by default |
 | `streak`                        | Consecutive Echo cycle streak, as of the user's last post |
 | `last_streak_cycle_id`          | ID of the most recent cycle counted in the user's streak  |
 | `created_at`                    | User creation timestamp                                   |
@@ -1532,7 +1573,7 @@ Stores the Echoes created by users.
 | `song_album_art_url`| Album artwork URL                                                                 |
 | `mood`              | Mood associated with the memory                                                   |
 | `caption`           | Optional personal thought                                                         |
-| `location`          | Optional location                                                                 |
+| `location`          | Optional place name, such as "Ashdod, Israel"; never coordinates                  |
 | `image_url`         | Secure URL of the Cloudinary-hosted image                                         |
 | `image_public_id`   | Cloudinary public ID used to identify the image for replacement and deletion      |
 | `created_at`        | Memory creation timestamp                                                         |
@@ -1956,15 +1997,17 @@ Accepted fields, each optional:
 | `email`          | Saved as sent                                                                                 |
 | `bio`            | Text up to 160 characters, or `null` to clear                                                 |
 | `profileSong`    | `{ "id", "title", "artist", "albumArtUrl" }` from the song search, or `null` to clear         |
+| `shareLocation`  | `true` or `false`: whether new Echoes start with a place                                      |
+| `shareNeighbourhood` | `true` or `false`: whether that place names the neighborhood                              |
 | `favoriteGenres` | Up to 3 genre IDs, or `[]` to clear: `pop`, `hip-hop`, `rnb`, `rock`, `indie`, `alternative`, `electronic`, `dance`, `jazz`, `classical`, `country`, `latin`, `k-pop`, `metal`, `folk`, `soul`, `reggae`, `lo-fi` |
 
 Any other field, including `streak`, `lastStreakCycleId` and the photo columns, is ignored. Invalid details are a `400` and nothing is saved.
 
-The response is the user, in the same shape as `GET /api/auth/me`, including `avatar_url`, `avatar_original_url`, `avatar_crop`, `bio`, `profile_song` and `favorite_genres`. The original and its framing are only ever returned for the signed-in user's own account.
+The response is the user, in the same shape as `GET /api/auth/me`, including `avatar_url`, `avatar_original_url`, `avatar_crop`, `bio`, `profile_song`, `favorite_genres`, `share_location` and `share_neighbourhood`. The original, its framing and the place settings are only ever returned for the signed-in user's own account.
 
 **Possible errors:**
 
-* `400 Bad Request` — `invalid_name`, `invalid_username`, `invalid_bio`, `invalid_profile_song` or `invalid_genres`.
+* `400 Bad Request` — `invalid_name`, `invalid_username`, `invalid_bio`, `invalid_profile_song`, `invalid_genres`, `invalid_share_location` or `invalid_share_neighbourhood`.
 * `401 Unauthorized` — Authentication is missing or invalid.
 * `409 Conflict` — `username_taken`.
 * `500 Internal Server Error` — An unexpected server or database error occurs.
@@ -2305,6 +2348,28 @@ Marks the user's notifications as read up to and including `upTo`. Body: `{ "upT
 | ------ | ------------------------- | ----------------------------------------------------- |
 | `400`  | `invalid_notification_id` | `before` or `upTo` is not a positive whole number     |
 | `401`  | —                         | Not signed in                                         |
+
+---
+
+# 📍 Location
+
+### `GET /api/location/place?lat=:lat&lon=:lon&detail=:detail&lang=:lang`
+
+Names the place at the signed-in user's position, for a new Echo.
+
+**Authentication:** Required
+
+* `lat` and `lon` — the position. The server rounds it before looking it up: to 2 decimals (about a kilometre) for `detail=city`, or 3 (about 100 metres) for `detail=neighborhood`.
+* `detail` — `city` (the default) or `neighborhood`.
+* `lang` — the language for the name, such as `he` or `en-US`; anything else means `en`.
+
+Returns `{ "place", "city" }`: the place at the detail asked for ("Rova Gimel, Ashdod") and at the city's level ("Ashdod, Israel"). Either can be `null`, such as at sea. Answers are kept, so the same rounded position, language and detail aren't looked up twice, and lookups wait their turn so OpenStreetMap is asked at most once a second.
+
+**Possible errors:**
+
+* `400 Bad Request` — `invalid_coordinates` or `invalid_detail`.
+* `401 Unauthorized` — Authentication is missing or invalid.
+* `502 Bad Gateway` — `location_lookup_failed`: the lookup didn't answer in time or failed.
 
 ---
 
@@ -3266,6 +3331,10 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] Profile photos with framing, editing and removal
 * [x] Bio, signature song and favourite genres on profiles
 * [x] Welcome steps after registering, each one skippable
+* [x] Two photos in one tap (the back camera and a selfie), shown as a Polaroid before posting
+* [x] Places on Echoes: off, the city or the neighborhood, chosen per Echo, never saving coordinates
+* [x] The Today panel (computer) and Today strip (phone) on the Feed
+* [x] The profile's Echoes as a Polaroid album
 
 ## Social Features
 
@@ -3291,6 +3360,7 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] Vibes in Stats and the Sound Journey: vibes received, the Echo with the biggest aura, and the vibe friends gave most
 * [x] Notifications for friend requests, vibes, comments and friends' posts, with an unread badge
 * [x] The vibe summary line on every Echo, with the full list and a tab per vibe
+* [x] People you may know, on the Feed and the Friends page
 * [ ] Social/OAuth authentication
 
 ## Spotify Integration
@@ -3313,6 +3383,7 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] Automated tests for statistics and the Sound Journey recap
 * [x] Automated tests for notifications
 * [x] Automated tests for profile details, profile photos, and vibes
+* [x] Automated tests for place lookups and the place settings
 
 ---
 
@@ -3369,12 +3440,14 @@ The application uses **React, Redux Toolkit, Node.js, Express, and MySQL**, with
 * Friends: requests, user search, public profiles, and a friends-only Feed
 * Personal music statistics on Profile: top songs, artists and moods, streaks, and activity by month and hour
 * A yearly *Sound Journey* recap: a full-screen sequence of cards about the user's year, released on December 1 and announced in the Feed
-* Notifications: friend requests, acceptances, vibes, comments and friends' posts in the current cycle, with an unread badge, grouped vibes, and links to the right memory, comment, profile or Feed
+* Notifications: friend requests, acceptances, vibes, comments and friends' posts in the current cycle, with an unread badge, grouped vibes, days, and links to the right memory, comment, profile or Feed
+* Places on Echoes, from a rounded position named by OpenStreetMap, at the city or neighborhood level
+* The Today panel and strip on the Feed, two-photo capture, and a Polaroid album of each user's Echoes
 * Vibes, comments, and interaction counts, with the vibe summary line and the full list of vibes
 * Redux-based state management and loading/error handling
 * Spotify song search, account connection, and in-browser playback
 * Encrypted, persistent Spotify connections that are restored after login
-* Automated tests for authentication, registration, Echo cycles, streaks, statistics, the Sound Journey recap, memory visibility, friendships, notifications, profiles, vibes, Spotify sessions, and playback
+* Automated tests for authentication, registration, Echo cycles, streaks, statistics, the Sound Journey recap, memory visibility, friendships, notifications, profiles, vibes, places, Spotify sessions, and playback
 
 MySQL is the source of truth for persistent application data, while Redux manages frontend state. Uploaded images are stored in Cloudinary, with their URLs and public IDs saved in MySQL. Spotify refresh tokens are stored encrypted in MySQL, and access tokens are kept only in memory. Browser storage is limited to frontend-specific state and non-secret cross-tab signals.
 
