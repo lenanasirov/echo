@@ -113,7 +113,7 @@ function Thumbnail({ notification }) {
     }
 
     if (memory?.albumArtUrl) {
-        return <img src={memory.albumArtUrl} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />;
+        return <img src={memory.albumArtUrl} alt="" className="h-10 w-10 shrink-0 rounded-[4px] object-cover" />;
     }
 
     return null;

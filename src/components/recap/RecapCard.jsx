@@ -4,6 +4,7 @@ import { FiMusic } from "react-icons/fi";
 import { FaSpotify } from "react-icons/fa";
 
 import RecapPlaylistButton from "./RecapPlaylistButton";
+import SpotifyLink from "../spotify/SpotifyLink";
 import {
     describePartOfDay,
     describeTopVibe,
@@ -17,6 +18,7 @@ import { pluralize } from "../../utils/stats";
 import { formatEchoDay, getEchoTilt } from "../../utils/echoGrid";
 import { getPrintCaption } from "../../utils/printCaption";
 import { getVibeTabs } from "../../utils/vibes";
+import { getSpotifyTrackUrl } from "../../utils/spotifyLinks";
 
 // Where the top vibes sit on the print, like stickers: top left, top
 // right, then the right side.
@@ -45,7 +47,7 @@ function AuraPrint({ memory, vibes }) {
         // (title, the vibes and song line, the button, the header and the
         // arrows) needs about 19rem. On narrow phones the width decides.
         <motion.div
-            className="@container relative mx-auto mt-[clamp(1rem,3dvh,2rem)] w-[clamp(7rem,min(calc((100dvh-20rem)/1.6),68vw),17rem)]"
+            className="@container relative mx-auto mt-[clamp(1rem,3dvh,2rem)] w-[clamp(7rem,min(calc((100dvh-20rem)/1.6),68vw),17rem)] [@media(max-height:700px)]:w-[clamp(7rem,min(calc((100dvh-22rem)/1.6),68vw),17rem)]"
             initial={reduceMotion ? false : { opacity: 0, y: 24, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.5, ease: "easeOut" }}
@@ -126,10 +128,11 @@ function Supporting({ children }) {
 
 // On short screens (under 900px tall) pictures shrink, so a card still
 // fits above the buttons.
-function Artwork({ url, label, size = "h-56 w-56 [@media(max-height:900px)]:h-40 [@media(max-height:900px)]:w-40" }) {
+// Smaller on short screens (or zoomed-in pages), so the card fits.
+function Artwork({ url, label, size = "size-56 [@media(max-height:900px)]:size-[clamp(5rem,calc(100dvh-28rem),10rem)]" }) {
     if (!url) {
         return (
-            <div className={`${size} flex items-center justify-center rounded-3xl bg-white/5 text-5xl text-zinc-500`}>
+            <div className={`${size} flex items-center justify-center rounded-[4px] bg-white/5 text-5xl text-zinc-500 sm:rounded-lg`}>
                 <FiMusic aria-hidden="true" />
             </div>
         );
@@ -141,14 +144,14 @@ function Artwork({ url, label, size = "h-56 w-56 [@media(max-height:900px)]:h-40
             src={url}
             alt={label}
             draggable={false}
-            className={`${size} rounded-3xl object-cover shadow-2xl shadow-purple-950/50`}
+            className={`${size} rounded-[4px] object-cover shadow-2xl shadow-purple-950/50 sm:rounded-lg`}
         />
     );
 }
 
 // The soundtrack's covers: four in a square, or the one there is.
 function CoverCollage({ covers }) {
-    const size = "h-56 w-56 [@media(max-height:900px)]:h-40 [@media(max-height:900px)]:w-40";
+    const size = "h-56 w-56 [@media(max-height:900px)]:size-[clamp(9rem,calc(100dvh-31.5rem),10rem)]";
 
     if (covers.length < 4) {
         return (
@@ -161,12 +164,34 @@ function CoverCollage({ covers }) {
     return (
         <div
             aria-hidden="true"
-            className={`${size} mx-auto mt-8 grid grid-cols-2 overflow-hidden rounded-3xl shadow-2xl shadow-purple-950/50`}
+            className={`${size} mx-auto mt-8 grid grid-cols-2 overflow-hidden rounded-[4px] shadow-2xl sm:rounded-lg shadow-purple-950/50`}
         >
             {covers.map((url) => (
                 <img key={url} src={url} alt="" draggable={false} className="h-full w-full object-cover" />
             ))}
         </div>
+    );
+}
+
+/**
+ * "Open Spotify" with the Spotify logo, linking to a song or artist on
+ * Spotify, as Spotify's attribution rules ask. Nothing without a link.
+ */
+function OpenSpotify({ href, className = "mt-6" }) {
+    if (!href) {
+        return null;
+    }
+
+    return (
+        <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`pointer-events-auto inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-bold uppercase tracking-wider text-white transition hover:border-[#1ED760] ${className}`}
+        >
+            <FaSpotify aria-hidden="true" className="h-[21px] w-[21px] text-[#1ED760]" />
+            Open Spotify
+        </a>
     );
 }
 
@@ -178,8 +203,7 @@ function CoverCollage({ covers }) {
  */
 function TopArtist({ artist, memories }) {
     const picture = artist.imageUrl || artist.albumArtUrl;
-    const link = artist.spotifyUrl
-        || (artist.spotifyTrackId ? `https://open.spotify.com/track/${artist.spotifyTrackId}` : null);
+    const link = artist.spotifyUrl || getSpotifyTrackUrl(artist.spotifyTrackId);
 
     return (
         <>
@@ -198,27 +222,29 @@ function TopArtist({ artist, memories }) {
             <Supporting>
                 In {artist.count} of your {pluralize(memories, "Echo", "Echoes")}
             </Supporting>
-            {link && (
-                <a
-                    href={link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="pointer-events-auto mt-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-bold uppercase tracking-wider text-white transition hover:border-[#1ED760]"
-                >
-                    <FaSpotify aria-hidden="true" className="h-[21px] w-[21px] text-[#1ED760]" />
-                    Open Spotify
-                </a>
-            )}
+            <OpenSpotify href={link} />
         </>
     );
 }
 
-function SongBlock({ title, artist, albumArtUrl }) {
+// The artist on one line (cut short with "…"), after the Spotify logo
+// linking to the song; the logo alone without an artist.
+function SongCredit({ trackId, title, artist }) {
     return (
-        <div className="mt-8 flex flex-col items-center">
+        <p className="mx-auto mt-1 flex max-w-full items-center justify-center gap-2 text-zinc-300" title={artist ?? undefined}>
+            <SpotifyLink trackId={trackId} title={title} inline className="pointer-events-auto" />
+            {artist && <span className="truncate">{artist}</span>}
+        </p>
+    );
+}
+
+function SongBlock({ title, artist, albumArtUrl, spotifyTrackId }) {
+    return (
+        <div className="mt-[clamp(1rem,4dvh,2rem)] flex flex-col items-center">
             <Artwork url={albumArtUrl} label={`Album art for ${title}`} />
-            <p className="mt-6 text-2xl font-bold text-white">{title}</p>
-            {artist && <p className="mt-1 text-zinc-300">{artist}</p>}
+            <p className="mt-6 line-clamp-2 max-w-full wrap-break-word text-2xl font-bold text-white" title={title}>{title}</p>
+            {artist && <p className="mt-1 max-w-full truncate text-zinc-300" title={artist}>{artist}</p>}
+            <OpenSpotify href={getSpotifyTrackUrl(spotifyTrackId)} className="mt-4" />
         </div>
     );
 }
@@ -352,12 +378,18 @@ function RecapCard({ card, onClose, onRestart }) {
                         {pluralize(memory.vibes, "vibe")}: {topVibes.map(({ vibe, count }) => `${count} ${vibe.label}`).join(", ")}, on your Echo from {formatDayMonth(memory.createdAt)}.
                     </p>
                     <AuraPrint memory={memory} vibes={topVibes} />
-                    <p className="mt-[clamp(1.25rem,4dvh,2.25rem)] flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-zinc-300">
+                    <p className="mt-[clamp(1.25rem,4dvh,2.25rem)] flex min-w-0 max-w-full flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-zinc-300">
                         <span aria-hidden="true" className="text-lg font-bold text-white">{pluralize(memory.vibes, "vibe")}</span>
                         {memory.title && (
-                            <span className="flex items-center gap-1.5">
-                                <FiMusic aria-hidden="true" className="shrink-0" />
-                                <span>
+                            // The Spotify logo, linking to the song, in place
+                            // of a music note when there's a track ID.
+                            <span className="flex min-w-0 max-w-full items-center gap-2">
+                                {getSpotifyTrackUrl(memory.spotifyTrackId) ? (
+                                    <SpotifyLink trackId={memory.spotifyTrackId} title={memory.title} inline className="pointer-events-auto" />
+                                ) : (
+                                    <FiMusic aria-hidden="true" className="shrink-0" />
+                                )}
+                                <span className="truncate" title={memory.artist ? `${memory.title} · ${memory.artist}` : memory.title}>
                                     <span className="font-medium text-white">{memory.title}</span>
                                     {memory.artist && <> · {memory.artist}</>}
                                 </span>
@@ -409,25 +441,30 @@ function RecapCard({ card, onClose, onRestart }) {
                             <Headline>Your latest song</Headline>
                             {/* Smaller than on the song cards: this card also
                                 holds the summary and buttons. */}
-                            <div className="mt-6 flex justify-center">
+                            {/* Spacing and the cover shrink on short screens
+                                (or zoomed-in pages), so the buttons stay in view. */}
+                            <div className="mt-[clamp(0.75rem,2.5dvh,1.5rem)] flex justify-center">
                                 <Artwork
                                     url={card.lastMemory.albumArtUrl}
                                     label={`Album art for ${card.lastMemory.title}`}
-                                    size="h-40 w-40 [@media(max-height:900px)]:h-28 [@media(max-height:900px)]:w-28"
+                                    size="size-[clamp(4rem,calc(100dvh-33rem),10rem)]"
                                 />
                             </div>
-                            <p className="mt-4 text-xl text-white">
+                            {/* The title (up to two lines), then the artist on
+                                one line after the Spotify logo, which links to
+                                the song: no room for a button on this card. */}
+                            <p className="mt-[clamp(0.5rem,2dvh,1rem)] line-clamp-2 wrap-break-word text-xl text-white" title={card.lastMemory.title}>
                                 {card.lastMemory.title}
-                                {card.lastMemory.artist && <span className="text-zinc-300"> · {card.lastMemory.artist}</span>}
                             </p>
+                            <SongCredit trackId={card.lastMemory.spotifyTrackId} title={card.lastMemory.title} artist={card.lastMemory.artist} />
                         </>
                     ) : (
                         <Headline>Thanks for sharing your year</Headline>
                     )}
-                    <p className="mt-8 text-sm text-zinc-400">
+                    <p className="mt-[clamp(1rem,4dvh,2rem)] text-sm text-zinc-400">
                         {pluralize(card.totals.memories, "Echo", "Echoes")} · {pluralize(card.totals.cyclesPosted, "day")} · longest streak {card.longestStreak}
                     </p>
-                    <div className="pointer-events-auto mt-10 flex flex-wrap justify-center gap-3">
+                    <div className="pointer-events-auto mt-[clamp(1rem,5dvh,2.5rem)] flex flex-wrap justify-center gap-3">
                         <button
                             type="button"
                             onClick={onRestart}

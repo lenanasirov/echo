@@ -407,7 +407,7 @@ function SongSelector({ selectedSong, setSelectedSong, showSelected = true }) {
                                     <img
                                         src={song.albumArtUrl}
                                         alt={`${song.albumName || song.title} album artwork`}
-                                        className="h-12 w-12 shrink-0 rounded-lg object-cover short:h-10 short:w-10"
+                                        className="h-12 w-12 shrink-0 rounded-[4px] object-cover short:h-10 short:w-10"
                                     />
                                 ) : (
                                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-zinc-800 text-zinc-500 short:h-10 short:w-10">
@@ -493,7 +493,7 @@ function SongSelector({ selectedSong, setSelectedSong, showSelected = true }) {
                             <img
                                 src={selectedSong.albumArtUrl}
                                 alt={`${selectedSong.albumName || selectedSong.title} album artwork`}
-                                className="h-10 w-10 rounded-lg object-cover"
+                                className="h-10 w-10 rounded-[4px] object-cover"
                             />
                         ) : (
                             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-800 text-zinc-500">

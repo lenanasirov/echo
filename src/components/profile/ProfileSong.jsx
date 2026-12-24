@@ -4,6 +4,7 @@ import { FiMusic, FiPause, FiPlay } from "react-icons/fi";
 import useSpotifyPlayer from "../spotify/useSpotifyPlayer";
 import SpotifyConnectModal from "../spotify/SpotifyConnectModal";
 import SpotifyPlaybackProgress from "../spotify/SpotifyPlaybackProgress";
+import SpotifyLink from "../spotify/SpotifyLink";
 import { savePendingSpotifyPlayback } from "../../services/spotifyAuthService";
 
 /**
@@ -94,10 +95,10 @@ function ProfileSong({ song, className = "max-w-md" }) {
                             <img
                                 src={song.albumArtUrl}
                                 alt=""
-                                className="h-full w-full rounded-xl object-cover shadow-lg shadow-black/40"
+                                className="h-full w-full rounded-[4px] object-cover shadow-lg shadow-black/40"
                             />
                         ) : (
-                            <div className="flex h-full w-full items-center justify-center rounded-xl bg-zinc-800 text-zinc-400">
+                            <div className="flex h-full w-full items-center justify-center rounded-[4px] bg-zinc-800 text-zinc-400">
                                 <FiMusic size={20} aria-hidden="true" />
                             </div>
                         )}
@@ -140,6 +141,8 @@ function ProfileSong({ song, className = "max-w-md" }) {
                             <p className="truncate text-sm text-zinc-400">{song.artist}</p>
                         )}
                     </div>
+
+                    <SpotifyLink trackId={song.id} title={song.title} />
                 </div>
 
                 {isCurrentTrack && <SpotifyPlaybackProgress />}

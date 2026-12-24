@@ -2,6 +2,7 @@ import { FiMusic, FiPause, FiPlay } from "react-icons/fi";
 
 import RecordDisc from "../recap/RecordDisc";
 import SpotifyConnectModal from "../spotify/SpotifyConnectModal";
+import SpotifyLink from "../spotify/SpotifyLink";
 import useSongPlayback from "../../hooks/useSongPlayback";
 import { getMood, getMoodColor } from "../../utils/moods";
 
@@ -24,7 +25,8 @@ const SIZES = {
         // record slides out far enough that its mood label clears the cover.
         strip: "gap-2.5 rounded-2xl p-2.5 min-[400px]:gap-3",
         art: "h-11 w-[4.75rem] min-[400px]:h-14 min-[400px]:w-[6.25rem]",
-        cover: "h-10 w-10 rounded-[9px] min-[400px]:h-14 min-[400px]:w-14 min-[400px]:rounded-[10px]",
+        // Spotify asks for 4 px corners on covers, 8 px on large screens.
+        cover: "h-10 w-10 rounded-[4px] min-[400px]:h-14 min-[400px]:w-14",
         coverAt: "top-0.5 min-[400px]:top-0",
         disc: "left-8 top-0 h-11 w-11 min-[400px]:left-12 min-[400px]:top-0.5 min-[400px]:h-[3.25rem] min-[400px]:w-[3.25rem]",
         labelEmoji: "text-[15px] min-[400px]:text-lg",
@@ -38,7 +40,7 @@ const SIZES = {
     lg: {
         strip: "gap-2.5 rounded-2xl p-2.5 min-[400px]:gap-3 sm:gap-4 sm:rounded-[1.375rem] sm:p-3.5",
         art: "h-11 w-[4.75rem] min-[400px]:h-14 min-[400px]:w-[6.25rem] sm:h-[4.75rem] sm:w-[8.375rem]",
-        cover: "h-10 w-10 rounded-[9px] min-[400px]:h-14 min-[400px]:w-14 min-[400px]:rounded-[10px] sm:h-[4.75rem] sm:w-[4.75rem] sm:rounded-[14px]",
+        cover: "h-10 w-10 rounded-[4px] min-[400px]:h-14 min-[400px]:w-14 sm:h-[4.75rem] sm:w-[4.75rem] sm:rounded-lg",
         coverAt: "top-0.5 min-[400px]:top-0",
         disc: "left-8 top-0 h-11 w-11 min-[400px]:left-12 min-[400px]:top-0.5 min-[400px]:h-[3.25rem] min-[400px]:w-[3.25rem] sm:left-16 sm:top-[3px] sm:h-[4.375rem] sm:w-[4.375rem]",
         labelEmoji: "text-[15px] min-[400px]:text-lg sm:text-[22px]",
@@ -141,9 +143,12 @@ function MoodSongStrip({ memory, size = "md", onPaper = false, className = "" })
                 <p className={`line-clamp-2 wrap-break-word font-semibold ${onPaper ? "text-[#26263A]" : "text-white"} ${sizes.title}`}>
                     {song ? song.title : mood.name}
                 </p>
-                {song?.artist && (
-                    <p className={`truncate ${onPaper ? "text-zinc-500" : "text-zinc-400"} ${sizes.artist}`}>
-                        {song.artist}
+                {/* The Spotify logo before the artist, linking to the song,
+                    so the title keeps the strip's full width. */}
+                {song && (song.artist || song.id) && (
+                    <p className={`flex min-w-0 items-center gap-2 ${onPaper ? "text-zinc-500" : "text-zinc-400"} ${sizes.artist}`}>
+                        <SpotifyLink trackId={song.id} title={song.title} inline />
+                        {song.artist && <span className="truncate">{song.artist}</span>}
                     </p>
                 )}
                 {playback.error && (

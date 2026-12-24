@@ -49,7 +49,7 @@ function AlbumArt({ url }) {
         );
     }
 
-    return <img src={url} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" loading="lazy" />;
+    return <img src={url} alt="" className="h-10 w-10 shrink-0 rounded-[4px] object-cover" loading="lazy" />;
 }
 
 // The same record as the Feed banner. On the link, it turns on hover.

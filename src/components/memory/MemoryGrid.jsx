@@ -40,10 +40,10 @@ function EchoTile({ memory }) {
                     {imageUrl ? (
                         <img src={imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
                     ) : memory.song?.albumArtUrl ? (
-                        // No photo: the album art, blurred behind a sharp copy.
-                        <span className="absolute inset-0 flex items-center justify-center">
-                            <img src={memory.song.albumArtUrl} alt="" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-50 blur-2xl" />
-                            <img src={memory.song.albumArtUrl} alt="" className="relative w-1/2 rounded-md shadow-2xl shadow-black/50" />
+                        // No photo: the album art, whole and sharp (Spotify
+                        // asks that its covers aren't blurred or cropped).
+                        <span className="absolute inset-0 flex items-center justify-center bg-linear-to-b from-zinc-800 to-zinc-900">
+                            <img src={memory.song.albumArtUrl} alt="" className="w-3/5 rounded-[4px] shadow-2xl shadow-black/50" />
                         </span>
                     ) : (
                         <span className="flex h-full w-full items-center justify-center bg-linear-to-br from-purple-500/20 to-pink-500/10 text-3xl text-zinc-500">

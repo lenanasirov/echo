@@ -83,7 +83,7 @@ function SpotifyConnectModal({
                             <img
                                 src={song.albumArtUrl}
                                 alt=""
-                                className="h-11 w-11 shrink-0 rounded-lg object-cover"
+                                className="h-11 w-11 shrink-0 rounded-[4px] object-cover"
                             />
                         )}
 
