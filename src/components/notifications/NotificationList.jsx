@@ -204,13 +204,13 @@ function NotificationRow({ notification, highlighted, onNavigate }) {
                     <Link
                         to={href}
                         onClick={onNavigate}
-                        aria-label={quote || detail ? `${text}: ${quote || detail}` : text}
+                        aria-label={quote ? `${text}: “${quote}”` : detail ? `${text}: ${detail}` : text}
                         className="notification-link outline-none after:absolute after:inset-0 after:rounded-2xl"
                     >
                         {action}{quote && ":"}
                     </Link>
                     {quote && (
-                        <span aria-hidden="true">{" "}{quote}</span>
+                        <span aria-hidden="true">{" "}“{quote}”</span>
                     )}
                 </span>
                 {song ? (
