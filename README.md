@@ -3427,7 +3427,7 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] Disconnect Spotify from Profile
 * [x] Cross-tab session and connection syncing
 * [x] Spotify session isolation between Echo accounts
-* [x] Spotify's display rules: covers shown whole and sharp (never blurred or cropped), with 4 px corners (8 px on large screens), and the Spotify logo next to songs linking to them on Spotify (`SpotifyLink` in `src/components/spotify/`)
+* [x] Spotify's display rules: covers shown whole and sharp (never blurred or cropped), with 4 px corners (8 px on large screens), nothing drawn over them (the signature song's play button sits beside its cover), and the Spotify logo next to songs linking to them on Spotify (`SpotifyLink` in `src/components/spotify/`). Lists show the logo once: Stats' top songs, whose rows open each song on Spotify, and the song search ("Results from Spotify")
 
 ## Quality
 

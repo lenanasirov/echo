@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { FiChevronRight, FiMusic } from "react-icons/fi";
+import { FaSpotify } from "react-icons/fa";
 
 import { useAuth } from "../../hooks/useAuth";
 import { useRecaps } from "../../hooks/useRecaps";
 import { formatMood } from "../../utils/moods";
 import { getRecapYear } from "../../utils/recap";
 import { getVibe } from "../../utils/vibes";
+import { getSpotifyTrackUrl } from "../../utils/spotifyLinks";
 import RecordDisc from "../recap/RecordDisc";
 import ColumnChart from "./ColumnChart";
 import MeterList from "./MeterList";
@@ -20,10 +22,13 @@ import {
 
 const cardClass = "rounded-3xl border border-white/10 bg-[#15151D] p-6";
 
-function Card({ title, subtitle, children, className = "" }) {
+function Card({ title, subtitle, children, className = "", aside = null }) {
     return (
         <section className={`${cardClass} ${className}`}>
-            <h3 className="text-base font-semibold text-white">{title}</h3>
+            <div className="flex items-start justify-between gap-3">
+                <h3 className="text-base font-semibold text-white">{title}</h3>
+                {aside}
+            </div>
             {subtitle && <p className="mt-0.5 text-xs text-zinc-500">{subtitle}</p>}
             <div className="mt-5">{children}</div>
         </section>
@@ -229,7 +234,13 @@ function StatsSection({ statsState }) {
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-2">
-                    <Card title="Top songs" subtitle={period}>
+                    {/* The Spotify logo once for the list, and each song
+                        opens on Spotify, as Spotify's rules ask. */}
+                    <Card
+                        title="Top songs"
+                        subtitle={period}
+                        aside={<FaSpotify role="img" aria-label="Songs from Spotify" title="Songs from Spotify" className="h-[21px] w-[21px] shrink-0 text-[#1ED760]" />}
+                    >
                         <MeterList
                             title="Top songs"
                             emptyText="No songs yet."
@@ -238,6 +249,8 @@ function StatsSection({ statsState }) {
                                 name: song.title,
                                 detail: song.artist,
                                 leading: <AlbumArt url={song.albumArtUrl} />,
+                                href: getSpotifyTrackUrl(song.spotifyTrackId),
+                                hrefLabel: "Open Spotify",
                                 count: song.count
                             }))}
                         />
