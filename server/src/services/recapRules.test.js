@@ -212,6 +212,7 @@ describe("presentRecapMemory", () => {
             mood: "💙 Calm",
             caption: " Best day ",
             image_url: "photo.jpg",
+            selfie_url: "selfie.jpg",
             vibe_count: "2",
             vibe_counts: { love: 1, dying: 1, unknown: 4 },
             comment_count: 4
@@ -227,9 +228,15 @@ describe("presentRecapMemory", () => {
             mood: "calm",
             caption: "Best day",
             imageUrl: "photo.jpg",
+            selfieUrl: "selfie.jpg",
             vibes: 2,
             vibeCounts: { love: 1, dying: 1 }
         });
+    });
+
+    it("drops a selfie without a photo", () => {
+        assert.equal(presentRecapMemory(memory({ image_url: null, selfie_url: "selfie.jpg" })).selfieUrl, null);
+        assert.equal(presentRecapMemory(memory({ image_url: "photo.jpg" })).selfieUrl, null);
     });
 
     it("is null without a memory", () => {

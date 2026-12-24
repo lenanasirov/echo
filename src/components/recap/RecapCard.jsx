@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import { FiMusic } from "react-icons/fi";
@@ -28,6 +29,15 @@ const STICKER_SPOTS = [
     "-right-5 top-[58%] rotate-6"
 ];
 
+// With a selfie in the photo's top-left corner (as on the Feed), the
+// stickers keep clear of it: top right, then bottom left (so two sit
+// across from each other), then the right side.
+const STICKER_SPOTS_WITH_SELFIE = [
+    "-right-4 -top-3 rotate-[10deg]",
+    "-left-4 bottom-[14%] -rotate-12",
+    "-right-5 top-[52%] rotate-6"
+];
+
 /**
  * The Echo with the biggest aura as a Polaroid: its photo (or album art)
  * on the print, the caption or day handwritten on the bottom edge, and its
@@ -39,6 +49,11 @@ const STICKER_SPOTS = [
 function AuraPrint({ memory, vibes }) {
     const reduceMotion = useReducedMotion();
     const written = getPrintCaption(memory.caption) ?? formatEchoDay(memory.createdAt);
+    // As on the Feed, a tap on the selfie swaps it with the photo.
+    const [isSwapped, setIsSwapped] = useState(false);
+    const selfie = memory.imageUrl ? memory.selfieUrl : null;
+    const big = isSwapped && selfie ? selfie : memory.imageUrl;
+    const small = isSwapped ? memory.imageUrl : selfie;
 
     return (
         // The container is this box, so the print's cqw sizes follow its
@@ -58,7 +73,7 @@ function AuraPrint({ memory, vibes }) {
             >
                 <div className="relative aspect-[3/4] overflow-hidden rounded-[2px] bg-zinc-900">
                     {memory.imageUrl ? (
-                        <img src={memory.imageUrl} alt="Your most loved Echo" draggable={false} className="h-full w-full object-cover" />
+                        <img src={big} alt={isSwapped ? "Selfie" : "Your most loved Echo"} draggable={false} className="h-full w-full object-cover" />
                     ) : memory.albumArtUrl ? (
                         // No photo: the album art whole and untouched, as
                         // Spotify asks, on the dark paper.
@@ -69,6 +84,23 @@ function AuraPrint({ memory, vibes }) {
                         <span className="flex h-full w-full items-center justify-center text-3xl text-zinc-500">
                             <FiMusic aria-hidden="true" />
                         </span>
+                    )}
+
+                    {/* The selfie, top left as on the Feed */}
+                    {small && (
+                        <button
+                            type="button"
+                            onClick={(event) => {
+                                // A tap on the card would otherwise move to the next one.
+                                event.stopPropagation();
+                                setIsSwapped((swapped) => !swapped);
+                            }}
+                            aria-label={isSwapped ? "Show the main photo big" : "Show the selfie big"}
+                            aria-pressed={isSwapped}
+                            className="pointer-events-auto absolute left-[3cqw] top-[3cqw] w-[26%] cursor-pointer overflow-hidden rounded-[1cqw] shadow-[0_0_0_1.5px_#FFFFFD,0_6px_14px_rgba(0,0,0,0.4)] transition hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:ring-offset-4 focus-visible:ring-offset-black motion-reduce:transition-none motion-reduce:hover:scale-100"
+                        >
+                            <img src={small} alt="" draggable={false} className="block aspect-[3/4] w-full object-cover" />
+                        </button>
                     )}
                 </div>
                 <div className="flex h-[26cqw] items-center justify-center px-[2cqw] text-center">
@@ -81,7 +113,7 @@ function AuraPrint({ memory, vibes }) {
                     <motion.span
                         key={vibe.id}
                         aria-hidden="true"
-                        className={`absolute flex size-[max(20cqw,2rem)] items-center justify-center rounded-full bg-[#FFFFFD] text-[max(12cqw,1.15rem)] leading-none shadow-[0_4px_12px_rgba(0,0,0,0.4)] ${STICKER_SPOTS[index]}`}
+                        className={`absolute flex size-[max(20cqw,2rem)] items-center justify-center rounded-full bg-[#FFFFFD] text-[max(12cqw,1.15rem)] leading-none shadow-[0_4px_12px_rgba(0,0,0,0.4)] ${(selfie ? STICKER_SPOTS_WITH_SELFIE : STICKER_SPOTS)[index]}`}
                         initial={reduceMotion ? false : { opacity: 0, scale: 0.3 }}
                         animate={{ opacity: 1, scale: 1 }}
                         transition={{ delay: 0.45 + index * 0.2, type: "spring", stiffness: 420, damping: 16 }}

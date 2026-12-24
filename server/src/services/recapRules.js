@@ -132,6 +132,8 @@ export function presentRecapMemory(memory) {
         // Handwritten on its print, as in the profile album.
         caption: clean(memory.caption) || null,
         imageUrl: memory.image_url || null,
+        // The selfie taken with the photo; never without a photo.
+        selfieUrl: (memory.image_url && memory.selfie_url) || null,
         vibes: Number(memory.vibe_count) || 0,
         // For its aura: how many of each vibe, most given first.
         vibeCounts: Object.fromEntries(getVibesReceived([memory]).map(({ vibe, count }) => [vibe, count]))
