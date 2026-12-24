@@ -9,6 +9,7 @@ import {
     describeStreak,
     formatJoined,
     isBioTooLong,
+    isValidUsername,
     getCropRect,
     getCropView,
     getProfileChanges,
@@ -154,5 +155,25 @@ describe("photo cropping", () => {
 
         assert.equal(view.zoom, 3);
         assert.deepEqual(view.offset, clampCropOffset(image, 200, 3, view.offset));
+    });
+});
+
+describe("isValidUsername", () => {
+    it("accepts letters, numbers, dots and underscores up to 30 characters", () => {
+        assert.equal(isValidUsername("queen_lena"), true);
+        assert.equal(isValidUsername("dj.max_99"), true);
+        assert.equal(isValidUsername("a".repeat(30)), true);
+    });
+
+    it("rejects spaces, other symbols, empty and too-long names", () => {
+        assert.equal(isValidUsername("Queen Lena"), false);
+        assert.equal(isValidUsername("lena!"), false);
+        assert.equal(isValidUsername("  "), false);
+        assert.equal(isValidUsername("a".repeat(31)), false);
+    });
+
+    it("allows an unchanged older username", () => {
+        assert.equal(isValidUsername("Old Name", "Old Name"), true);
+        assert.equal(isValidUsername("Old Name2", "Old Name"), false);
     });
 });

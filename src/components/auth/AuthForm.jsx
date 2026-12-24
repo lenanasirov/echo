@@ -146,6 +146,10 @@ function AuthForm({
                             type={field.type}
                             autoComplete={autoCompleteFor(field, mode)}
                             placeholder={field.placeholder}
+                            maxLength={field.maxLength}
+                            pattern={field.pattern}
+                            title={field.pattern ? field.hint : undefined}
+                            aria-describedby={field.hint ? `${formId}-${field.name}-hint` : undefined}
                             value={values[field.name] || ""}
                             onChange={(e) => 
                                 setValues({
@@ -166,6 +170,19 @@ function AuthForm({
                                 focus:border-purple-500
                             "
                         />
+
+                        {field.hint && (
+                            <p
+                                id={`${formId}-${field.name}-hint`}
+                                className="
+                                    mt-2
+                                    text-xs
+                                    text-zinc-500
+                                "
+                            >
+                                {field.hint}
+                            </p>
+                        )}
 
                     </div>
 

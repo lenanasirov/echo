@@ -3,6 +3,24 @@
 
 export const BIO_MAX_LENGTH = 160;
 export const MAX_FAVORITE_GENRES = 3;
+export const USERNAME_MAX_LENGTH = 30;
+export const USERNAME_RULE = "Letters, numbers, . and _ only (up to 30 characters).";
+
+const USERNAME_PATTERN = /^[A-Za-z0-9_.]{1,30}$/;
+
+/**
+ * Whether a username can be saved. An unchanged one always can, so people
+ * with an older name (from before the rule) can still edit their profile.
+ */
+export function isValidUsername(username, currentUsername = null) {
+    const trimmed = String(username ?? "").trim();
+
+    if (currentUsername !== null && trimmed === currentUsername) {
+        return true;
+    }
+
+    return USERNAME_PATTERN.test(trimmed);
+}
 
 export const GENRES = Object.freeze([
     { id: "pop", label: "Pop" },

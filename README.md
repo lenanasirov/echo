@@ -173,9 +173,12 @@ mysql -u root -p < server/src/db/migrations/013_location_sharing.sql
 
 # Databases created before neighborhood places (run after 013)
 mysql -u root -p < server/src/db/migrations/014_location_neighbourhood.sql
+
+# Databases created before comment replies and @mentions (run after 014)
+mysql -u root -p < server/src/db/migrations/015_comment_replies.sql
 ```
 
-Migrations `002` to `005`, `007` to `009`, and `011` to `014` are required:
+Migrations `002` to `005`, `007` to `009`, and `011` to `015` are required:
 
 * Without `002`, creating a memory fails because the `client_request_id` column is missing.
 * Without `003`, every memory read fails because the `friendships` table is missing.
@@ -186,6 +189,7 @@ Migrations `002` to `005`, `007` to `009`, and `011` to `014` are required:
 * Without `011`, signing in and every memory read fail, because they read `users.last_vibe` and the `memory_vibes` table. Run it once: it copies existing likes as 🥰 Love it vibes (except likes on your own Echo, since vibes can't go there) and leaves `memory_likes` in place, unused.
 * Without `012`, every memory read and new Echo fail, because they use the `selfie_url` column for the selfie taken with each Echo's photo. Existing Echoes simply have no selfie.
 * Without `013` or `014`, signing in and loading users fail, because those queries read the `share_location` and `share_neighbourhood` settings these migrations add. Both start off for every existing user.
+* Without `015`, comments fail to load or post, because they read the `parent_id` and `reply_to_id` columns it adds for replies, and reply and mention notifications can't be saved. Existing comments become top comments; nothing else changes.
 
 Migration `010` converts moods saved as text (such as "😊 Happy") to mood IDs (`happy`). It's safe to run more than once, and the app shows and counts old moods correctly even before it runs.
 
@@ -398,6 +402,8 @@ An Echo is shown the same way on the Feed and on its own page (issue #61), built
   * **Delete** asks first, in the same centred dialog as the rest of the app.
 * **The page glow.** The Echo page's background glows softly in the Echo's vibe colours, the most chosen at the top, and brighter with more vibes; without vibes it glows faintly in the mood's colour. It fades in below the navigation. The colours come from `getAuraBackdrop` in `src/utils/vibes.js`.
 * **Comments on the Echo page.** A thread: each comment shows the person's photo, name and time, then the text, and your own have edit and delete (on hover or keyboard focus on a computer). The "Comments" heading shows the count once there are any. The comment box below holds your photo, the text and a round send button, which lights up once there's text; Enter sends too. With no comments yet, the box says "Be the first to comment…".
+* **Replies.** Each comment has a **Reply** button. It puts "Replying to Dana ✕" above the comment box and starts the text with "@dana " (left out when you reply to yourself). Replies show indented under the comment, one level deep: replying to a reply adds to the same thread, with a grey "↪ quote" of the reply it answers above the text (tap it to jump to that reply). The quote goes away if that reply is deleted. Deleting a comment deletes its replies too.
+* **@mentions.** Typing `@` in a comment box, or in a comment you're editing, lists people you can mention: ↑ ↓ to move, Enter or Tab to pick, Esc to close. Only people who can see the whole Echo are listed: its owner, and their friends who posted in the same cycle, among the owner, the people who commented and your own friends. A mention shows as a link to that person's profile.
 * **No sideways scrolling** down to 320 px wide: long titles wrap to 2 lines, and names, places and artists are cut with "…".
 
 ## Vibes
@@ -464,10 +470,16 @@ A bell in the navigation shows how many notifications are unread (up to "9+"). I
 | `friend_request`  | Dana sent you a friend request                   | Friends, on the Requests tab              |
 | `friend_accepted` | Dana accepted your friend request                | Dana's profile                            |
 | `memory_like`     | Dana vibed 😂 on your Echo / Dana, Eli and 2 others vibed on your Echo | The memory |
-| `memory_comment`  | Dana commented on your Echo, with an excerpt     | The memory, scrolled to that comment      |
+| `memory_comment`  | Dana commented: “so good”                        | The memory, scrolled to that comment      |
+| `comment_reply`   | Dana replied: “same!”                            | The memory, scrolled to the reply         |
+| `comment_mention` | Dana mentioned you: “@lena look”                 | The memory, scrolled to that comment      |
 | `friends_posted`  | Dana posted an Echo / Dana and Eli posted Echoes | The Feed                                  |
 
 A friend request notification has an **Accept** button, so the request can be accepted without leaving the list. It uses the same action as the Friends page, so friends, requests and the Feed reload. Afterwards the row shows **Friends**; if the request was cancelled in the meantime, it says the request is no longer available.
+
+Each person is told about a comment once, by the first that applies: a reply to their comment, then a mention, then a comment on their Echo. You're never told about your own comment, and only people who can see the whole Echo are told. A reply or mention can be about someone else's Echo, so it doesn't show that Echo's photo or song. Editing a comment tells people who are newly mentioned in it, and deleting it removes its notifications.
+
+A comment's words follow the action in one sentence, in quotes (Dana replied: “same!”), up to two lines. A comment with no text to show uses the full wording instead: "commented on your Echo", "replied to your comment" or "mentioned you in a comment".
 
 A comment notification links to `/memory/:id#comment-:commentId`. The memory page scrolls to that comment, focuses it, and tints it for a few seconds.
 
@@ -998,6 +1010,7 @@ DELETE /api/memories/:memoryId/vibe
 GET    /api/memories/:memoryId/vibes
 
 GET    /api/memories/:memoryId/comments
+GET    /api/memories/:memoryId/mention-candidates
 POST   /api/memories/:memoryId/comments
 PATCH  /api/memories/:memoryId/comments/:commentId
 DELETE /api/memories/:memoryId/comments/:commentId
@@ -1644,6 +1657,8 @@ Stores comments made on memories.
 | `id`         | Unique comment identifier    |
 | `memory_id`  | Memory being commented on    |
 | `user_id`    | User who created the comment |
+| `parent_id`  | Top comment a reply belongs to, or `NULL`; replies are deleted with it |
+| `reply_to_id` | The reply a reply answers, quoted on the page, or `NULL` |
 | `content`    | Comment text                 |
 | `created_at` | Comment creation timestamp   |
 
@@ -1707,9 +1722,9 @@ Stores what each user is told about. Added by migration `007`.
 | `id`         | Notification ID; newer notifications have larger IDs                        |
 | `user_id`    | The user who is told                                                        |
 | `actor_id`   | The user who did it; for a group, the newest one                            |
-| `type`       | `friend_request`, `friend_accepted`, `memory_like`, `memory_comment` or `friends_posted` |
-| `memory_id`  | The recipient's memory that got a vibe or a comment                         |
-| `comment_id` | The comment, for `memory_comment`                                           |
+| `type`       | `friend_request`, `friend_accepted`, `memory_like`, `memory_comment`, `friends_posted`, `comment_reply` or `comment_mention` |
+| `memory_id`  | The memory that got a vibe or a comment (for a reply or mention, it may be someone else's) |
+| `comment_id` | The comment, for `memory_comment`, `comment_reply` and `comment_mention`    |
 | `cycle_id`   | The cycle, for `friends_posted`                                             |
 | `created_at` | When it was created                                                         |
 | `read_at`    | When the recipient read it; `NULL` while unread                             |
@@ -1901,8 +1916,10 @@ On success, the backend creates the user, hashes the password, generates a JWT, 
 
 **Possible errors:**
 
-* `400 Bad Request` — Required fields are missing.
+* `400 Bad Request` — Required fields are missing, or the username breaks the rule (code `invalid_username`).
 * `409 Conflict` — Email or username already exists.
+
+Usernames can use letters, numbers, `.` and `_`, up to 30 characters, so they can be @mentioned. Uniqueness ignores case. The same rule applies when a username is changed in Edit Profile; an existing username from before the rule can be kept, but not changed to another that breaks it. Both forms show the rule under the field.
 
 ---
 
@@ -2760,12 +2777,17 @@ Example:
       "user_name": "Lena",
       "user_username": "lena",
       "user_avatar": null,
+      "parent_id": null,
+      "reply_to_id": null,
       "content": "This song fits the moment perfectly.",
-      "created_at": "2026-09-22T15:30:00.000Z"
+      "created_at": "2026-09-22T15:30:00.000Z",
+      "mentions": []
     }
   ]
 }
 ```
+
+`parent_id` is the top comment a reply belongs to (`null` for a top comment). `reply_to_id` is the reply it answers, when it answers a reply rather than the top comment (`null` otherwise, and once that reply is deleted). `mentions` lists the people named with `@username` in the text who can see the whole Echo, as `{ "id", "username" }`.
 
 If the memory does not exist:
 
@@ -2785,9 +2807,12 @@ The authenticated user's ID is used automatically.
 
 ```json
 {
-  "content": "This song fits the moment perfectly."
+  "content": "@dana this song fits the moment perfectly.",
+  "parentId": 1
 }
 ```
+
+`parentId` is optional and makes the comment a reply. A reply to a reply joins the same thread and saves that reply as its `reply_to_id`. An unknown parent, or one on another memory, returns `404`; a parent ID that isn't a positive number returns `400`. The response is the new comment, in the same shape as the list above.
 
 Leading and trailing whitespace is removed before storing the comment.
 
@@ -2801,6 +2826,21 @@ Empty or whitespace-only comments return:
 {
   "success": false,
   "message": "Comment content is required."
+}
+```
+
+### `GET /api/memories/:memoryId/mention-candidates`
+
+The people you can @mention in comments on this memory, sorted by name: the owner and their friends who posted in the same cycle, among the owner, the people who commented and your friends. You're never listed.
+
+**Authentication:** Required
+
+```json
+{
+  "success": true,
+  "data": [
+    { "id": "456", "name": "Dana", "username": "dana", "avatarUrl": null }
+  ]
 }
 ```
 

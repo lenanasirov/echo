@@ -1,4 +1,5 @@
 import AuthForm from "../components/auth/AuthForm";
+import { USERNAME_MAX_LENGTH, USERNAME_RULE } from "../utils/profile";
 
 function Register() {
 
@@ -12,7 +13,10 @@ function Register() {
                     name: "username",
                     label: "Username",
                     type: "text",
-                    placeholder: "Your name"
+                    placeholder: "your_name",
+                    hint: USERNAME_RULE,
+                    maxLength: USERNAME_MAX_LENGTH,
+                    pattern: "[A-Za-z0-9_.]+"
                 },
                 {
                     name: "email",

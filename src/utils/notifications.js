@@ -109,12 +109,28 @@ function describeAction(notification) {
             };
         }
 
+        // With text, the words follow the action ("Dana commented: so
+        // good"), which says the rest; without, the full wording.
         case "memory_comment":
             return {
-                action: "commented on your Echo",
-                detail: notification.comment?.excerpt
-                    ? `“${notification.comment.excerpt}”`
-                    : songLine(memory),
+                action: notification.comment?.excerpt ? "commented" : "commented on your Echo",
+                quote: notification.comment?.excerpt || null,
+                detail: notification.comment?.excerpt ? null : songLine(memory),
+                href: memory?.id && notification.comment?.id
+                    ? `${memoryHref(memory)}#${getCommentAnchor(notification.comment.id)}`
+                    : memoryHref(memory)
+            };
+
+        // On someone else's Echo, so only the comment is shown, never
+        // the Echo itself (the server sends just its ID).
+        case "comment_reply":
+        case "comment_mention":
+            return {
+                action: notification.type === "comment_reply"
+                    ? notification.comment?.excerpt ? "replied" : "replied to your comment"
+                    : notification.comment?.excerpt ? "mentioned you" : "mentioned you in a comment",
+                quote: notification.comment?.excerpt || null,
+                detail: null,
                 href: memory?.id && notification.comment?.id
                     ? `${memoryHref(memory)}#${getCommentAnchor(notification.comment.id)}`
                     : memoryHref(memory)
@@ -138,20 +154,22 @@ function describeAction(notification) {
 
 /**
  * What a notification says and where it leads:
- * { people, action, text, detail, href, profileHref }. `people` is who did
- * it (see describePeople); `text` is the whole sentence; `detail` is a
- * second line or null; `profileHref` opens the newest actor's profile, or
+ * { people, action, text, quote, detail, href, profileHref }. `people` is
+ * who did it (see describePeople); `text` is the sentence up to the action;
+ * `quote` is a comment's words, shown after it ("Dana replied: same!"), or
+ * null; `detail` is a second line or null; `profileHref` opens the newest actor's profile, or
  * is null without a username.
  */
 export function describeNotification(notification) {
     const people = describePeople(notification);
-    const { action, detail, href } = describeAction(notification);
+    const { action, quote = null, detail, href } = describeAction(notification);
     const lead = people.map((part) => (part.type === "person" ? part.name : part.text)).join("");
 
     return {
         people,
         action,
         text: `${lead} ${action}`,
+        quote,
         detail,
         href,
         profileHref: profileHref(notification?.actor)
@@ -179,6 +197,8 @@ const BADGES = {
     friend_request: "👋",
     friend_accepted: "🤝",
     memory_comment: "💬",
+    comment_reply: "↩️",
+    comment_mention: "@",
     friends_posted: "📷"
 };
 

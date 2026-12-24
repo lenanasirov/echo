@@ -57,7 +57,7 @@ function EchoTalk({ memory, tab, onTab, className = "" }) {
                     Vibes{vibeCount > 0 ? ` · ${vibeCount}` : ""}
                 </h2>
                 {vibeCount > 0 ? (
-                    <div className="-mx-3 lg:max-h-40 lg:overflow-y-auto">
+                    <div className="quiet-scrollbar -mx-3 lg:max-h-40 lg:overflow-y-auto">
                         {/* Fetched again when the vibes change */}
                         <VibersList
                             key={JSON.stringify(memory.vibeCounts ?? {})}

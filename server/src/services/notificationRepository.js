@@ -5,7 +5,7 @@
 // Pass a transaction's query function to write notifications in the same
 // transaction as the action that causes them.
 
-import { NOTIFICATION_TYPE } from "./notificationRules.js";
+import { COMMENT_NOTIFICATION_TYPES, NOTIFICATION_TYPE } from "./notificationRules.js";
 
 // Likes on the same memory that were unread together, or read together,
 // form one group: the newest like is shown, with how many others are in
@@ -61,11 +61,26 @@ export function createNotificationRepository({ query }) {
             await query(
                 `
                 DELETE FROM notifications
-                WHERE type = ?
+                WHERE type IN (?)
                   AND comment_id = ?
                 `,
-                [NOTIFICATION_TYPE.MEMORY_COMMENT, commentId]
+                [COMMENT_NOTIFICATION_TYPES, commentId]
             );
+        },
+
+        // Who has been told about the comment, as ID strings.
+        async listCommentRecipients({ commentId }) {
+            const [rows] = await query(
+                `
+                SELECT DISTINCT user_id
+                FROM notifications
+                WHERE type IN (?)
+                  AND comment_id = ?
+                `,
+                [COMMENT_NOTIFICATION_TYPES, commentId]
+            );
+
+            return rows.map((row) => String(row.user_id));
         },
 
         /**
@@ -162,6 +177,7 @@ export function createNotificationRepository({ query }) {
                     m.song_album_art_url AS memory_album_art_url,
                     m.image_url AS memory_image_url,
                     c.content AS comment_content,
+                    r.username AS recipient_username,
                     -- The vibe the newest person gave, for "reacted 😂 Dying".
                     v.vibe AS actor_vibe,
                     CASE n.type
@@ -212,6 +228,8 @@ export function createNotificationRepository({ query }) {
                 FROM notifications n
                 INNER JOIN users a
                     ON a.id = n.actor_id
+                INNER JOIN users r
+                    ON r.id = n.user_id
                 LEFT JOIN memories m
                     ON m.id = n.memory_id
                 LEFT JOIN memory_comments c
