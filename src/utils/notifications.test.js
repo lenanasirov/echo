@@ -29,6 +29,7 @@ describe("describeNotification", () => {
             people: [{ type: "person", name: "Dana", href: "/u/dana.k" }],
             action: "sent you a friend request",
             text: "Dana sent you a friend request",
+            quote: null,
             detail: null,
             href: "/friends?tab=requests",
             profileHref: "/u/dana.k"
@@ -56,14 +57,26 @@ describe("describeNotification", () => {
         const reply = describeNotification({ type: "comment_reply", actor, memory: echo, comment: { id: 12, excerpt: "same!" } });
         const mention = describeNotification({ type: "comment_mention", actor, memory: echo, comment: { id: 13, excerpt: "@lena look" } });
 
-        assert.equal(reply.text, "Dana replied to your comment");
-        assert.equal(reply.detail, "“same!”");
+        assert.equal(reply.text, "Dana replied");
+        assert.equal(reply.quote, "same!");
+        assert.equal(reply.detail, null);
         assert.equal(reply.href, "/memory/7#comment-12");
-        assert.equal(mention.text, "Dana mentioned you in a comment");
+        assert.equal(mention.text, "Dana mentioned you");
+        assert.equal(mention.quote, "@lena look");
         assert.equal(mention.href, "/memory/7#comment-13");
         assert.equal(getNotificationBadge({ type: "comment_reply" }), "↩️");
         assert.equal(getNotificationBadge({ type: "comment_mention" }), "@");
         assert.equal(getSongDetail({ type: "comment_reply", memory: { ...echo, songTitle: "x" } }), null);
+    });
+
+    it("uses the full wording when there are no words to show", () => {
+        const echo = { id: 7 };
+        const reply = describeNotification({ type: "comment_reply", actor, memory: echo, comment: { id: 12, excerpt: "" } });
+        const mention = describeNotification({ type: "comment_mention", actor, memory: echo, comment: { id: 13 } });
+
+        assert.equal(reply.text, "Dana replied to your comment");
+        assert.equal(reply.quote, null);
+        assert.equal(mention.text, "Dana mentioned you in a comment");
     });
 
     it("names the vibe, shows the song and opens the memory", () => {
@@ -80,8 +93,9 @@ describe("describeNotification", () => {
             memory,
             comment: { id: 3, excerpt: "Love this one" }
         });
-        assert.equal(result.text, "Dana commented on your Echo");
-        assert.equal(result.detail, "“Love this one”");
+        assert.equal(result.text, "Dana commented");
+        assert.equal(result.quote, "Love this one");
+        assert.equal(result.detail, null);
         assert.equal(result.href, "/memory/7#comment-3");
     });
 

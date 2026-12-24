@@ -120,7 +120,7 @@ function Thumbnail({ notification }) {
 }
 
 function NotificationRow({ notification, highlighted, onNavigate }) {
-    const { people, action, text, detail, href, profileHref } = describeNotification(notification);
+    const { people, action, text, quote, detail, href, profileHref } = describeNotification(notification);
     const badge = getNotificationBadge(notification);
     const song = getSongDetail(notification);
     const avatar = (
@@ -180,7 +180,9 @@ function NotificationRow({ notification, highlighted, onNavigate }) {
             )}
 
             <span className="min-w-0 flex-1">
-                <span className={`block text-sm text-pretty ${highlighted ? "text-zinc-200" : "text-zinc-400"}`}>
+                {/* One sentence; a comment's words follow the action
+                    and stop at two lines */}
+                <span className={`block text-sm text-pretty ${quote ? "line-clamp-2 wrap-break-word" : ""} ${highlighted ? "text-zinc-200" : "text-zinc-400"}`}>
                     {people.map((part, index) =>
                         part.type === "text" ? (
                             <span key={index}>{part.text}</span>
@@ -202,11 +204,14 @@ function NotificationRow({ notification, highlighted, onNavigate }) {
                     <Link
                         to={href}
                         onClick={onNavigate}
-                        aria-label={detail ? `${text}: ${detail}` : text}
+                        aria-label={quote || detail ? `${text}: ${quote || detail}` : text}
                         className="notification-link outline-none after:absolute after:inset-0 after:rounded-2xl"
                     >
-                        {action}
+                        {action}{quote && ":"}
                     </Link>
+                    {quote && (
+                        <span aria-hidden="true">{" "}{quote}</span>
+                    )}
                 </span>
                 {song ? (
                     <span className="mt-1 flex min-w-0 items-center gap-1.5 text-sm">

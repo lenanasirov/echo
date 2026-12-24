@@ -470,14 +470,16 @@ A bell in the navigation shows how many notifications are unread (up to "9+"). I
 | `friend_request`  | Dana sent you a friend request                   | Friends, on the Requests tab              |
 | `friend_accepted` | Dana accepted your friend request                | Dana's profile                            |
 | `memory_like`     | Dana vibed 😂 on your Echo / Dana, Eli and 2 others vibed on your Echo | The memory |
-| `memory_comment`  | Dana commented on your Echo, with an excerpt     | The memory, scrolled to that comment      |
-| `comment_reply`   | Dana replied to your comment, with an excerpt    | The memory, scrolled to the reply         |
-| `comment_mention` | Dana mentioned you in a comment, with an excerpt | The memory, scrolled to that comment      |
+| `memory_comment`  | Dana commented: so good                          | The memory, scrolled to that comment      |
+| `comment_reply`   | Dana replied: same!                              | The memory, scrolled to the reply         |
+| `comment_mention` | Dana mentioned you: @lena look                   | The memory, scrolled to that comment      |
 | `friends_posted`  | Dana posted an Echo / Dana and Eli posted Echoes | The Feed                                  |
 
 A friend request notification has an **Accept** button, so the request can be accepted without leaving the list. It uses the same action as the Friends page, so friends, requests and the Feed reload. Afterwards the row shows **Friends**; if the request was cancelled in the meantime, it says the request is no longer available.
 
 Each person is told about a comment once, by the first that applies: a reply to their comment, then a mention, then a comment on their Echo. You're never told about your own comment, and only people who can see the whole Echo are told. A reply or mention can be about someone else's Echo, so it doesn't show that Echo's photo or song. Editing a comment tells people who are newly mentioned in it, and deleting it removes its notifications.
+
+A comment's words follow the action in one sentence ("Dana replied: same!"), up to two lines. A comment with no text to show uses the full wording instead: "commented on your Echo", "replied to your comment" or "mentioned you in a comment".
 
 A comment notification links to `/memory/:id#comment-:commentId`. The memory page scrolls to that comment, focuses it, and tints it for a few seconds.
 
