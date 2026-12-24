@@ -67,7 +67,7 @@ function EchoPhoto({ image, selfie = null, caption = "", header = null, footer =
                                 }}
                                 aria-label={isSwapped ? "Show the main photo big" : "Show the selfie big"}
                                 aria-pressed={isSwapped}
-                                className="absolute left-[3cqw] top-[3cqw] w-[23%] cursor-pointer overflow-hidden rounded-[2.5cqw] shadow-[0_0_0_3px_#FFFFFD,0_8px_18px_rgba(0,0,0,0.45)] transition hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:ring-offset-4 focus-visible:ring-offset-black motion-reduce:transition-none motion-reduce:hover:scale-100"
+                                className="absolute left-[3cqw] top-[3cqw] w-[23%] cursor-pointer overflow-hidden rounded-[1cqw] shadow-[0_0_0_1.5px_#FFFFFD,0_6px_14px_rgba(0,0,0,0.4)] transition hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:ring-offset-4 focus-visible:ring-offset-black motion-reduce:transition-none motion-reduce:hover:scale-100"
                             >
                                 <img src={small} alt="" draggable="false" className="block aspect-[3/4] w-full object-cover" />
                             </button>

@@ -39,6 +39,7 @@ export function createUserStatsRepository({ query }) {
                     m.mood,
                     m.caption,
                     m.image_url,
+                    m.selfie_url,
                     c.started_at AS cycle_started_at,
                     c.previous_cycle_id AS cycle_previous_cycle_id,
                     (
