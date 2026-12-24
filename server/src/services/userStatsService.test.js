@@ -229,3 +229,33 @@ describe("the top artist's photo", () => {
         assert.equal(recap.topArtist.imageUrl, undefined);
     });
 });
+
+describe("getOnThisDay", () => {
+    it("brings back the signed-in user's own Echo only", async () => {
+        const { service, requestedUsers } = createService();
+
+        // User 1's Echo is from December 3, 2026: a month later it comes back.
+        const result = await service.getOnThisDay(1, { date: "2027-01-03" });
+
+        assert.deepEqual(requestedUsers, [1]);
+        assert.equal(result.memory.id, 1);
+        assert.equal(result.memory.title, "Mine");
+        assert.equal(result.monthsAgo, 1);
+        assert.equal(result.yearsAgo, null);
+    });
+
+    it("gives null without a match", async () => {
+        const { service } = createService();
+
+        assert.equal(await service.getOnThisDay(1, { date: "2027-01-04" }), null);
+    });
+
+    it("rejects a bad date or time zone", async () => {
+        const { service, requestedUsers } = createService();
+
+        await assert.rejects(service.getOnThisDay(1, {}), { status: 400, code: "invalid_date" });
+        await assert.rejects(service.getOnThisDay(1, { date: "2027-02-30" }), { status: 400, code: "invalid_date" });
+        await assert.rejects(service.getOnThisDay(1, { date: "2027-01-03", timeZone: "Nowhere/Here" }), { status: 400, code: "invalid_time_zone" });
+        assert.deepEqual(requestedUsers, []);
+    });
+});

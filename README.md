@@ -480,6 +480,15 @@ The Feed shows how today is going:
 * **On a computer,** a panel beside the Feed: your Echo today as a small print marked "today" with ✓ Posted (or **Create your Echo** and "Not posted yet"), your streak in amber with the last 7 days as dots, **Friends today** ("3 of 6 posted": up to 8 friends, those who posted first, ringed, with their mood and "Posted", the rest with "Not yet"), and, with fewer than 5 friends, **People you may know** with **Add**.
 * **On a phone,** a strip at the top of the Feed: you and your friends as round photos, those who posted first, ringed and wearing their mood; tapping one scrolls to their Echo. It ends with **Add friends**, and shows your streak.
 
+## On This Day
+
+A small card can bring back one of your own Echoes: on a phone or tablet above the Feed's Echoes, on a computer in the Today panel, between your Echo today and **Friends today**.
+
+* **Which Echo.** One from today's date in an earlier year ("1 year ago today"), the longest ago first. Until there is one, one from today's day of the month in an earlier month ("2 months ago today"). Within a day, the first one posted. An Echo from February 29 comes back on February 28 in other years. Dates are calendar days in your own time zone, which the browser sends with today's date. Only your own Echoes, never a friend's.
+* **The card.** The Echo as a small tilted Polaroid (or its album art, whole, without a photo) with its caption handwritten on the bottom edge, or the day without one. Beside it "1 year ago today" in handwriting, the full date (only with a caption, so the date shows once), the mood, the song, and the Spotify logo before the artist, linking to the song. Tapping the card opens the Echo; **✕** hides it until tomorrow (`echo.onThisDay.hidden.<userId>` in localStorage holds the day it was hidden). Without a match, or if loading fails, nothing shows.
+* **The code.** `findOnThisDay` in `server/src/services/onThisDayRules.js` picks the Echo; `useOnThisDay` in `src/hooks/` loads it once for both places, and `src/components/feed/OnThisDay.jsx` shows it.
+* **Trying it on another day.** On the dev server only, `/feed?onThisDay=2026-12-15` shows the card as if today were that date (✕ then hides it for that date). The built app ignores it.
+
 ## Creating an Echo
 
 1. **The photos.** One tap of the shutter takes two photos: the back camera, then, after a 3-second countdown in the middle of the frame, a selfie (tap again to take it sooner). **Flip** swaps the order, and **Photos** picks one from the library instead. For the first 3 pairs, a line under the shutter says how it works. The photos are then shown as a Polaroid with a deep bottom edge, the selfie small in the corner (tap it to swap them), with **Retake** and **Use photos** under it.
@@ -964,6 +973,7 @@ PATCH /api/users/me
 GET   /api/users/me/stats
 GET   /api/users/me/recaps
 GET   /api/users/me/recap
+GET   /api/users/me/on-this-day
 GET    /api/users/me/vibe-selfies
 PUT    /api/users/me/vibe-selfies/:vibe
 DELETE /api/users/me/vibe-selfies/:vibe
@@ -2174,6 +2184,34 @@ Lists the years the signed-in user has memories in, newest first, and when each 
 
 **Possible errors:**
 
+* `401 Unauthorized` — Authentication is missing or invalid.
+
+### `GET /api/users/me/on-this-day?date=:date&timeZone=:timeZone`
+
+The signed-in user's own Echo to bring back today (see [On This Day](#on-this-day)), or `null`.
+
+**Authentication:** Required
+
+* `date` is required: the user's today, as `YYYY-MM-DD`.
+* `timeZone` is optional: an IANA name such as `Asia/Jerusalem`, UTC by default. Each Echo's day is read in it.
+
+```json
+{
+  "success": true,
+  "data": {
+    "memory": { "id": 41, "createdAt": "2026-11-15T13:02:12.394Z", "title": "Blinding Lights", "artist": "The Weeknd", "albumArtUrl": "https://i.scdn.co/image/…", "spotifyTrackId": "0VjIjW4GlUZAMYd2vXMi3b", "mood": "calm", "caption": null, "imageUrl": "https://…", "vibes": 2, "vibeCounts": { "love": 2 } },
+    "yearsAgo": null,
+    "monthsAgo": 1
+  }
+}
+```
+
+One of `yearsAgo` and `monthsAgo` is set: an earlier year wins over an earlier month (1 to 11 months back).
+
+**Possible errors:**
+
+* `400 Bad Request` with `"code": "invalid_date"` — `date` is missing or not a real calendar date.
+* `400 Bad Request` with `"code": "invalid_time_zone"` — `timeZone` isn't a known IANA time zone.
 * `401 Unauthorized` — Authentication is missing or invalid.
 
 ### `GET /api/users/search?q=:query`
@@ -3410,6 +3448,7 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] Personal music statistics on Profile
 * [x] Yearly Sound Journey recap, released every December 1 with a Feed banner
 * [x] Vibes in Stats and the Sound Journey: vibes received, the Echo with the biggest aura, and the vibe friends gave most
+* [x] On This Day: one of your own Echoes from today's date, a year or a month ago, on the Feed
 * [x] Notifications for friend requests, vibes, comments and friends' posts, with an unread badge
 * [x] The vibe summary line on every Echo, with the full list and a tab per vibe
 * [x] People you may know, on the Feed and the Friends page

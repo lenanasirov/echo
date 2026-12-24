@@ -4,7 +4,7 @@ import express from "express";
 
 import { createUserRouter } from "./userRoutes.js";
 import { errorHandler } from "../middleware/errorHandler.js";
-import { parseRequiredYear, parseYear } from "../services/userStatsService.js";
+import { parseOnThisDayQuery, parseRequiredYear, parseYear } from "../services/userStatsService.js";
 
 function fakeAuthenticate(req, res, next) {
     if (!req.get("x-test-user")) {
@@ -168,6 +168,66 @@ describe("GET /api/users/me/recap", () => {
         const response = await fetch(`${baseUrl}?year=2026`);
 
         assert.equal(response.status, 401);
+        assert.equal(calls.length, callsBefore);
+    });
+});
+
+describe("GET /api/users/me/on-this-day", () => {
+    let server;
+    let baseUrl;
+    const calls = [];
+
+    before(async () => {
+        const app = express();
+        app.use(express.json());
+        app.use("/api/users", createUserRouter({
+            friendshipService: {},
+            userStatsService: {
+                async getOnThisDay(userId, query) {
+                    calls.push({ userId, ...query });
+                    parseOnThisDayQuery(query);
+                    return { memory: { id: 5 }, yearsAgo: 1, monthsAgo: null };
+                }
+            },
+            authenticate: fakeAuthenticate
+        }));
+        app.use((err, req, res, next) => {
+            errorHandler(err, req, res, next);
+        });
+
+        await new Promise((resolve) => {
+            server = app.listen(0, "127.0.0.1", resolve);
+        });
+
+        baseUrl = `http://127.0.0.1:${server.address().port}/api/users/me/on-this-day`;
+    });
+
+    after(async () => {
+        await new Promise((resolve) => server.close(resolve));
+    });
+
+    it("passes the date and time zone for the signed-in user", async () => {
+        const response = await fetch(`${baseUrl}?date=2026-12-24&timeZone=Asia%2FJerusalem`, { headers: { "x-test-user": "7" } });
+
+        assert.equal(response.status, 200);
+        assert.deepEqual(await response.json(), { success: true, data: { memory: { id: 5 }, yearsAgo: 1, monthsAgo: null } });
+        assert.deepEqual(calls.at(-1), { userId: 7, date: "2026-12-24", timeZone: "Asia/Jerusalem" });
+    });
+
+    it("returns 400 for a bad date or time zone", async () => {
+        for (const [query, code] of [["", "invalid_date"], ["?date=2026-02-30", "invalid_date"], ["?date=2026-12-24&timeZone=Nowhere", "invalid_time_zone"]]) {
+            const response = await fetch(`${baseUrl}${query}`, { headers: { "x-test-user": "7" } });
+            const body = await response.json();
+
+            assert.equal(response.status, 400, query);
+            assert.equal(body.code, code, query);
+        }
+    });
+
+    it("requires a session", async () => {
+        const callsBefore = calls.length;
+
+        assert.equal((await fetch(`${baseUrl}?date=2026-12-24`)).status, 401);
         assert.equal(calls.length, callsBefore);
     });
 });

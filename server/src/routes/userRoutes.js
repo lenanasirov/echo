@@ -32,6 +32,7 @@ export function createUserRouter({
     router.get("/me/stats", authenticate, stats.getMyStats);
     router.get("/me/recap", authenticate, stats.getMyRecap);
     router.get("/me/recaps", authenticate, stats.listMyRecaps);
+    router.get("/me/on-this-day", authenticate, stats.getMyOnThisDay);
 
     // /search is registered before /:username so it is not read as a name.
     router.get("/search", authenticate, friends.searchUsers);

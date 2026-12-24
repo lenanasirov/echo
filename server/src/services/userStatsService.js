@@ -1,6 +1,7 @@
 import { calculateStats } from "./userStatsRules.js";
 import { calculateRecap, getRecapRelease, getRecapTrackIds, listRecaps } from "./recapRules.js";
 import { getEffectiveStreak } from "./streakRules.js";
+import { findOnThisDay, isTimeZone, parseDate } from "./onThisDayRules.js";
 
 function createStatusError(message, status, code) {
     const error = new Error(message);
@@ -34,6 +35,25 @@ export function parseRequiredYear(value) {
     }
 
     return year;
+}
+
+/**
+ * Reads On This Day's `date` ("YYYY-MM-DD", the user's today) and
+ * optional `timeZone` (an IANA name, UTC by default): 400 invalid_date
+ * or invalid_time_zone otherwise.
+ */
+export function parseOnThisDayQuery({ date, timeZone } = {}) {
+    const parsed = parseDate(date);
+
+    if (!parsed) {
+        throw createStatusError("Date must be a calendar date, as YYYY-MM-DD.", 400, "invalid_date");
+    }
+
+    if (timeZone !== undefined && timeZone !== "" && !isTimeZone(timeZone)) {
+        throw createStatusError("Time zone must be an IANA time zone name.", 400, "invalid_time_zone");
+    }
+
+    return { date: parsed, timeZone: timeZone || "UTC" };
 }
 
 /** Before December 1 of `year`, its Sound Journey isn't out yet: 403. */
@@ -147,6 +167,17 @@ export function createUserStatsService({
                 isComplete: year < currentTime.getFullYear(),
                 trackIds: getRecapTrackIds(memories, year)
             };
+        },
+
+        /**
+         * On This Day: the signed-in user's own Echo to bring back on
+         * `date` in `timeZone`, { memory, yearsAgo, monthsAgo }, or null.
+         */
+        async getOnThisDay(userId, query = {}) {
+            const options = parseOnThisDayQuery(query);
+            const memories = await repository.findMemories(userId);
+
+            return findOnThisDay(memories, options);
         },
 
         /** Every year with memories, and when its recap is available. */

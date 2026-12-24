@@ -32,6 +32,22 @@ export function createUserStatsController(userStatsService) {
             }
         },
 
+        async getMyOnThisDay(req, res, next) {
+            try {
+                const data = await userStatsService.getOnThisDay(req.user.id, {
+                    date: req.query.date,
+                    timeZone: req.query.timeZone
+                });
+
+                res.json({
+                    success: true,
+                    data
+                });
+            } catch (error) {
+                next(error);
+            }
+        },
+
         async getMyRecap(req, res, next) {
             try {
                 const data = await userStatsService.getRecap(req.user.id, {

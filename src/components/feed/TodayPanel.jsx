@@ -9,6 +9,7 @@ import useImage from "../../hooks/useImage";
 import { useFriendSuggestions } from "../../hooks/useFriendSuggestions";
 import { getMood, getMoodColor } from "../../utils/moods";
 import { FEW_FRIENDS, WEEK, getFriendsToday, getStreakHint } from "../../utils/todayPanel";
+import OnThisDay from "./OnThisDay";
 
 // At most this many friends are listed; the rest are behind a link.
 const MAX_FRIENDS = 8;
@@ -244,7 +245,7 @@ function SuggestionRow({ person }) {
  * users with few friends, people they may know. It never says when the
  * cycle ends: that is when the next Echo comes.
  */
-function TodayPanel({ user, posted, friends, friendsStatus, memories }) {
+function TodayPanel({ user, posted, friends, friendsStatus, memories, onThisDay = null }) {
     // Once loaded, the friends stay shown while they reload (after Add,
     // for one), so the sections don't vanish and lose their state.
     const [friendsLoaded, setFriendsLoaded] = useState(false);
@@ -266,6 +267,8 @@ function TodayPanel({ user, posted, friends, friendsStatus, memories }) {
     return (
         <div className="flex flex-col gap-4">
             <TodayCard user={user} posted={posted} ownMemory={ownMemory} />
+
+            <OnThisDay onThisDay={onThisDay} />
 
             {friendsLoaded && friendsToday.length > 0 && (
                 <section className={CARD} aria-labelledby="friends-today-title">
