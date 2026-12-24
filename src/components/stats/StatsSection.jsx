@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { FiChevronRight, FiMusic } from "react-icons/fi";
+import { FiChevronDown, FiChevronRight, FiInfo, FiMusic } from "react-icons/fi";
 import { FaSpotify } from "react-icons/fa";
 
 import { useAuth } from "../../hooks/useAuth";
 import { useRecaps } from "../../hooks/useRecaps";
 import { formatMood } from "../../utils/moods";
-import { getRecapYear } from "../../utils/recap";
+import { getJourneyCovers, getRecapYear } from "../../utils/recap";
 import { getVibe } from "../../utils/vibes";
 import { getSpotifyTrackUrl } from "../../utils/spotifyLinks";
 import RecordDisc from "../recap/RecordDisc";
@@ -35,13 +35,54 @@ function Card({ title, subtitle, children, className = "", aside = null }) {
     );
 }
 
-function StatTile({ label, value, hint }) {
+/**
+ * The six totals in one card, number first and the label under it, like
+ * the profile's number row: three across on phones (two rows), six on
+ * larger screens. The thin lines between cells are the card's border
+ * colour showing through a 1px gap.
+ */
+function StatNumbers({ items }) {
+    const [explained, setExplained] = useState(null);
+    const explainedItem = items.find((item) => item.label === explained);
+
     return (
-        <div className="rounded-2xl border border-white/10 bg-[#15151D] p-4">
-            <p className="text-xs text-zinc-400">{label}</p>
-            <p className="mt-1 text-2xl font-semibold text-white">{value}</p>
-            {hint && <p className="mt-0.5 text-xs text-zinc-500">{hint}</p>}
-        </div>
+        <section aria-label="Totals" className="flex flex-col gap-px overflow-hidden rounded-3xl border border-white/10 bg-white/10">
+            <dl className="grid grid-cols-3 gap-px sm:grid-cols-6">
+                {items.map((item) => (
+                    <div key={item.label} className="flex flex-col-reverse items-center justify-center bg-[#15151D] px-1 py-4 text-center">
+                        <dt className="mt-1 flex items-center gap-1 text-xs leading-tight text-zinc-400">
+                            <span aria-hidden={item.fullLabel ? true : undefined}>{item.label}</span>
+                            {item.fullLabel && <span className="sr-only">{item.fullLabel}</span>}
+                            {item.info && (
+                                <button
+                                    type="button"
+                                    onClick={() => setExplained(explained === item.label ? null : item.label)}
+                                    aria-expanded={explained === item.label}
+                                    aria-controls="stat-explanation"
+                                    aria-label={`What is ${item.fullLabel ?? item.label}?`}
+                                    className="-m-1 rounded-full p-1 text-zinc-500 transition hover:text-white focus-visible:outline-2 focus-visible:outline-purple-400"
+                                >
+                                    <FiInfo aria-hidden="true" className="h-3 w-3" />
+                                </button>
+                            )}
+                        </dt>
+                        <dd className="text-2xl font-semibold tabular-nums text-white">
+                            {item.value}
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+            {/* Its own strip under the numbers, with a line above it */}
+            {explainedItem && (
+                <p id="stat-explanation" className="flex items-start justify-center gap-2 bg-[#15151D] px-4 py-3 text-xs leading-relaxed text-zinc-400">
+                    <FiInfo aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                    <span>
+                        <span className="font-medium text-zinc-200">{explainedItem.label}:</span>{" "}
+                        {explainedItem.info}
+                    </span>
+                </p>
+            )}
+        </section>
     );
 }
 
@@ -68,17 +109,17 @@ function JourneyRecord({ spinOnHover = false }) {
 
 // Opens the yearly Sound Journey (/recap/:year, issue #41) once it is
 // released on December 1; before that, says when it unlocks.
-function SoundJourneyCard({ recap }) {
+function SoundJourneyCard({ recap, covers = [] }) {
     if (!recap.released) {
         return (
-            <div className="flex items-center gap-4 rounded-3xl border border-white/10 bg-[#15151D] p-5">
+            <div className="flex items-center gap-3 rounded-3xl border border-white/10 bg-[#15151D] px-4 py-4 sm:gap-4 sm:px-5">
                 <span className="opacity-60"><JourneyRecord /></span>
                 <span className="min-w-0 flex-1">
-                    <span className="block font-semibold text-white">
-                        Your {recap.year} Sound Journey unlocks on December 1, {recap.year}
+                    <span className="block text-base font-semibold leading-snug text-pretty text-white max-[380px]:text-[15px]">
+                        Your {recap.year} Sound Journey
                     </span>
-                    <span className="block text-sm text-zinc-400">
-                        Keep posting: every Echo this year will be part of it
+                    <span className="mt-0.5 block text-[13px] leading-snug text-pretty text-zinc-400">
+                        Unlocks December 1 · keep posting
                     </span>
                 </span>
             </div>
@@ -88,17 +129,36 @@ function SoundJourneyCard({ recap }) {
     return (
         <Link
             to={`/recap/${recap.year}`}
-            className="group flex items-center gap-4 rounded-3xl border border-purple-500/30 bg-linear-to-r from-purple-500/15 via-pink-500/10 to-transparent p-5 transition hover:border-purple-400"
+            className="group flex items-center gap-3 rounded-3xl border border-purple-500/30 bg-linear-to-r from-purple-500/15 via-pink-500/10 to-transparent px-4 py-4 transition sm:gap-4 sm:px-5 hover:border-purple-400"
         >
             <JourneyRecord spinOnHover />
             <span className="min-w-0 flex-1">
-                <span className="block font-semibold text-white">
-                    Your {recap.year} Sound Journey{recap.isComplete ? "" : " so far"}
+                <span className="block text-base font-semibold leading-snug text-pretty text-white max-[380px]:text-[15px]">
+                    Your {recap.year} Sound Journey
                 </span>
-                <span className="block text-sm text-zinc-400">
-                    Your year in songs, moods and moments
+                <span className="mt-0.5 block text-[13px] leading-snug text-pretty text-zinc-400 md:hidden">
+                    {recap.isComplete ? "Your year in songs and moods" : "Your year so far"}
+                </span>
+                {/* On wider screens there is room to say what's inside */}
+                <span className="mt-0.5 hidden max-w-xl text-sm leading-snug text-pretty text-zinc-400 md:block">
+                    {recap.isComplete ? "Your year" : "Your year so far"} in songs, moods and moments:
+                    your top artist, your song of the year and more, one slide at a time.
                 </span>
             </span>
+            {/* The year's top songs, whole and side by side (Spotify's display rules) */}
+            {covers.length > 0 && (
+                <span className="hidden shrink-0 items-center gap-2 lg:flex" aria-hidden="true">
+                    {covers.map((song) => (
+                        <img
+                            key={song.albumArtUrl}
+                            src={song.albumArtUrl}
+                            alt=""
+                            loading="lazy"
+                            className="h-12 w-12 rounded-[4px] object-cover shadow-lg shadow-black/40"
+                        />
+                    ))}
+                </span>
+            )}
             <FiChevronRight className="h-5 w-5 shrink-0 text-zinc-400 transition group-hover:translate-x-0.5 group-hover:text-white" aria-hidden="true" />
         </Link>
     );
@@ -107,12 +167,8 @@ function SoundJourneyCard({ recap }) {
 function StatsSkeleton() {
     return (
         <div className="animate-pulse space-y-4" aria-hidden="true">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {Array.from({ length: 6 }, (_, index) => (
-                    <div key={index} className="h-24 rounded-2xl bg-white/5" />
-                ))}
-            </div>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="h-40 rounded-3xl bg-white/5 sm:h-20" />
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div className="h-64 rounded-3xl bg-white/5" />
                 <div className="h-64 rounded-3xl bg-white/5" />
             </div>
@@ -214,26 +270,26 @@ function StatsSection({ statsState }) {
                     </p>
                 )}
 
-                {recap && <SoundJourneyCard recap={recap} />}
+                {recap && <SoundJourneyCard recap={recap} covers={getJourneyCovers(stats, recapYear)} />}
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    <StatTile label="Echoes" value={stats.totals.memories} />
-                    <StatTile label="Days you posted" value={stats.totals.cyclesPosted} />
-                    <StatTile label="Vibes received" value={stats.totals.vibesReceived} />
-                    <StatTile label="Comments received" value={stats.totals.commentsReceived} />
-                    <StatTile
-                        label="Longest streak"
-                        value={stats.streaks.longest}
-                        hint={`Current: ${stats.streaks.current}`}
-                    />
-                    <StatTile
-                        label="Time to first post"
-                        value={formatDuration(stats.averageMinutesToFirstPost)}
-                        hint="Average, after it's time to Echo"
-                    />
-                </div>
+                {/* The current streak is on the profile card above */}
+                <StatNumbers
+                    items={[
+                        { label: "Echoes", value: stats.totals.memories },
+                        { label: "Days posted", fullLabel: "Days you posted", value: stats.totals.cyclesPosted },
+                        { label: "Vibes", fullLabel: "Vibes received", value: stats.totals.vibesReceived },
+                        { label: "Comments", fullLabel: "Comments received", value: stats.totals.commentsReceived },
+                        { label: "Best streak", fullLabel: "Longest streak", value: stats.streaks.longest },
+                        {
+                            label: "Avg. to post",
+                            fullLabel: "Average time to post",
+                            value: formatDuration(stats.averageMinutesToFirstPost),
+                            info: "on average, how long after it's time to Echo you post your first Echo."
+                        }
+                    ]}
+                />
 
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     {/* The Spotify logo once for the list, and each song
                         opens on Spotify, as Spotify's rules ask. */}
                     <Card
@@ -269,7 +325,7 @@ function StatsSection({ statsState }) {
                     </Card>
                 </div>
 
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <Card title="Moods" subtitle={period}>
                         <MeterList
                             title="Moods"
@@ -300,7 +356,7 @@ function StatsSection({ statsState }) {
                     </Card>
                 </div>
 
-                <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                     <Card title="Echoes per month" subtitle={period}>
                         <ColumnChart
                             title="Echoes per month"
@@ -331,17 +387,21 @@ function StatsSection({ statsState }) {
             {hasStats && (
                 <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
                     <label className="sr-only" htmlFor="stats-year">Period</label>
-                    <select
-                        id="stats-year"
-                        value={year === null ? "" : String(year)}
-                        onChange={(event) => setYear(event.target.value === "" ? null : Number(event.target.value))}
-                        className="rounded-full border border-white/10 bg-[#15151D] px-4 py-1.5 text-base sm:text-sm text-white outline-none transition focus:border-purple-500"
-                    >
-                        <option value="">All time</option>
-                        {years.map((option) => (
-                            <option key={option} value={option}>{option}</option>
-                        ))}
-                    </select>
+                    {/* Our own light arrow: the phone's own is dark on dark */}
+                    <span className="relative">
+                        <select
+                            id="stats-year"
+                            value={year === null ? "" : String(year)}
+                            onChange={(event) => setYear(event.target.value === "" ? null : Number(event.target.value))}
+                            className="appearance-none rounded-full border border-white/10 bg-[#15151D] py-1.5 pl-4 pr-9 text-base text-white outline-none transition [color-scheme:dark] focus:border-purple-500 sm:text-sm"
+                        >
+                            <option value="">All time</option>
+                            {years.map((option) => (
+                                <option key={option} value={option}>{option}</option>
+                            ))}
+                        </select>
+                        <FiChevronDown aria-hidden="true" className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                    </span>
 
                     <ViewSwitch showTable={showTable} onChange={setShowTable} />
                 </div>
