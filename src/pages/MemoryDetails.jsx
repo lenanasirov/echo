@@ -332,7 +332,7 @@ function MemoryDetails() {
                                 <header className="flex min-w-0 flex-1 items-center gap-2.5">
                                     <UserAvatar user={memory.user} size="sm" />
                                     <h1 className="min-w-0 max-w-[55%] shrink-0 truncate font-semibold text-[#26263A]">{nameLink}</h1>
-                                    <PrintDetails place={memory.location} time={time} className="text-lg" />
+                                    <PrintDetails place={memory.location} time={time} />
                                 </header>
                             }
                         >

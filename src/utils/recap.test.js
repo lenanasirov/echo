@@ -99,6 +99,14 @@ describe("buildRecapCards", () => {
         assert.equal(buildRecapCards(recap({ lastMemory: song({ title: null }) })).at(-1).lastMemory, null);
     });
 
+    it("skips the song of the year when no song is in more than one Echo", () => {
+        const ids = buildRecapCards(recap({
+            topSong: { title: "Once", artist: "A", albumArtUrl: null, spotifyTrackId: "o", count: 1 }
+        })).map(({ id }) => id);
+
+        assert.ok(!ids.includes("top-song"));
+    });
+
     it("skips the mood and vibe cards without moods or vibes", () => {
         const ids = buildRecapCards(recap({
             moodByMonth: recap().moodByMonth.map((month) => ({ ...month, mood: null, count: 0 })),

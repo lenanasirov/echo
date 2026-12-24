@@ -2999,7 +2999,7 @@ In this order, each left out when it has nothing to show:
 | Your year in numbers | Memories, cycles posted in, and the year's longest streak | never |
 | It started with | The song of the year's first memory, with its date and mood | the first memory has no song |
 | Your top artist | The artist in the most memories, each credited artist counted on their own (so "KAROL G, Judeline" counts for both; well-known names with a comma, such as "Tyler, The Creator", are kept whole). Their photo from Spotify, or a cover of their song when there's none, shown whole with small corners, and **Open Spotify** with the Spotify logo, linking to them | no artist is in more than one memory |
-| Your song of the year | The song in the most memories, with album art | no memory has a song |
+| Your song of the year | The song in the most memories, with album art | no song is in more than one memory |
 | How your year felt | Each month's most common mood, as twelve months | no memory has a mood |
 | When you post | The part of the day with the most memories, and its share | never, with memories |
 | Your most loved Echo | The memory with the most vibes (its "aura") as a large Polaroid print, like in the profile album: its photo (or album art), its caption or day handwritten on the bottom edge, and its top three vibes stuck on as stickers (with a count when more than one), which pop on one by one. Its photo, blurred, dimmed and tinted with the vibes' colours, fills the screen behind it. Then the vibe count and song on one line, and a link to it. Without motion everything simply appears | no memory that year has a vibe |
