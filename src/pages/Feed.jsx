@@ -13,6 +13,8 @@ import EmptyFeed from "../components/feed/EmptyFeed";
 import SoundJourneyBanner from "../components/recap/SoundJourneyBanner";
 import TodayPanel from "../components/feed/TodayPanel";
 import TodayStrip from "../components/feed/TodayStrip";
+import OnThisDay from "../components/feed/OnThisDay";
+import useOnThisDay from "../hooks/useOnThisDay";
 
 function Feed() {
     const dispatch = useDispatch();
@@ -52,6 +54,7 @@ function Feed() {
     const hasNoFriends = friendsStatus === "succeeded" && friends.length === 0;
     // With nothing posted at all, the empty Feed says it all.
     const posted = hasPostedToday(user, cycle, currentCycleMemories);
+    const onThisDay = useOnThisDay(user?.id);
     const showFriendsHint = status === "success" && !hasFriendMemories && !showEmptyState;
 
     return (
@@ -164,6 +167,10 @@ function Feed() {
                     panel beside it, which stays in view while scrolling. */}
                 <div className="lg:flex lg:items-start lg:gap-10">
                     <div className="min-w-0 lg:w-lg lg:shrink-0">
+
+                    {/* One of your own Echoes from this day, a year or a month
+                        ago: here below a computer's width, else in the panel. */}
+                    <OnThisDay onThisDay={onThisDay} className="mx-auto mt-6 max-w-lg sm:mt-10 sm:-mb-4 lg:hidden" />
 
                     {/* Loading state */}
                     {status === "loading" && (
@@ -287,6 +294,7 @@ function Feed() {
                             friends={friends}
                             friendsStatus={friendsStatus}
                             memories={currentCycleMemories}
+                            onThisDay={onThisDay}
                         />
                     </aside>
                 </div>

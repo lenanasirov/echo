@@ -28,3 +28,16 @@ export async function saveRecapPlaylist(year) {
 
     return response.data.data;
 }
+
+/**
+ * On This Day: the signed-in user's own Echo from `date` ("YYYY-MM-DD",
+ * their today) in an earlier year or month, { memory, yearsAgo,
+ * monthsAgo }, or null.
+ */
+export async function getOnThisDay(date, timeZone) {
+    const response = await api.get("/users/me/on-this-day", {
+        params: timeZone ? { date, timeZone } : { date }
+    });
+
+    return response.data.data;
+}
