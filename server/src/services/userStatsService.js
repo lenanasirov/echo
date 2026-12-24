@@ -1,5 +1,5 @@
 import { calculateStats } from "./userStatsRules.js";
-import { calculateRecap, getRecapRelease, listRecaps } from "./recapRules.js";
+import { calculateRecap, getRecapRelease, getRecapTrackIds, listRecaps } from "./recapRules.js";
 import { getEffectiveStreak } from "./streakRules.js";
 
 function createStatusError(message, status, code) {
@@ -36,9 +36,58 @@ export function parseRequiredYear(value) {
     return year;
 }
 
-export function createUserStatsService({ repository, echoCycleService, now = () => new Date() }) {
+/** Before December 1 of `year`, its Sound Journey isn't out yet: 403. */
+function requireReleased(year, currentTime) {
+    if (!getRecapRelease(year, currentTime).released) {
+        throw createStatusError(
+            `Your ${year} Sound Journey unlocks on December 1, ${year}.`,
+            403,
+            "recap_not_ready"
+        );
+    }
+}
+
+// A slow Spotify mustn't hold up the Sound Journey: the artist's photo
+// is left out instead.
+const ARTIST_LOOKUP_MS = 4000;
+
+export function createUserStatsService({
+    repository,
+    echoCycleService,
+    // (trackId, name) => { name, imageUrl, spotifyUrl } or null, from
+    // Spotify; without it the top artist has no photo.
+    findTrackArtist = null,
+    now = () => new Date()
+}) {
     if (!repository || !echoCycleService) {
         throw new Error("A stats repository and an echo cycle service are required.");
+    }
+
+    /** The top artist with their Spotify photo and link, when found. */
+    async function withArtistPhoto(topArtist) {
+        if (!topArtist || !findTrackArtist || !topArtist.spotifyTrackId) {
+            return topArtist;
+        }
+
+        let timer;
+
+        try {
+            const found = await Promise.race([
+                findTrackArtist(topArtist.spotifyTrackId, topArtist.artist),
+                new Promise((resolve) => {
+                    timer = setTimeout(() => resolve(null), ARTIST_LOOKUP_MS);
+                })
+            ]);
+
+            return found
+                ? { ...topArtist, imageUrl: found.imageUrl ?? null, spotifyUrl: found.spotifyUrl ?? null }
+                : topArtist;
+        } catch {
+            // Spotify unavailable: the card shows the album cover instead.
+            return topArtist;
+        } finally {
+            clearTimeout(timer);
+        }
     }
 
     return {
@@ -72,17 +121,32 @@ export function createUserStatsService({ repository, echoCycleService, now = () 
             const year = parseRequiredYear(yearValue);
             const currentTime = now();
 
-            if (!getRecapRelease(year, currentTime).released) {
-                throw createStatusError(
-                    `Your ${year} Sound Journey unlocks on December 1, ${year}.`,
-                    403,
-                    "recap_not_ready"
-                );
-            }
+            requireReleased(year, currentTime);
+
+            const memories = await repository.findMemories(userId);
+            const recap = calculateRecap(memories, { year, now: currentTime });
+
+            return { ...recap, topArtist: await withArtistPhoto(recap.topArtist) };
+        },
+
+        /**
+         * The Spotify songs of the signed-in user's Sound Journey, in the
+         * order they were shared, for saving it as a playlist:
+         * { year, isComplete, trackIds }. Released like the recap itself.
+         */
+        async getRecapSongs(userId, { year: yearValue } = {}) {
+            const year = parseRequiredYear(yearValue);
+            const currentTime = now();
+
+            requireReleased(year, currentTime);
 
             const memories = await repository.findMemories(userId);
 
-            return calculateRecap(memories, { year, now: currentTime });
+            return {
+                year,
+                isComplete: year < currentTime.getFullYear(),
+                trackIds: getRecapTrackIds(memories, year)
+            };
         },
 
         /** Every year with memories, and when its recap is available. */

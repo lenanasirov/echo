@@ -8,6 +8,8 @@ import {
     getPartOfDay,
     getPartsOfDay,
     getRecapRelease,
+    getRecapSoundtrack,
+    getRecapTrackIds,
     listRecaps,
     getTopVibeReceived,
     presentRecapMemory
@@ -208,6 +210,7 @@ describe("presentRecapMemory", () => {
             song_artist: "Artist",
             song_album_art_url: "art.jpg",
             mood: "💙 Calm",
+            caption: " Best day ",
             image_url: "photo.jpg",
             vibe_count: "2",
             vibe_counts: { love: 1, dying: 1, unknown: 4 },
@@ -222,6 +225,7 @@ describe("presentRecapMemory", () => {
             albumArtUrl: "art.jpg",
             spotifyTrackId: "abc",
             mood: "calm",
+            caption: "Best day",
             imageUrl: "photo.jpg",
             vibes: 2,
             vibeCounts: { love: 1, dying: 1 }
@@ -250,7 +254,8 @@ describe("calculateRecap", () => {
         assert.equal(recap.firstMemory.title, "First");
         assert.equal(recap.lastMemory.title, "Last");
         assert.deepEqual(recap.topSong, { title: "First", artist: "A", albumArtUrl: null, spotifyTrackId: "a", count: 2 });
-        assert.deepEqual(recap.topArtist, { artist: "A", count: 2 });
+        assert.equal(recap.topArtist.artist, "A");
+        assert.equal(recap.topArtist.count, 2);
         assert.equal(recap.biggestAuraMemory.vibes, 2);
         assert.deepEqual(recap.topVibe, { vibe: "dying", count: 2, total: 2 });
         assert.equal(recap.moodByMonth[0].mood, "happy");
@@ -277,5 +282,68 @@ describe("calculateRecap", () => {
         assert.equal(recap.topVibe, null);
         assert.equal(recap.topPartOfDay, null);
         assert.ok(recap.moodByMonth.every(({ mood }) => mood === null));
+    });
+});
+
+describe("getRecapTrackIds", () => {
+    const A = "4uLU6hMCjMI75M1A2tKUQC";
+    const B = "7GhIk7Il098yCjg4BQjzvb";
+    const at = (month, day, spotify_track_id) => ({ created_at: new Date(2026, month, day), spotify_track_id });
+
+    it("lists the year's Spotify songs in the order shared, each once", () => {
+        const memories = [
+            at(0, 1, B),
+            at(0, 2, A),
+            at(0, 3, B),
+            at(0, 4, null)
+        ];
+
+        assert.deepEqual(getRecapTrackIds(memories, 2026), [B, A]);
+    });
+
+    it("leaves out other years, typed songs and malformed IDs", () => {
+        const memories = [
+            { created_at: new Date(2025, 11, 31), spotify_track_id: A },
+            at(1, 1, ""),
+            at(1, 2, "not-a-track"),
+            at(1, 3, `${B}x`),
+            at(1, 4, ` ${B} `)
+        ];
+
+        assert.deepEqual(getRecapTrackIds(memories, 2026), [B]);
+    });
+});
+
+describe("getRecapSoundtrack", () => {
+    const id = (n) => String(n).padStart(22, "x");
+    const at = (day, n, cover) => ({
+        created_at: new Date(2026, 0, day),
+        spotify_track_id: n === null ? null : id(n),
+        song_album_art_url: cover
+    });
+
+    it("counts each song once and keeps up to four different covers", () => {
+        const memories = [
+            at(1, 1, "https://i/a"),
+            at(2, 1, "https://i/a"),
+            at(3, 2, "https://i/a"),
+            at(4, 3, null),
+            at(5, 4, "http://i/insecure"),
+            at(6, 5, "https://i/b"),
+            at(7, 6, "https://i/c"),
+            at(8, 7, "https://i/d"),
+            at(9, 8, "https://i/e"),
+            at(10, null, "https://i/typed")
+        ];
+
+        assert.deepEqual(getRecapSoundtrack(memories, 2026), {
+            count: 8,
+            covers: ["https://i/a", "https://i/b", "https://i/c", "https://i/d"]
+        });
+    });
+
+    it("is empty for a year without Spotify songs", () => {
+        assert.deepEqual(getRecapSoundtrack([at(1, null, null)], 2026), { count: 0, covers: [] });
+        assert.deepEqual(getRecapSoundtrack([at(1, 1, null)], 2025), { count: 0, covers: [] });
     });
 });

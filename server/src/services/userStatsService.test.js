@@ -15,6 +15,7 @@ const memoriesByUser = {
             cycle_started_at: new Date(2026, 11, 3, 10),
             created_at: new Date(2026, 11, 3, 12),
             song_title: "Mine",
+            spotify_track_id: "4uLU6hMCjMI75M1A2tKUQC",
             vibe_count: 1,
             vibe_counts: { dying: 1 },
             comment_count: 0
@@ -165,11 +166,66 @@ describe("getRecap", () => {
         assert.equal(recaps[0].inFeed, true);
     });
 
+    it("gives the year's Spotify songs for a playlist, released like the recap", async () => {
+        const { service, requestedUsers } = createService();
+
+        assert.deepEqual(await service.getRecapSongs(1, { year: "2026" }), {
+            year: 2026,
+            isComplete: false,
+            trackIds: ["4uLU6hMCjMI75M1A2tKUQC"]
+        });
+        assert.deepEqual(requestedUsers, [1]);
+        await assert.rejects(service.getRecapSongs(1, { year: "2027" }), { status: 403, code: "recap_not_ready" });
+        await assert.rejects(service.getRecapSongs(1, {}), { status: 400, code: "invalid_year" });
+        assert.deepEqual(requestedUsers, [1]);
+    });
+
     it("rejects a missing or invalid year before reading anything", async () => {
         const { service, requestedUsers } = createService();
 
         await assert.rejects(service.getRecap(1, {}), { status: 400, code: "invalid_year" });
         await assert.rejects(service.getRecap(1, { year: "last" }), { status: 400, code: "invalid_year" });
         assert.deepEqual(requestedUsers, []);
+    });
+});
+
+describe("the top artist's photo", () => {
+    function serviceWith(findTrackArtist) {
+        return createUserStatsService({
+            repository: {
+                findMemories: async () => [{
+                    id: 1,
+                    cycle_id: "c",
+                    created_at: new Date(2026, 11, 3, 12),
+                    song_title: "Song",
+                    song_artist: "Artist",
+                    spotify_track_id: "4uLU6hMCjMI75M1A2tKUQC",
+                    vibe_counts: {}
+                }],
+                findStreak: async () => ({ streak: 0, last_streak_cycle_id: null })
+            },
+            echoCycleService: { getCurrentCycle: async () => currentCycle },
+            findTrackArtist,
+            now: () => new Date(2026, 11, 10)
+        });
+    }
+
+    it("adds the photo and link Spotify gives", async () => {
+        const calls = [];
+        const recap = await serviceWith(async (trackId, name) => {
+            calls.push([trackId, name]);
+            return { imageUrl: "https://i.scdn.co/x", spotifyUrl: "https://open.spotify.com/artist/a" };
+        }).getRecap(1, { year: "2026" });
+
+        assert.deepEqual(calls, [["4uLU6hMCjMI75M1A2tKUQC", "Artist"]]);
+        assert.equal(recap.topArtist.imageUrl, "https://i.scdn.co/x");
+        assert.equal(recap.topArtist.spotifyUrl, "https://open.spotify.com/artist/a");
+    });
+
+    it("still gives the recap when Spotify fails", async () => {
+        const recap = await serviceWith(async () => { throw new Error("down"); }).getRecap(1, { year: "2026" });
+
+        assert.equal(recap.topArtist.artist, "Artist");
+        assert.equal(recap.topArtist.imageUrl, undefined);
     });
 });

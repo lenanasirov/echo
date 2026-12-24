@@ -10,6 +10,22 @@ export const SPOTIFY_ENV_VARIABLES = [
     "SPOTIFY_TOKEN_ENCRYPTION_KEY"
 ];
 
+// Scopes Echo always asks for, whatever SPOTIFY_USER_SCOPES lists, so a
+// new feature's permission needn't be added to every .env by hand.
+// playlist-modify-private: saving a Sound Journey as a private playlist.
+export const REQUIRED_SPOTIFY_SCOPES = ["playlist-modify-private"];
+
+/** The configured scopes plus the required ones, each once, or null. */
+export function withRequiredScopes(scopes) {
+    if (!scopes) {
+        return null;
+    }
+
+    const list = scopes.split(/\s+/).filter(Boolean);
+
+    return [...new Set([...list, ...REQUIRED_SPOTIFY_SCOPES])].join(" ");
+}
+
 export function readSpotifyConfig(source = process.env) {
     const value = (name) => {
         const raw = source[name];
@@ -27,7 +43,7 @@ export function readSpotifyConfig(source = process.env) {
         // each address Echo is opened from (such as the computer and a
         // phone's https address). The first is the default.
         redirectUris: (value("SPOTIFY_REDIRECT_URI") ?? "").split(/[\s,]+/).filter(Boolean),
-        userScopes: value("SPOTIFY_USER_SCOPES"),
+        userScopes: withRequiredScopes(value("SPOTIFY_USER_SCOPES")),
         // A missing key disables Spotify; a present but invalid key is a
         // configuration error and still stops the server.
         tokenEncryptionKey: rawKey ? parseSpotifyTokenEncryptionKey(rawKey) : null

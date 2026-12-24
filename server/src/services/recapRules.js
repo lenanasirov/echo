@@ -129,6 +129,8 @@ export function presentRecapMemory(memory) {
         albumArtUrl: memory.song_album_art_url || null,
         spotifyTrackId: clean(memory.spotify_track_id) || null,
         mood: toMoodId(memory.mood),
+        // Handwritten on its print, as in the profile album.
+        caption: clean(memory.caption) || null,
         imageUrl: memory.image_url || null,
         vibes: Number(memory.vibe_count) || 0,
         // For its aura: how many of each vibe, most given first.
@@ -172,6 +174,51 @@ export function getTopVibeReceived(memories) {
     };
 }
 
+// A Spotify track ID: 22 letters and digits. Anything else is left out,
+// so a playlist only ever gets well-formed spotify:track: URIs.
+const SPOTIFY_TRACK_ID = /^[A-Za-z0-9]{22}$/;
+
+/**
+ * The Spotify track IDs of `year`'s memories, in the order they were
+ * shared, each once (a song shared again keeps its first place). Songs
+ * typed by hand have no track, so they are left out.
+ */
+export function getRecapTrackIds(allMemories, year) {
+    const ids = filterByYear(allMemories, year)
+        .map((memory) => (typeof memory.spotify_track_id === "string" ? memory.spotify_track_id.trim() : ""))
+        .filter((id) => SPOTIFY_TRACK_ID.test(id));
+
+    return [...new Set(ids)];
+}
+
+/**
+ * What a playlist of `year` would hold, for the soundtrack card:
+ * { count, covers }, where covers are up to four different album covers
+ * of its songs, in the order the songs were first shared.
+ */
+export function getRecapSoundtrack(allMemories, year) {
+    const seen = new Set();
+    const covers = [];
+
+    filterByYear(allMemories, year).forEach((memory) => {
+        const id = typeof memory.spotify_track_id === "string" ? memory.spotify_track_id.trim() : "";
+
+        if (!SPOTIFY_TRACK_ID.test(id) || seen.has(id)) {
+            return;
+        }
+
+        seen.add(id);
+
+        const cover = memory.song_album_art_url;
+
+        if (covers.length < 4 && typeof cover === "string" && cover.startsWith("https://") && !covers.includes(cover)) {
+            covers.push(cover);
+        }
+    });
+
+    return { count: seen.size, covers };
+}
+
 /** The recap of one calendar year. `now` decides whether the year has ended. */
 export function calculateRecap(allMemories, { year, now = new Date() }) {
     const memories = filterByYear(allMemories, year);
@@ -192,6 +239,8 @@ export function calculateRecap(allMemories, { year, now = new Date() }) {
         partsOfDay: partsOfDay.parts,
         topPartOfDay: partsOfDay.top,
         biggestAuraMemory: getBiggestAuraMemory(memories),
-        topVibe: getTopVibeReceived(memories)
+        topVibe: getTopVibeReceived(memories),
+        // What a playlist of the year would hold.
+        soundtrack: getRecapSoundtrack(memories, year)
     };
 }

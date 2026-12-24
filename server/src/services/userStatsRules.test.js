@@ -12,6 +12,7 @@ import {
     getMoods,
     getSongKey,
     getTopArtists,
+    splitArtists,
     getTopSongs,
     getTotals,
     getVibesReceived
@@ -120,18 +121,35 @@ describe("getTopSongs", () => {
 });
 
 describe("getTopArtists", () => {
-    it("groups artists ignoring case and keeps joint credits as one artist", () => {
+    it("groups artists ignoring case and counts each credited artist", () => {
         const memories = [
             memory({ song_title: "1", song_artist: "Radiohead" }),
             memory({ song_title: "2", song_artist: "radiohead " }),
-            memory({ song_title: "3", song_artist: "Luis Fonsi, Daddy Yankee" }),
-            memory({ song_title: "4" })
+            memory({ song_title: "3", song_artist: "Luis Fonsi, Daddy Yankee", spotify_track_id: "t3", song_album_art_url: "art3.jpg" }),
+            memory({ song_title: "4", song_artist: "Daddy Yankee, daddy yankee" }),
+            memory({ song_title: "5" })
         ];
 
         assert.deepEqual(getTopArtists(memories), [
-            { artist: "radiohead", count: 2 },
-            { artist: "Luis Fonsi, Daddy Yankee", count: 1 }
+            // A feature counts: Daddy Yankee is in two memories.
+            { artist: "Daddy Yankee", count: 2, spotifyTrackId: null, albumArtUrl: null },
+            { artist: "radiohead", count: 2, spotifyTrackId: null, albumArtUrl: null },
+            { artist: "Luis Fonsi", count: 1, spotifyTrackId: "t3", albumArtUrl: "art3.jpg" }
         ]);
+    });
+
+    it("splits a song's artists, each once", () => {
+        assert.deepEqual(splitArtists(" KAROL G, Judeline,rusowsky , karol g "), ["KAROL G", "Judeline", "rusowsky"]);
+        assert.deepEqual(splitArtists(null), []);
+    });
+
+    it("keeps well-known names with a comma whole", () => {
+        assert.deepEqual(splitArtists("Tyler, The Creator, Kali Uchis"), ["Tyler, The Creator", "Kali Uchis"]);
+        assert.deepEqual(splitArtists("kali uchis, tyler,the creator"), ["kali uchis", "tyler, the creator"]);
+        assert.deepEqual(splitArtists("Crosby, Stills, Nash & Young"), ["Crosby, Stills, Nash & Young"]);
+        assert.deepEqual(splitArtists("Crosby, Stills & Nash, Neil Young"), ["Crosby, Stills & Nash", "Neil Young"]);
+        // Only the whole name counts: "Tyler" alone is just Tyler.
+        assert.deepEqual(splitArtists("Tyler, Someone"), ["Tyler", "Someone"]);
     });
 });
 

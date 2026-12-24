@@ -15,13 +15,21 @@ const GLOWS = [
     "from-fuchsia-600/35"
 ];
 
+/** Soft pools of the aura's colours, for a backdrop; hex colours. */
+function describeBackdropTint(colors = []) {
+    const spots = ["30% 35%", "70% 60%", "45% 80%"];
+    const pools = colors.slice(0, 3).map((color, i) => `radial-gradient(ellipse at ${spots[i]}, ${color}66, transparent 60%)`);
+
+    return pools.length > 0 ? pools.join(", ") : "none";
+}
+
 /**
  * Shows the Sound Journey cards one at a time. Tap the right or left part
  * of the screen, swipe, or use the arrow keys; Escape closes. Cards never
  * advance on their own.
  */
-function RecapViewer({ cards, year, onClose }) {
-    const [index, setIndex] = useState(0);
+function RecapViewer({ cards, year, onClose, initialIndex = 0 }) {
+    const [index, setIndex] = useState(() => Math.min(Math.max(initialIndex, 0), cards.length - 1));
     const [direction, setDirection] = useState(1);
     const reduceMotion = useReducedMotion();
     const pointerStart = useRef(null);
@@ -123,6 +131,34 @@ function RecapViewer({ cards, year, onClose }) {
                 className={`pointer-events-none absolute inset-0 bg-radial-[at_50%_0%] ${GLOWS[index % GLOWS.length]} to-transparent to-70% transition-colors duration-700`}
                 aria-hidden="true"
             />
+
+            {/* A card's own backdrop over the whole screen, fading in and
+                out with it: the biggest aura's photo, blurred and dimmed,
+                tinted with its vibes' colours. */}
+            <AnimatePresence initial={false}>
+                {card.backdrop && (
+                    <motion.div
+                        key={card.id}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 overflow-hidden"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: reduceMotion ? 0.2 : 0.6 }}
+                    >
+                        {card.backdrop.url && (
+                            <img
+                                src={card.backdrop.url}
+                                alt=""
+                                draggable={false}
+                                className="absolute inset-0 h-full w-full scale-125 object-cover opacity-50 blur-3xl"
+                            />
+                        )}
+                        <div className="absolute inset-0" style={{ background: describeBackdropTint(card.backdrop.colors) }} />
+                        <div className="absolute inset-0 bg-linear-to-b from-[#0B0B10]/70 via-[#0B0B10]/35 to-[#0B0B10]/85" />
+                    </motion.div>
+                )}
+            </AnimatePresence>
 
             {/* Progress and close */}
             <div className="relative z-10 px-4 pt-4 sm:px-6">

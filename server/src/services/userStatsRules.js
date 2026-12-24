@@ -94,13 +94,92 @@ export function getTopSongs(memories, limit = TOP_LIMIT) {
 }
 
 /** Artists as saved, ignoring case; "A, B" counts as one artist entry. */
+/**
+ * Well-known artists with a comma in their name, kept whole when a song's
+ * artists are split. It can't list everyone: saving each artist on their
+ * own when a song is chosen would make it unneeded.
+ */
+export const ARTISTS_WITH_COMMAS = [
+    "Tyler, The Creator",
+    "Earth, Wind & Fire",
+    "Crosby, Stills & Nash",
+    "Crosby, Stills, Nash & Young",
+    "Emerson, Lake & Palmer",
+    "Peter, Paul and Mary",
+    "Blood, Sweat & Tears",
+    "Lambert, Hendricks & Ross",
+    "Now, Now"
+];
+
+// Each as its lowercase parts, the ones with the most parts first, so
+// "Crosby, Stills, Nash & Young" wins over "Crosby, Stills & Nash".
+const KNOWN_PARTS = ARTISTS_WITH_COMMAS
+    .map((name) => name.toLowerCase().split(/\s*,\s*/))
+    .sort((a, b) => b.length - a.length);
+
+/**
+ * A song's artists, each once: Echo saves them as one text joined with
+ * ", " (as Spotify search gives them), so "KAROL G, Judeline" is two.
+ * Names in ARTISTS_WITH_COMMAS stay whole.
+ */
+export function splitArtists(value) {
+    const parts = clean(value).split(/\s*,\s*/).filter(Boolean);
+    const names = [];
+
+    for (let index = 0; index < parts.length;) {
+        const known = KNOWN_PARTS.find((known) =>
+            known.every((part, offset) => parts[index + offset]?.toLowerCase() === part));
+        const length = known ? known.length : 1;
+
+        names.push(parts.slice(index, index + length).join(", "));
+        index += length;
+    }
+
+    const seen = new Set();
+
+    return names.filter((name) => {
+        const key = name.toLowerCase();
+
+        if (seen.has(key)) {
+            return false;
+        }
+
+        seen.add(key);
+        return true;
+    });
+}
+
+/**
+ * The artists in the most memories, each credited artist counted on
+ * their own, so a feature counts too. Ties go to the most recent. Each
+ * comes with the latest memory's Spotify track and album art, so their
+ * photo and a cover can be found.
+ */
 export function getTopArtists(memories, limit = TOP_LIMIT) {
-    return rankBy(
-        memories,
-        (memory) => clean(memory.song_artist).toLowerCase() || null,
-        (memory) => ({ artist: clean(memory.song_artist) }),
-        limit
-    );
+    const groups = new Map();
+
+    memories.forEach((memory, index) => {
+        splitArtists(memory.song_artist).forEach((name) => {
+            const key = name.toLowerCase();
+            const group = groups.get(key) ?? { count: 0 };
+
+            group.count += 1;
+            group.name = name;
+            group.latest = memory;
+            group.latestIndex = index;
+            groups.set(key, group);
+        });
+    });
+
+    return [...groups.values()]
+        .sort((a, b) => b.count - a.count || b.latestIndex - a.latestIndex)
+        .slice(0, limit)
+        .map((group) => ({
+            artist: group.name,
+            count: group.count,
+            spotifyTrackId: clean(group.latest.spotify_track_id) || null,
+            albumArtUrl: group.latest.song_album_art_url || null
+        }));
 }
 
 /** Every mood used, most used first. */

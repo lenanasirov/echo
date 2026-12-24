@@ -291,3 +291,63 @@ describe("Spotify song search service", () => {
         });
     });
 });
+
+describe("getTrackArtist", () => {
+    const TRACK_ID = "4uLU6hMCjMI75M1A2tKUQC";
+
+    function setup(routes) {
+        const calls = [];
+        const reply = (status, data) => ({ ok: status < 300, status, json: async () => data });
+        const service = createSpotifySearchService({
+            clientId: "id",
+            clientSecret: "secret",
+            fetchImpl: async (url) => {
+                calls.push(url);
+                if (url.startsWith("https://accounts.spotify.com")) return reply(200, { access_token: "t", expires_in: 3600 });
+                const path = url.replace("https://api.spotify.com/v1", "");
+                const route = routes[path];
+                return route ? reply(...route) : reply(404, {});
+            }
+        });
+        return { service, calls };
+    }
+
+    it("finds the named artist on the track, with their photo and link", async () => {
+        const { service, calls } = setup({
+            [`/tracks/${TRACK_ID}`]: [200, { artists: [{ id: "a1", name: "KAROL G" }, { id: "a2", name: "Judeline" }] }],
+            "/artists/a2": [200, { name: "Judeline", images: [{ url: "https://i.scdn.co/big" }], external_urls: { spotify: "https://open.spotify.com/artist/a2" } }]
+        });
+
+        assert.deepEqual(await service.getTrackArtist(TRACK_ID, "judeline"), {
+            name: "Judeline",
+            imageUrl: "https://i.scdn.co/big",
+            spotifyUrl: "https://open.spotify.com/artist/a2"
+        });
+
+        // Asked again soon, it comes from the short-lived cache.
+        const before = calls.length;
+        await service.getTrackArtist(TRACK_ID, "Judeline");
+        assert.equal(calls.length, before);
+    });
+
+    it("falls back to the first artist, and to no photo", async () => {
+        const { service } = setup({
+            [`/tracks/${TRACK_ID}`]: [200, { artists: [{ id: "a1", name: "KAROL G" }] }],
+            "/artists/a1": [200, { name: "KAROL G", images: [] }]
+        });
+
+        assert.deepEqual(await service.getTrackArtist(TRACK_ID, "Someone else"), {
+            name: "KAROL G",
+            imageUrl: null,
+            spotifyUrl: "https://open.spotify.com/artist/a1"
+        });
+    });
+
+    it("skips a malformed track ID without calling Spotify, and fails on Spotify errors", async () => {
+        const { service, calls } = setup({});
+
+        assert.equal(await service.getTrackArtist("../me", "x"), null);
+        assert.equal(calls.length, 0);
+        await assert.rejects(service.getTrackArtist(TRACK_ID, "x"), { status: 502 });
+    });
+});

@@ -25,6 +25,17 @@ describe("Spotify configuration", () => {
         assert.equal(config.tokenEncryptionKey.length, 32);
     });
 
+    it("always asks for the playlist scope, once", () => {
+        assert.equal(
+            readSpotifyConfig(completeEnv()).userScopes,
+            "streaming user-read-email playlist-modify-private"
+        );
+        assert.equal(
+            readSpotifyConfig(completeEnv({ SPOTIFY_USER_SCOPES: "playlist-modify-private  streaming" })).userScopes,
+            "playlist-modify-private streaming"
+        );
+    });
+
     it("reads one or more redirect URIs", () => {
         assert.deepEqual(readSpotifyConfig(completeEnv()).redirectUris, ["http://127.0.0.1:5173/spotify/callback"]);
         assert.deepEqual(

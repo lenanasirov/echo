@@ -5,6 +5,7 @@ import { FiX } from "react-icons/fi";
 import RecapViewer from "../components/recap/RecapViewer";
 import { getMyRecap } from "../services/recapService";
 import { buildRecapCards, getRecapImageUrls } from "../utils/recap";
+import { consumeRecapPlaylistPending } from "../utils/recapPlaylist";
 
 function FullScreenMessage({ title, children, onClose }) {
     return (
@@ -33,6 +34,9 @@ function SoundJourney() {
     const navigate = useNavigate();
     const [result, setResult] = useState(null);
     const [attempt, setAttempt] = useState(0);
+    // Back from giving Echo permission on Spotify to save the playlist:
+    // open the soundtrack card and save straight away.
+    const [savePlaylistOnArrival] = useState(() => consumeRecapPlaylistPending(year));
 
     useEffect(() => {
         let cancelled = false;
@@ -132,8 +136,22 @@ function SoundJourney() {
         );
     }
 
+    const soundtrackIndex = savePlaylistOnArrival ? cards.findIndex(({ id }) => id === "soundtrack") : -1;
+
+    if (soundtrackIndex >= 0) {
+        cards[soundtrackIndex] = { ...cards[soundtrackIndex], autoSavePlaylist: true };
+    }
+
     // Keyed by year so another year starts on its first card.
-    return <RecapViewer key={current.recap.year} cards={cards} year={current.recap.year} onClose={close} />;
+    return (
+        <RecapViewer
+            key={current.recap.year}
+            cards={cards}
+            year={current.recap.year}
+            onClose={close}
+            initialIndex={Math.max(soundtrackIndex, 0)}
+        />
+    );
 }
 
 export default SoundJourney;

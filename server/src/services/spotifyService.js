@@ -158,5 +158,75 @@ export function createSpotifySearchService({
         );
     }
 
-    return { searchTracks };
+    // Artists looked up for a Sound Journey, kept only briefly in memory
+    // (Spotify allows short-term caching of metadata, not storing it).
+    const artistCache = new Map();
+    const ARTIST_CACHE_MS = 6 * 60 * 60 * 1000;
+
+    async function getJson(path) {
+        for (let attempt = 0; attempt < 2; attempt++) {
+            const accessToken = await getAccessToken();
+            const response = await fetchSpotify(`${SPOTIFY_API_URL}${path}`, {
+                headers: { Authorization: `Bearer ${accessToken}` }
+            });
+
+            if (response.status === 401 && attempt === 0) {
+                cachedAccessToken = null;
+                tokenExpiresAt = 0;
+                continue;
+            }
+
+            if (!response.ok) {
+                throw createSpotifyError("Unable to read from Spotify.", response.status === 429 ? 429 : 502);
+            }
+
+            return response.json();
+        }
+
+        throw createSpotifyError("Spotify authentication failed. Please try again.", 502);
+    }
+
+    /**
+     * The artist called `name` on the Spotify track `trackId` (or its
+     * first artist): { name, imageUrl, spotifyUrl }, from GET /tracks/{id}
+     * and GET /artists/{id}. Null when the track or artist can't be read.
+     */
+    async function getTrackArtist(trackId, name = "") {
+        if (typeof trackId !== "string" || !/^[A-Za-z0-9]{22}$/.test(trackId)) {
+            return null;
+        }
+
+        const key = `${trackId}\n${String(name).toLowerCase()}`;
+        const cached = artistCache.get(key);
+
+        if (cached && now() < cached.expiresAt) {
+            return cached.value;
+        }
+
+        const track = await getJson(`/tracks/${trackId}`);
+        const artists = Array.isArray(track?.artists) ? track.artists : [];
+        const match = artists.find((artist) => artist?.name?.toLowerCase() === String(name).toLowerCase()) ?? artists[0];
+
+        if (typeof match?.id !== "string" || !/^[A-Za-z0-9]+$/.test(match.id)) {
+            return null;
+        }
+
+        const artist = await getJson(`/artists/${match.id}`);
+        // Spotify lists the biggest image first; any of them is fine.
+        const image = (artist?.images ?? []).find((item) => typeof item?.url === "string" && item.url.startsWith("https://"));
+        const spotifyUrl = artist?.external_urls?.spotify;
+        const value = {
+            name: typeof artist?.name === "string" ? artist.name : match.name ?? name,
+            imageUrl: image?.url ?? null,
+            spotifyUrl: typeof spotifyUrl === "string" && spotifyUrl.startsWith("https://open.spotify.com/")
+                ? spotifyUrl
+                : `https://open.spotify.com/artist/${match.id}`
+        };
+
+        artistCache.set(key, { value, expiresAt: now() + ARTIST_CACHE_MS });
+
+        return value;
+    }
+
+    return { searchTracks, getTrackArtist };
 }
