@@ -1004,6 +1004,7 @@ POST   /api/spotify/callback
 GET    /api/spotify/status
 GET    /api/spotify/access-token
 DELETE /api/spotify/connection
+POST   /api/spotify/playlists/recap
 ```
 
 The middleware:
@@ -1110,11 +1111,12 @@ This provides a real backend authentication foundation rather than relying on br
 
 # 🎵 Spotify Integration
 
-Echo uses Spotify for three things:
+Echo uses Spotify for four things:
 
 * **Search** — Finding a song when creating or editing a memory
 * **Connection** — Linking a user's own Spotify account to their Echo account
 * **Playback** — Playing a memory's song in the browser
+* **Playlists** — Saving a Sound Journey as a private playlist (see [Saving it as a playlist](#saving-it-as-a-playlist))
 
 ## Song Search
 
@@ -1315,6 +1317,7 @@ server/
 │   │   ├── spotifyService.js             # song search
 │   │   ├── spotifyOAuthService.js        # connect + PKCE
 │   │   ├── spotifySessionService.js      # status, access tokens, disconnect
+│   │   ├── spotifyPlaylistService.js     # saving a Sound Journey as a playlist
 │   │   ├── spotifyConnectionService.js   # MySQL storage for connections
 │   │   └── spotifyTokenCrypto.js         # refresh-token encryption
 │   │
@@ -1456,7 +1459,7 @@ CLOUDINARY_API_SECRET=your-api-secret
 SPOTIFY_CLIENT_ID=your-spotify-client-id
 SPOTIFY_CLIENT_SECRET=your-spotify-client-secret
 SPOTIFY_REDIRECT_URI=http://127.0.0.1:5173/spotify/callback
-SPOTIFY_USER_SCOPES=streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state
+SPOTIFY_USER_SCOPES=streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state playlist-modify-private
 SPOTIFY_TOKEN_ENCRYPTION_KEY=your-64-character-hex-key
 ```
 
@@ -1473,7 +1476,7 @@ VITE_API_URL=http://127.0.0.1:5000/api
 | `SPOTIFY_CLIENT_ID`            | The Spotify app's client ID. Used for search, OAuth, and token refresh.                      |
 | `SPOTIFY_CLIENT_SECRET`        | Used **only** for app-level song search. User connections use PKCE and need no secret.      |
 | `SPOTIFY_REDIRECT_URI`         | Must exactly match a Redirect URI in the Spotify dashboard. HTTP is allowed only on loopback addresses. Several can be given, separated by spaces, one for each address Echo is opened from (such as a phone's `https` address); Echo uses the one on the same address as the page, and the first when it can't tell. |
-| `SPOTIFY_USER_SCOPES`          | Permissions requested when a user connects. The scopes above are required for playback.     |
+| `SPOTIFY_USER_SCOPES`          | Permissions requested when a user connects. The scopes above are required for playback. `playlist-modify-private` (saving a Sound Journey as a playlist) is always added, even when left out here. |
 | `SPOTIFY_TOKEN_ENCRYPTION_KEY` | 64 hex characters (32 bytes) used to encrypt stored refresh tokens. An invalid value stops the server. |
 
 All five variables are needed to enable Spotify. If any is missing, Echo runs with Spotify features disabled (see [Running Without Spotify](#running-without-spotify)).
@@ -2917,13 +2920,14 @@ In this order, each left out when it has nothing to show:
 | Intro | "Your 2026 Sound Journey", or "so far" until the year has ended | never |
 | Your year in numbers | Memories, cycles posted in, and the year's longest streak | never |
 | It started with | The song of the year's first memory, with its date and mood | the first memory has no song |
-| Your top artist | The artist in the most memories | no memory has an artist |
+| Your top artist | The artist in the most memories, each credited artist counted on their own (so "KAROL G, Judeline" counts for both; well-known names with a comma, such as "Tyler, The Creator", are kept whole). Their photo from Spotify, or a cover of their song when there's none, shown whole with small corners, and **Open Spotify** with the Spotify logo, linking to them | no artist is in more than one memory |
 | Your song of the year | The song in the most memories, with album art | no memory has a song |
 | How your year felt | Each month's most common mood, as twelve months | no memory has a mood |
 | When you post | The part of the day with the most memories, and its share | never, with memories |
-| Your Echo with the biggest aura | The memory with the most vibes, its photo (or album art) glowing with its aura, its top vibes' emoji, and a link to it | no memory that year has a vibe |
+| Your most loved Echo | The memory with the most vibes (its "aura") as a large Polaroid print, like in the profile album: its photo (or album art), its caption or day handwritten on the bottom edge, and its top three vibes stuck on as stickers (with a count when more than one), which pop on one by one. Its photo, blurred, dimmed and tinted with the vibes' colours, fills the screen behind it. Then the vibe count and song on one line, and a link to it. Without motion everything simply appears | no memory that year has a vibe |
 | The vibe your friends gave you most | That vibe's emoji and name, and how much of the year's vibes it was ("14 times: 40% of the vibes your Echoes got") | no memory that year has a vibe |
-| Closing | The latest song, a summary, **Watch again** and **Back to Profile** | never |
+| Your soundtrack | How many Spotify songs the year has, four of their covers (or one), and **Save as a Spotify playlist** | no memory that year has a Spotify song |
+| Closing | The latest song with its album art, a summary, **Watch again** and **Back to Profile** | never |
 
 A year without memories shows "No memories in <year>" instead of cards, a year not released yet shows when it unlocks, and a path that isn't a year shows "That isn't a year".
 
@@ -2934,6 +2938,18 @@ A year without memories shows "No memories in <year>" instead of cards, a year n
 * **Escape**, the close button, and the browser's **Back** leave the recap: back to where it was opened from, or to `/profile?tab=stats` when it was opened directly. A reload starts again on the first card.
 * Cards slide with framer-motion. When the user prefers reduced motion (an operating-system setting), they only fade.
 * Every picture starts loading with the recap, so each is ready when its card appears.
+
+## The top artist's photo
+
+When the recap loads, the server asks Spotify for the top artist's photo with Echo's app credentials: from the latest Echo with their song, `GET /tracks/{id}` finds the artist, then `GET /artists/{id}` gives the photo and link. It's kept in server memory for six hours only (Spotify allows short-term caching of its content, not storing it), and if Spotify is slow (over four seconds) or fails, the card shows the song's cover instead.
+
+## Saving it as a playlist
+
+The soundtrack card's **Save as a Spotify playlist** creates a private playlist, "My 2026 on Echo", on the user's own Spotify, with the year's songs in the order they were shared (a song shared again keeps its first place). Songs typed by hand have no Spotify track, so they're left out, and the card only shows when the year has at least one Spotify song.
+
+* Saving needs the `playlist-modify-private` scope. Echo always asks for it when connecting, whatever `SPOTIFY_USER_SCOPES` lists. Anyone who connected before it was added is asked once: the button becomes **Allow on Spotify**, which goes through Spotify's consent screen and comes back to the soundtrack card, where saving starts by itself.
+* Once saved, the button becomes **Open your playlist**, and the link is remembered in the browser (`localStorage`, per user and year), so the playlist isn't made twice from the same browser.
+* See [`POST /api/spotify/playlists/recap`](#post-apispotifyplaylistsrecap).
 
 ---
 
@@ -3123,6 +3139,42 @@ Disconnects Spotify by deleting the user's saved connection and cached access to
   }
 }
 ```
+
+---
+
+### `POST /api/spotify/playlists/recap`
+
+Saves the signed-in user's Sound Journey for one year as a private playlist on their Spotify: the year's Spotify songs, in the order they were shared, each once. Uses the user's own connection and needs the `playlist-modify-private` scope. Spotify's 2026 endpoints are used first (`POST /me/playlists`, `POST /playlists/{id}/items`, 100 songs per request), falling back to the older ones for apps still on them.
+
+**Authentication:** Required
+
+**Body**
+
+```json
+{ "year": 2026 }
+```
+
+**Response — `201 Created`**
+
+```json
+{
+  "success": true,
+  "data": {
+    "name": "My 2026 on Echo",
+    "url": "https://open.spotify.com/playlist/...",
+    "songCount": 42
+  }
+}
+```
+
+**Errors**
+
+* `400 Bad Request` — `invalid_year`.
+* `401 Unauthorized` — `spotify_reauthorization_required`: Spotify isn't connected, or the connection was revoked.
+* `403 Forbidden` — `recap_not_ready` (before December 1 of that year); `spotify_scope_missing` (connected before Echo asked for playlists: connect again); `spotify_playlist_forbidden` (Spotify refused, for example a development-mode app this account isn't added to).
+* `422 Unprocessable Entity` — `no_spotify_songs`: none of the year's memories has a Spotify song.
+* `429 Too Many Requests` — `spotify_rate_limited`, with `Retry-After` when Spotify gives one.
+* `502 Bad Gateway` — `spotify_playlist_failed`.
 
 ---
 

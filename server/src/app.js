@@ -101,7 +101,8 @@ app.use("/api/location", createLocationRouter({
 }));
 app.use("/api/spotify", createSpotifyRouter({
     config: env.spotify,
-    connectionService: spotifyConnectionService
+    connectionService: spotifyConnectionService,
+    getRecapSongs: (userId, options) => userStatsService.getRecapSongs(userId, options)
 }));
 
 // Error handling

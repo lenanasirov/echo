@@ -51,6 +51,7 @@ function recap(fields = {}) {
         topPartOfDay: { part: "evening", count: 2 },
         biggestAuraMemory: song({ vibes: 1, vibeCounts: { love: 1 } }),
         topVibe: { vibe: "love", count: 1, total: 1 },
+        soundtrack: { count: 2, covers: ["https://i/a"] },
         ...fields
     };
 }
@@ -67,8 +68,23 @@ describe("buildRecapCards", () => {
             "part-of-day",
             "biggest-aura",
             "top-vibe",
+            "soundtrack",
             "closing"
         ]);
+    });
+
+    it("leaves out the soundtrack without Spotify songs", () => {
+        const ids = buildRecapCards(recap({ soundtrack: { count: 0, covers: [] } })).map(({ id }) => id);
+
+        assert.equal(ids.includes("soundtrack"), false);
+        assert.equal(buildRecapCards(recap({ soundtrack: undefined })).some(({ id }) => id === "soundtrack"), false);
+        assert.deepEqual(buildRecapCards(recap()).find(({ id }) => id === "soundtrack"), {
+            id: "soundtrack",
+            year: 2026,
+            isComplete: false,
+            count: 2,
+            covers: ["https://i/a"]
+        });
     });
 
     it("skips the song cards for a year without songs", () => {
@@ -79,7 +95,7 @@ describe("buildRecapCards", () => {
             lastMemory: song({ title: null })
         })).map(({ id }) => id);
 
-        assert.deepEqual(ids, ["intro", "numbers", "moods", "part-of-day", "biggest-aura", "top-vibe", "closing"]);
+        assert.deepEqual(ids, ["intro", "numbers", "moods", "part-of-day", "biggest-aura", "top-vibe", "soundtrack", "closing"]);
         assert.equal(buildRecapCards(recap({ lastMemory: song({ title: null }) })).at(-1).lastMemory, null);
     });
 
@@ -191,10 +207,11 @@ describe("getRecapImageUrls", () => {
         const cards = buildRecapCards(recap({
             firstMemory: song({ title: "First", albumArtUrl: "a.jpg" }),
             topSong: { title: "Top", artist: "A", albumArtUrl: "a.jpg", spotifyTrackId: "t", count: 2 },
-            biggestAuraMemory: song({ vibes: 1, imageUrl: "photo.jpg", albumArtUrl: "b.jpg" })
+            biggestAuraMemory: song({ vibes: 1, imageUrl: "photo.jpg", albumArtUrl: "b.jpg" }),
+            soundtrack: { count: 3, covers: ["a.jpg", "c.jpg"] }
         }));
 
-        assert.deepEqual(getRecapImageUrls(cards), ["a.jpg", "photo.jpg", "b.jpg"]);
+        assert.deepEqual(getRecapImageUrls(cards), ["a.jpg", "photo.jpg", "b.jpg", "c.jpg"]);
     });
 });
 
@@ -248,5 +265,32 @@ describe("describeTopVibe", () => {
     it("is null for an unknown vibe", () => {
         assert.equal(describeTopVibe({ vibe: "nope", count: 1, total: 1 }), null);
         assert.equal(describeTopVibe(), null);
+    });
+});
+
+describe("biggest aura backdrop", () => {
+    it("carries the photo, or the album art, and the aura's colours", () => {
+        const withPhoto = buildRecapCards(recap({
+            biggestAuraMemory: song({ vibes: 2, imageUrl: "photo.jpg", albumArtUrl: "art.jpg", vibeCounts: { love: 2 } })
+        })).find(({ id }) => id === "biggest-aura");
+
+        assert.equal(withPhoto.backdrop.url, "photo.jpg");
+        assert.equal(withPhoto.backdrop.colors.length, 1);
+
+        const withArt = buildRecapCards(recap({
+            biggestAuraMemory: song({ vibes: 1, albumArtUrl: "art.jpg", vibeCounts: { love: 1 } })
+        })).find(({ id }) => id === "biggest-aura");
+
+        // Album art is never blurred into a backdrop.
+        assert.equal(withArt.backdrop.url, null);
+    });
+});
+
+describe("top artist card", () => {
+    it("shows only when an artist is in more than one Echo", () => {
+        const ids = (topArtist) => buildRecapCards(recap({ topArtist })).map(({ id }) => id);
+
+        assert.equal(ids({ artist: "A", count: 1 }).includes("top-artist"), false);
+        assert.equal(ids({ artist: "A", count: 2 }).includes("top-artist"), true);
     });
 });

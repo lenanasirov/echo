@@ -18,3 +18,13 @@ export async function getMyRecap(year) {
 
     return response.data.data;
 }
+
+/**
+ * Saves the signed-in user's Sound Journey for `year` as a private
+ * playlist on their Spotify: { name, url, songCount }.
+ */
+export async function saveRecapPlaylist(year) {
+    const response = await api.post("/spotify/playlists/recap", { year: Number(year) });
+
+    return response.data.data;
+}

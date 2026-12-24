@@ -4,7 +4,7 @@
 
 import { getMood } from "./moods.js";
 import { pluralize } from "./stats.js";
-import { getVibe } from "./vibes.js";
+import { getAuraColors, getVibe } from "./vibes.js";
 
 const MONTH_NAMES = [
     "January", "February", "March", "April", "May", "June",
@@ -162,7 +162,10 @@ export function getRecapImageUrls(cards) {
     const urls = cards.flatMap((card) => [
         card.memory?.imageUrl,
         card.memory?.albumArtUrl,
-        card.song?.albumArtUrl
+        card.song?.albumArtUrl,
+        card.lastMemory?.albumArtUrl,
+        card.artist?.imageUrl || card.artist?.albumArtUrl,
+        ...(card.covers ?? [])
     ]);
 
     return [...new Set(urls.filter(Boolean))];
@@ -191,7 +194,9 @@ export function buildRecapCards(recap) {
         cards.push({ id: "first-song", memory: recap.firstMemory });
     }
 
-    if (recap.topArtist) {
+    // Only when an artist is in more than one Echo: one each isn't a
+    // highlight.
+    if (recap.topArtist?.count >= 2) {
         cards.push({ id: "top-artist", artist: recap.topArtist, memories: recap.totals.memories });
     }
 
@@ -213,11 +218,33 @@ export function buildRecapCards(recap) {
     }
 
     if (recap.biggestAuraMemory) {
-        cards.push({ id: "biggest-aura", memory: recap.biggestAuraMemory });
+        const memory = recap.biggestAuraMemory;
+
+        cards.push({
+            id: "biggest-aura",
+            memory,
+            // The whole screen behind it: the user's own photo, tinted
+            // with the aura's colours. Never the album art: Spotify's
+            // artwork may not be blurred or covered.
+            backdrop: {
+                url: memory.imageUrl || null,
+                colors: getAuraColors(memory.vibeCounts).map(({ color }) => color)
+            }
+        });
     }
 
     if (recap.topVibe && getVibe(recap.topVibe.vibe)) {
         cards.push({ id: "top-vibe", ...recap.topVibe });
+    }
+
+    if (recap.soundtrack?.count > 0) {
+        cards.push({
+            id: "soundtrack",
+            year: recap.year,
+            isComplete: recap.isComplete,
+            count: recap.soundtrack.count,
+            covers: recap.soundtrack.covers ?? []
+        });
     }
 
     cards.push({

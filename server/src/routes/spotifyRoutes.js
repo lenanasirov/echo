@@ -6,6 +6,8 @@ import { createSpotifyOAuthService } from "../services/spotifyOAuthService.js";
 import { createSpotifyOAuthController } from "../controllers/spotifyOAuthController.js";
 import { createSpotifySessionService } from "../services/spotifySessionService.js";
 import { createSpotifySessionController } from "../controllers/spotifySessionController.js";
+import { createSpotifyPlaylistService } from "../services/spotifyPlaylistService.js";
+import { createSpotifyPlaylistController } from "../controllers/spotifyPlaylistController.js";
 
 function notConfigured(req, res) {
     res.set("Cache-Control", "no-store");
@@ -27,10 +29,13 @@ function notConfigured(req, res) {
  * @param {object} options
  * @param {object} options.config Result of readSpotifyConfig().
  * @param {object|null} options.connectionService Required when configured.
+ * @param {Function} [options.getRecapSongs] A user's Sound Journey songs
+ *   (userStatsService.getRecapSongs); without it there is no playlist route.
  */
 export function createSpotifyRouter({
     config,
     connectionService = null,
+    getRecapSongs = null,
     fetchImpl,
     authenticate = defaultAuthenticate
 }) {
@@ -72,16 +77,23 @@ export function createSpotifyRouter({
     router.post("/callback", oauthController.callback);
 
     // Owner-only session endpoints for the saved connection.
-    const sessionController = createSpotifySessionController(
-        createSpotifySessionService({
-            connectionService,
-            clientId: config.clientId,
-            ...fetchOption
-        })
-    );
+    const sessionService = createSpotifySessionService({
+        connectionService,
+        clientId: config.clientId,
+        ...fetchOption
+    });
+    const sessionController = createSpotifySessionController(sessionService);
     router.get("/status", sessionController.status);
     router.get("/access-token", sessionController.accessToken);
     router.delete("/connection", sessionController.disconnect);
+
+    // Saving a Sound Journey as a playlist on the user's Spotify.
+    if (getRecapSongs) {
+        const playlistController = createSpotifyPlaylistController(
+            createSpotifyPlaylistService({ sessionService, getRecapSongs, ...fetchOption })
+        );
+        router.post("/playlists/recap", playlistController.createRecapPlaylist);
+    }
 
     return router;
 }
