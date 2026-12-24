@@ -200,7 +200,8 @@ export function buildRecapCards(recap) {
         cards.push({ id: "top-artist", artist: recap.topArtist, memories: recap.totals.memories });
     }
 
-    if (recap.topSong) {
+    // Likewise a song in only one Echo isn't the song of the year.
+    if (recap.topSong?.count >= 2) {
         cards.push({ id: "top-song", song: recap.topSong });
     }
 
