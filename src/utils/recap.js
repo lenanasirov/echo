@@ -96,6 +96,32 @@ export function getRecapYear(statsYear, availableYears = []) {
     return availableYears.length > 0 ? Math.max(...availableYears) : null;
 }
 
+/**
+ * Up to five album covers of a year's top songs, for the Sound Journey
+ * banner on large screens. Only from stats that cover that year alone (that
+ * year picked, or "All time" when it is the only year); otherwise none, so
+ * the banner never shows another year's songs.
+ */
+export function getJourneyCovers(stats, recapYear, limit = 5) {
+    if (!stats || recapYear === null || recapYear === undefined) {
+        return [];
+    }
+
+    const years = stats.availableYears ?? [];
+    const coversThatYear = stats.year === recapYear
+        || ((stats.year === null || stats.year === undefined) && years.length === 1 && years[0] === recapYear);
+
+    if (!coversThatYear) {
+        return [];
+    }
+
+    const seen = new Set();
+
+    return (stats.topSongs ?? [])
+        .filter(({ albumArtUrl }) => albumArtUrl && !seen.has(albumArtUrl) && seen.add(albumArtUrl))
+        .slice(0, limit);
+}
+
 /** The browser storage key for one user's Feed banner of one year. */
 export function getFeedBannerKey(userId, year) {
     return `echo-sound-journey:${userId}:${year}`;

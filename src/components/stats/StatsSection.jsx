@@ -6,7 +6,7 @@ import { FaSpotify } from "react-icons/fa";
 import { useAuth } from "../../hooks/useAuth";
 import { useRecaps } from "../../hooks/useRecaps";
 import { formatMood } from "../../utils/moods";
-import { getRecapYear } from "../../utils/recap";
+import { getJourneyCovers, getRecapYear } from "../../utils/recap";
 import { getVibe } from "../../utils/vibes";
 import { getSpotifyTrackUrl } from "../../utils/spotifyLinks";
 import RecordDisc from "../recap/RecordDisc";
@@ -109,7 +109,7 @@ function JourneyRecord({ spinOnHover = false }) {
 
 // Opens the yearly Sound Journey (/recap/:year, issue #41) once it is
 // released on December 1; before that, says when it unlocks.
-function SoundJourneyCard({ recap }) {
+function SoundJourneyCard({ recap, covers = [] }) {
     if (!recap.released) {
         return (
             <div className="flex items-center gap-3 rounded-3xl border border-white/10 bg-[#15151D] px-4 py-4 sm:gap-4 sm:px-5">
@@ -136,10 +136,29 @@ function SoundJourneyCard({ recap }) {
                 <span className="block text-base font-semibold leading-snug text-pretty text-white max-[380px]:text-[15px]">
                     Your {recap.year} Sound Journey
                 </span>
-                <span className="mt-0.5 block text-[13px] leading-snug text-pretty text-zinc-400">
+                <span className="mt-0.5 block text-[13px] leading-snug text-pretty text-zinc-400 md:hidden">
                     {recap.isComplete ? "Your year in songs and moods" : "Your year so far"}
                 </span>
+                {/* On wider screens there is room to say what's inside */}
+                <span className="mt-0.5 hidden max-w-xl text-sm leading-snug text-pretty text-zinc-400 md:block">
+                    {recap.isComplete ? "Your year" : "Your year so far"} in songs, moods and moments:
+                    your top artist, your song of the year and more, one slide at a time.
+                </span>
             </span>
+            {/* The year's top songs, whole and side by side (Spotify's display rules) */}
+            {covers.length > 0 && (
+                <span className="hidden shrink-0 items-center gap-2 lg:flex" aria-hidden="true">
+                    {covers.map((song) => (
+                        <img
+                            key={song.albumArtUrl}
+                            src={song.albumArtUrl}
+                            alt=""
+                            loading="lazy"
+                            className="h-12 w-12 rounded-[4px] object-cover shadow-lg shadow-black/40"
+                        />
+                    ))}
+                </span>
+            )}
             <FiChevronRight className="h-5 w-5 shrink-0 text-zinc-400 transition group-hover:translate-x-0.5 group-hover:text-white" aria-hidden="true" />
         </Link>
     );
@@ -251,7 +270,7 @@ function StatsSection({ statsState }) {
                     </p>
                 )}
 
-                {recap && <SoundJourneyCard recap={recap} />}
+                {recap && <SoundJourneyCard recap={recap} covers={getJourneyCovers(stats, recapYear)} />}
 
                 {/* The current streak is on the profile card above */}
                 <StatNumbers

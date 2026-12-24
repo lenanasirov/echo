@@ -9,6 +9,7 @@ import {
     resetFeedBannerReveal,
     getFeedBannerState,
     getRecapImageUrls,
+    getJourneyCovers,
     getRecapYear,
     formatDayMonth,
     formatMonthName,
@@ -198,6 +199,28 @@ describe("resetFeedBannerReveal", () => {
         resetFeedBannerReveal(7, undefined);
 
         assert.equal(storage.map.size, 0);
+    });
+});
+
+describe("getJourneyCovers", () => {
+    const topSongs = [
+        { title: "A", albumArtUrl: "a.jpg" },
+        { title: "B", albumArtUrl: null },
+        { title: "C", albumArtUrl: "a.jpg" },
+        { title: "D", albumArtUrl: "d.jpg" }
+    ];
+
+    it("takes the covers of that year's top songs, each once, skipping missing art", () => {
+        const covers = getJourneyCovers({ year: 2026, availableYears: [2025, 2026], topSongs }, 2026);
+        assert.deepEqual(covers.map(({ title }) => title), ["A", "D"]);
+        assert.equal(getJourneyCovers({ year: 2026, topSongs }, 2026, 1).length, 1);
+    });
+
+    it("uses All time only when it is that year alone", () => {
+        assert.equal(getJourneyCovers({ year: null, availableYears: [2026], topSongs }, 2026).length, 2);
+        assert.deepEqual(getJourneyCovers({ year: null, availableYears: [2025, 2026], topSongs }, 2026), []);
+        assert.deepEqual(getJourneyCovers({ year: 2025, availableYears: [2025, 2026], topSongs }, 2026), []);
+        assert.deepEqual(getJourneyCovers(null, 2026), []);
     });
 });
 
