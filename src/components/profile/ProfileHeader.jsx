@@ -37,8 +37,8 @@ const CUT_MASK = {
 /**
  * The top of a profile. The user's record sits above the card, centred
  * and half over its top edge, with a gap cut around it. While the signature
- * song plays, the record turns and a glow in the album art's colours
- * breathes around it, behind the card.
+ * song plays, the record turns and a pink glow breathes around it,
+ * behind the card.
  * The card holds, centred:
  * the name, @username and when they joined; the bio and genres; one row
  * of numbers (the counts, then on your own profile the streak, then
@@ -113,7 +113,7 @@ function ProfileHeader({
             {/* A glow, behind the card, while the song plays */}
             {isSongPlaying && (
                 <div className={`absolute left-1/2 top-2 -translate-x-1/2 ${RECORD_SIZE}`}>
-                    <EchoGlow albumArtUrl={song?.albumArtUrl} />
+                    <EchoGlow />
                 </div>
             )}
 

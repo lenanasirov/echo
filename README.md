@@ -369,7 +369,7 @@ Every user can add, change or remove:
 
 The profile shows the photo on a vinyl record (the photo itself stays still) that spins while the signature song plays, and one row of numbers (Echoes, Friends, day streak and top mood) that everyone can see. A streak of 0 shows a faded, grey 🔥. Edit Profile (`/profile/edit`) and the welcome steps use the same fields and the same endpoints.
 
-* **Your Echoes, as a Polaroid album.** Your profile's Echoes tab groups your Echoes by month, under handwritten month headings. Each is a small Polaroid: the photo in its 3:4 shape (or the album art without one), the caption handwritten on the deep bottom edge (or the day, when the caption is long or missing), "♪ Song · Artist" under it, and the mood emoji as a sticker on the corner. Each Polaroid leans 1 to 2.5° (half that on phones), always the same for the same Echo (`getEchoTilt` in `src/utils/echoGrid.js`). On hover it straightens and lifts, and its vibes and comments show on a paper label; with reduced motion nothing moves.
+* **Your Echoes, as a Polaroid album.** Your profile's Echoes tab groups your Echoes by month, under handwritten month headings. Each is a small Polaroid: the photo in its 3:4 shape (or, without one, the album art whole and sharp on a plain dark tile), the caption handwritten on the deep bottom edge (or the day, when the caption is long or missing), "♪ Song · Artist" under it, and the mood emoji as a sticker on the corner. Each Polaroid leans 1 to 2.5° (half that on phones), always the same for the same Echo (`getEchoTilt` in `src/utils/echoGrid.js`). On hover it straightens and lifts, and its vibes and comments show on a paper label; with reduced motion nothing moves.
 * **A friend's profile** has a Friends ▾ button whose menu holds **Remove friend** (which asks first). Their Echo from today shows under the card as the same print as in the Feed, so you can vibe and comment from there; it's locked until you've shared yours. When they haven't shared one, a quiet line says so.
 
 ## Welcome Steps
@@ -3427,6 +3427,7 @@ The API is designed to maintain consistent response and error formats as additio
 * [x] Disconnect Spotify from Profile
 * [x] Cross-tab session and connection syncing
 * [x] Spotify session isolation between Echo accounts
+* [x] Spotify's display rules: covers shown whole and sharp (never blurred or cropped), with 4 px corners (8 px on large screens), nothing drawn over them (the signature song's play button sits beside its cover), and the Spotify logo next to songs linking to them on Spotify (`SpotifyLink` in `src/components/spotify/`). Lists show the logo once: Stats' top songs, whose rows open each song on Spotify, and the song search ("Results from Spotify")
 
 ## Quality
 

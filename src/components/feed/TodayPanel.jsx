@@ -70,7 +70,7 @@ function SongRecord({ song }) {
                     <img
                         src={song.albumArtUrl}
                         alt=""
-                        className="absolute left-0 top-0 h-11 w-11 rounded-md object-cover shadow-lg shadow-black/50"
+                        className="absolute left-0 top-0 h-11 w-11 rounded-[4px] object-cover shadow-lg shadow-black/50"
                     />
                 ) : (
                     <span className="absolute left-0 top-0 flex h-11 w-11 items-center justify-center rounded-md bg-zinc-800 text-zinc-400 shadow-lg shadow-black/50">

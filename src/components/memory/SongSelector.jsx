@@ -8,6 +8,7 @@ import {
     FiLoader,
     FiMusic
 } from "react-icons/fi";
+import { FaSpotify } from "react-icons/fa";
 
 import useSpotifyPlayer from "../spotify/useSpotifyPlayer";
 import SpotifyPlaybackProgress from "../spotify/SpotifyPlaybackProgress";
@@ -385,6 +386,15 @@ function SongSelector({ selectedSong, setSelectedSong, showSelected = true }) {
                 </p>
             )}
 
+            {/* The Spotify logo once above the results, as Spotify's
+                rules ask. */}
+            {songs.length > 0 && (
+                <p className="flex items-center gap-2 text-xs text-zinc-400">
+                    <FaSpotify aria-hidden="true" className="h-[21px] w-[21px] shrink-0 text-[#1ED760]" />
+                    Results from Spotify
+                </p>
+            )}
+
             {songs.length > 0 && (
                 <div className="echo-scrollbar max-h-80 space-y-2 overflow-y-auto pr-1 short:max-h-[max(7.5rem,calc(100dvh-24.5rem))]">
                     {songs.map((song) => {
@@ -407,10 +417,10 @@ function SongSelector({ selectedSong, setSelectedSong, showSelected = true }) {
                                     <img
                                         src={song.albumArtUrl}
                                         alt={`${song.albumName || song.title} album artwork`}
-                                        className="h-12 w-12 shrink-0 rounded-lg object-cover short:h-10 short:w-10"
+                                        className="h-12 w-12 shrink-0 rounded-[4px] object-cover short:h-10 short:w-10"
                                     />
                                 ) : (
-                                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-zinc-800 text-zinc-500 short:h-10 short:w-10">
+                                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[4px] bg-zinc-800 text-zinc-500 short:h-10 short:w-10">
                                         <FiSearch size={18} />
                                     </div>
                                 )}
@@ -493,7 +503,7 @@ function SongSelector({ selectedSong, setSelectedSong, showSelected = true }) {
                             <img
                                 src={selectedSong.albumArtUrl}
                                 alt={`${selectedSong.albumName || selectedSong.title} album artwork`}
-                                className="h-10 w-10 rounded-lg object-cover"
+                                className="h-10 w-10 rounded-[4px] object-cover"
                             />
                         ) : (
                             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-800 text-zinc-500">

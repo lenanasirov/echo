@@ -4,6 +4,7 @@ import { FiMusic, FiPause, FiPlay } from "react-icons/fi";
 import useSpotifyPlayer from "../spotify/useSpotifyPlayer";
 import SpotifyConnectModal from "../spotify/SpotifyConnectModal";
 import SpotifyPlaybackProgress from "../spotify/SpotifyPlaybackProgress";
+import SpotifyLink from "../spotify/SpotifyLink";
 import { savePendingSpotifyPlayback } from "../../services/spotifyAuthService";
 
 /**
@@ -88,44 +89,18 @@ function ProfileSong({ song, className = "max-w-md" }) {
         <div className={`w-full ${className}`}>
             <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-black/30 p-3 text-left backdrop-blur">
                 <div className="flex items-center gap-4">
-                    {/* The album art, with the play button on it */}
-                    <div className="relative h-16 w-16 shrink-0">
+                    {/* The album art, whole: Spotify asks that nothing covers it */}
+                    <div className="h-16 w-16 shrink-0">
                         {song.albumArtUrl ? (
                             <img
                                 src={song.albumArtUrl}
                                 alt=""
-                                className="h-full w-full rounded-xl object-cover shadow-lg shadow-black/40"
+                                className="h-full w-full rounded-[4px] object-cover shadow-lg shadow-black/40"
                             />
                         ) : (
-                            <div className="flex h-full w-full items-center justify-center rounded-xl bg-zinc-800 text-zinc-400">
+                            <div className="flex h-full w-full items-center justify-center rounded-[4px] bg-zinc-800 text-zinc-400">
                                 <FiMusic size={20} aria-hidden="true" />
                             </div>
-                        )}
-
-                        {canPlay && (
-                            <button
-                                type="button"
-                                onClick={handlePlay}
-                                disabled={isSpotifyRestoring || (isConnected && !isReady) || isLoading}
-                                aria-label={isLoading ? "Loading Spotify playback" : playLabel}
-                                title={isSpotifyRestoring
-                                    ? "Checking Spotify connection"
-                                    : isConnected && !isReady
-                                        ? "Spotify player is not ready"
-                                        : playLabel}
-                                className="absolute inset-0 m-auto flex h-10 w-10 items-center justify-center rounded-full bg-linear-to-br from-purple-500 to-pink-500 text-white shadow-lg shadow-black/50 ring-2 ring-black/20 transition hover:scale-110 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100"
-                            >
-                                {isLoading ? (
-                                    <span
-                                        className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"
-                                        aria-hidden="true"
-                                    />
-                                ) : isCurrentTrack && isPlaying ? (
-                                    <FiPause size={17} aria-hidden="true" />
-                                ) : (
-                                    <FiPlay size={17} className="ml-0.5" aria-hidden="true" />
-                                )}
-                            </button>
                         )}
                     </div>
 
@@ -136,10 +111,40 @@ function ProfileSong({ song, className = "max-w-md" }) {
                             </p>
                         )}
                         <p className="truncate text-lg font-semibold leading-snug text-white">{song.title}</p>
-                        {song.artist && (
-                            <p className="truncate text-sm text-zinc-400">{song.artist}</p>
+                        {/* The Spotify logo before the artist, linking to the song */}
+                        {(song.artist || song.id) && (
+                            <p className="flex min-w-0 items-center gap-2 text-sm text-zinc-400">
+                                <SpotifyLink trackId={song.id} title={song.title} inline />
+                                {song.artist && <span className="truncate">{song.artist}</span>}
+                            </p>
                         )}
                     </div>
+
+                    {canPlay && (
+                        <button
+                            type="button"
+                            onClick={handlePlay}
+                            disabled={isSpotifyRestoring || (isConnected && !isReady) || isLoading}
+                            aria-label={isLoading ? "Loading Spotify playback" : playLabel}
+                            title={isSpotifyRestoring
+                                ? "Checking Spotify connection"
+                                : isConnected && !isReady
+                                    ? "Spotify player is not ready"
+                                    : playLabel}
+                            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-linear-to-br from-purple-500 to-pink-500 text-white shadow-lg shadow-black/50 transition hover:scale-105 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:scale-100 motion-reduce:transition-none motion-reduce:hover:scale-100"
+                        >
+                            {isLoading ? (
+                                <span
+                                    className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"
+                                    aria-hidden="true"
+                                />
+                            ) : isCurrentTrack && isPlaying ? (
+                                <FiPause size={17} aria-hidden="true" />
+                            ) : (
+                                <FiPlay size={17} className="ml-0.5" aria-hidden="true" />
+                            )}
+                        </button>
+                    )}
                 </div>
 
                 {isCurrentTrack && <SpotifyPlaybackProgress />}

@@ -2,41 +2,23 @@ import { useEffect, useRef } from "react";
 
 import UserAvatar from "../friends/UserAvatar";
 
-// The album art blurred into a soft circle: solid behind the record,
-// gone at its edge.
-const ALBUM_GLOW_MASK = {
-    WebkitMaskImage: "radial-gradient(circle closest-side, #000 45%, transparent 100%)",
-    maskImage: "radial-gradient(circle closest-side, #000 45%, transparent 100%)"
-};
-
 /**
  * A soft glow that breathes around the record while the signature song
- * plays, in the colours of the song's album art (pink without art). It
+ * plays, pink and purple (not the album art: Spotify asks that its covers
+ * aren't blurred). It
  * fills its parent (size it like the record) and is drawn behind the
  * profile card, so it shows above the card and through the gap cut
  * around the record. Without motion it stays still.
  */
-export function EchoGlow({ albumArtUrl = null }) {
+export function EchoGlow() {
     return (
         <div className="relative h-full w-full" aria-hidden="true">
             {/* Kept faint: at most about 40% strong */}
             <div className="absolute inset-0 opacity-50">
-                {albumArtUrl ? (
-                    // The mask and the blur on separate elements: Safari
-                    // drops a mask on a blurred element, leaving a square.
-                    <div className="echo-glow absolute -inset-[25%]" style={ALBUM_GLOW_MASK}>
-                        <img
-                            src={albumArtUrl}
-                            alt=""
-                            className="h-full w-full max-w-none object-cover blur-2xl saturate-125"
-                        />
-                    </div>
-                ) : (
-                    <span
-                        className="echo-glow absolute -inset-[12%] rounded-full blur-2xl"
-                        style={{ background: "radial-gradient(circle closest-side, rgba(236,72,153,0.5) 55%, rgba(168,85,247,0.3) 75%, transparent 100%)" }}
-                    />
-                )}
+                <span
+                    className="echo-glow absolute -inset-[12%] rounded-full blur-2xl"
+                    style={{ background: "radial-gradient(circle closest-side, rgba(236,72,153,0.5) 55%, rgba(168,85,247,0.3) 75%, transparent 100%)" }}
+                />
             </div>
         </div>
     );
