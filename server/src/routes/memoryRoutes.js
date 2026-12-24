@@ -20,6 +20,7 @@ export function createMemoryRouter({ handlers = {}, authenticate = defaultAuthen
         deleteVibe,
         getVibes,
         getComments,
+        getMentionCandidates,
         postComment,
         patchComment,
         deleteComment
@@ -42,6 +43,7 @@ export function createMemoryRouter({ handlers = {}, authenticate = defaultAuthen
     router.get("/:memoryId/vibes", authenticate, getVibes);
 
     router.get("/:memoryId/comments", authenticate, getComments);
+    router.get("/:memoryId/mention-candidates", authenticate, getMentionCandidates);
     router.post("/:memoryId/comments", authenticate, postComment);
     router.patch("/:memoryId/comments/:commentId", authenticate, patchComment);
     router.delete("/:memoryId/comments/:commentId", authenticate, deleteComment);

@@ -88,17 +88,33 @@ export async function memoryUnliked(notifications, { memory, likerId }) {
 
 /** commenterId commented on the memory; its owner is told, unless it is their own. */
 export async function memoryCommented(notifications, { memory, commenterId, commentId }) {
-    if (!shouldNotify(memory.user_id, commenterId)) {
-        return;
-    }
-
-    await notifications.add({
-        userId: memory.user_id,
-        actorId: commenterId,
-        type: NOTIFICATION_TYPE.MEMORY_COMMENT,
-        memoryId: memory.id,
-        commentId
+    await commentPosted(notifications, {
+        memory,
+        commenterId,
+        commentId,
+        plan: [{ userId: memory.user_id, type: NOTIFICATION_TYPE.MEMORY_COMMENT }]
     });
+}
+
+/**
+ * commenterId posted (or edited) a comment on the memory; each person in
+ * `plan` ([{ userId, type }], see planCommentNotifications) is told, never
+ * the commenter.
+ */
+export async function commentPosted(notifications, { memory, commenterId, commentId, plan = [] }) {
+    for (const { userId, type } of plan) {
+        if (!shouldNotify(userId, commenterId)) {
+            continue;
+        }
+
+        await notifications.add({
+            userId,
+            actorId: commenterId,
+            type,
+            memoryId: memory.id,
+            commentId
+        });
+    }
 }
 
 export async function commentDeleted(notifications, { commentId }) {

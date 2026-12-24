@@ -7,9 +7,17 @@ import { applyPostToStreak } from "./streakRules.js";
 import { createNotificationRepository } from "./notificationRepository.js";
 import {
     commentDeleted,
-    memoryCommented,
+    commentPosted,
     memoryPosted
 } from "./notificationEvents.js";
+import {
+    findMentionedUsers,
+    parseParentId,
+    planCommentNotifications,
+    planEditedMentions,
+    resolveReplyParent,
+    resolveReplyTarget
+} from "./commentRules.js";
 
 import {
     MEMORY_ACCESS,
@@ -764,44 +772,243 @@ export const {
     getMemoryVibers
 } = createMemoryVibeService({ repository: createMemoryVibeRepository() });
 
-export async function getMemoryComments(memoryId, viewerId) {
-    await requireInteractableMemory(memoryId, viewerId);
+// A comment row with its author. Callers add WHERE and ORDER BY.
+const COMMENT_SELECT = `
+    SELECT
+        mc.id,
+        mc.memory_id,
+        mc.user_id,
+        mc.parent_id,
+        mc.reply_to_id,
+        mc.content,
+        mc.created_at,
+        u.name AS user_name,
+        u.username AS user_username,
+        u.avatar_url AS user_avatar_url
+    FROM memory_comments mc
+    INNER JOIN users u
+        ON mc.user_id = u.id
+`;
 
-    const [rows] = await pool.query(        
+function commentNotFoundError() {
+    const error = new Error("Comment not found.");
+    error.status = 404;
+    error.code = "comment_not_found";
+    return error;
+}
+
+/**
+ * Everyone who may fully see the memory right now, as a Set of ID
+ * strings: its owner, plus, while its cycle is current, the owner's
+ * friends who have posted in it. Only they are told about its comments.
+ */
+async function getMemoryAudience(memory) {
+    const audience = new Set([String(memory.user_id)]);
+    const currentCycle = await echoCycleService.getCurrentCycle();
+
+    if (String(memory.cycle_id) !== String(currentCycle.id)) {
+        return audience;
+    }
+
+    const friendIds = await friendshipService.getFriendIds(memory.user_id);
+
+    if (friendIds.length === 0) {
+        return audience;
+    }
+
+    const [rows] = await pool.query(
         `
-        SELECT
-            mc.id,
-            mc.memory_id,
-            mc.user_id,
-            mc.content,
-            mc.created_at,
-            u.name AS user_name,
-            u.username AS user_username,
-            u.avatar_url AS user_avatar_url
-        FROM memory_comments mc
-        INNER JOIN users u
-            ON mc.user_id = u.id
-        WHERE mc.memory_id = ?
-        ORDER BY mc.created_at ASC
+        SELECT DISTINCT user_id
+        FROM memories
+        WHERE cycle_id = ?
+          AND user_id IN (?)
         `,
-        [memoryId]
+        [currentCycle.id, friendIds]
+    );
+
+    rows.forEach((row) => audience.add(String(row.user_id)));
+
+    return audience;
+}
+
+/** Users by ID: { id, name, username, avatar_url }, in no set order. */
+async function findUsers(ids) {
+    if (ids.length === 0) {
+        return [];
+    }
+
+    const [rows] = await pool.query(
+        `
+        SELECT id, name, username, avatar_url
+        FROM users
+        WHERE id IN (?)
+        `,
+        [ids]
     );
 
     return rows;
 }
 
-export async function createMemoryComment({
-    memoryId,
-    userId, 
-    content
-}) {
-    const memory = await requireInteractableMemory(memoryId, userId);
+async function findCommenterIds(memoryId) {
+    const [rows] = await pool.query(
+        `
+        SELECT DISTINCT user_id
+        FROM memory_comments
+        WHERE memory_id = ?
+        `,
+        [memoryId]
+    );
 
-    if (!content || !content.trim()) {
+    return rows.map((row) => String(row.user_id));
+}
+
+/**
+ * The people `viewerId` may @mention on the memory: those who may fully
+ * see it and whom the viewer already knows of (the owner, people in the
+ * comments, or the viewer's own friends). Never the viewer.
+ */
+async function findMentionCandidates(memory, viewerId) {
+    const [audience, commenterIds, viewerFriendIds] = await Promise.all([
+        getMemoryAudience(memory),
+        findCommenterIds(memory.id),
+        friendshipService.getFriendIds(viewerId)
+    ]);
+    const known = new Set([String(memory.user_id), ...commenterIds, ...viewerFriendIds.map(String)]);
+    const ids = [...audience].filter((id) => known.has(id) && id !== String(viewerId));
+
+    return { audience, users: await findUsers(ids) };
+}
+
+/** The usernames a comment's mentions may link: the owner and anyone in the comments or able to see the Echo. */
+async function findMentionableUsers(memory, commenterIds) {
+    const audience = await getMemoryAudience(memory);
+
+    return findUsers([...new Set([...audience, ...commenterIds])]);
+}
+
+/** Each comment with `mentions`: [{ id, username }] of the users its text mentions. */
+function withMentions(comments, users) {
+    return comments.map((comment) => ({
+        ...comment,
+        mentions: findMentionedUsers(comment.content, users).map((user) => ({
+            id: user.id,
+            username: user.username
+        }))
+    }));
+}
+
+async function findComment(commentId) {
+    const [rows] = await pool.query(`${COMMENT_SELECT} WHERE mc.id = ?`, [commentId]);
+
+    return rows[0];
+}
+
+async function presentComment(memory, comment) {
+    const users = await findMentionableUsers(memory, [String(comment.user_id)]);
+
+    return withMentions([comment], users)[0];
+}
+
+/** Throw unless the comment is on the memory and the user wrote it. */
+async function requireOwnComment(memoryId, commentId, userId) {
+    const [rows] = await pool.query(
+        `
+        SELECT id, user_id
+        FROM memory_comments
+        WHERE id = ?
+          AND memory_id = ?
+        `,
+        [commentId, memoryId]
+    );
+
+    if (rows.length === 0) {
+        throw commentNotFoundError();
+    }
+
+    if (String(rows[0].user_id) !== String(userId)) {
+        const error = new Error("You can only modify your own comments.");
+        error.status = 403;
+        throw error;
+    }
+}
+
+function requireContent(content) {
+    if (typeof content !== "string" || !content.trim()) {
         const error = new Error("Comment content is required.");
         error.status = 400;
         throw error;
     }
+
+    return content.trim();
+}
+
+/**
+ * The memory's comments, oldest first. Replies carry `parent_id`, the
+ * top comment they answer; each comment has `mentions` (see withMentions).
+ */
+export async function getMemoryComments(memoryId, viewerId) {
+    const memory = await requireInteractableMemory(memoryId, viewerId);
+
+    const [rows] = await pool.query(
+        `
+        ${COMMENT_SELECT}
+        WHERE mc.memory_id = ?
+        ORDER BY mc.created_at ASC, mc.id ASC
+        `,
+        [memoryId]
+    );
+
+    const users = await findMentionableUsers(memory, rows.map((row) => String(row.user_id)));
+
+    return withMentions(rows, users);
+}
+
+/** The people the viewer may @mention on the memory: [{ id, name, username, avatar_url }]. */
+export async function getMentionCandidates(memoryId, viewerId) {
+    const memory = await requireInteractableMemory(memoryId, viewerId);
+    const { users } = await findMentionCandidates(memory, viewerId);
+
+    return users.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+}
+
+/**
+ * Adds a comment, or with `parentId` a reply, saved under the top comment
+ * of that thread. Tells the replied-to author, the people mentioned and
+ * the Echo's owner, each once (see planCommentNotifications).
+ */
+export async function createMemoryComment({
+    memoryId,
+    userId,
+    content,
+    parentId = null
+}) {
+    const memory = await requireInteractableMemory(memoryId, userId);
+    const text = requireContent(content);
+    const replyTo = parseParentId(parentId);
+
+    let parent;
+
+    if (replyTo !== null) {
+        const [rows] = await pool.query(
+            `
+            SELECT id, memory_id, user_id, parent_id
+            FROM memory_comments
+            WHERE id = ?
+            `,
+            [replyTo]
+        );
+        parent = rows[0];
+    }
+
+    const threadId = resolveReplyParent(replyTo, parent, memoryId);
+    const { audience, users } = await findMentionCandidates(memory, userId);
+    const plan = planCommentNotifications({
+        commenterId: userId,
+        ownerId: memory.user_id,
+        repliedToId: parent?.user_id ?? null,
+        mentionedIds: findMentionedUsers(text, users).map((user) => user.id),
+        canSee: (id) => audience.has(String(id))
+    });
 
     const result = await withNotifications(async (query, notifications) => {
         const [inserted] = await query(
@@ -809,159 +1016,82 @@ export async function createMemoryComment({
             INSERT INTO memory_comments (
                 memory_id,
                 user_id,
+                parent_id,
+                reply_to_id,
                 content
             )
-            VALUES (?, ?, ?)
+            VALUES (?, ?, ?, ?, ?)
             `,
-            [
-                memoryId,
-                userId,
-                content.trim()
-            ]
+            [memoryId, userId, threadId, resolveReplyTarget(parent), text]
         );
 
-        await memoryCommented(notifications, {
+        await commentPosted(notifications, {
             memory,
             commenterId: userId,
-            commentId: inserted.insertId
+            commentId: inserted.insertId,
+            plan
         });
 
         return inserted;
     });
 
-    const [rows] = await pool.query(
-        `
-        SELECT
-            mc.id,
-            mc.memory_id,
-            mc.user_id,
-            mc.content,
-            mc.created_at,
-            u.name AS user_name,
-            u.username AS user_username,
-            u.avatar_url AS user_avatar_url
-        FROM memory_comments mc
-        INNER JOIN users u
-            ON mc.user_id = u.id
-        WHERE mc.id = ?
-        `,
-        [result.insertId]
-    );
-
-    return rows[0];
+    return presentComment(memory, await findComment(result.insertId));
 }
 
+/** Changes your own comment; people newly mentioned are told. */
 export async function updateMemoryComment({
     memoryId,
     commentId,
     userId,
     content
 }) {
-    if(!content || !content.trim()) {
-        const error = new Error("Comment content is required.");
-        error.status = 400;
-        throw error;
-    }
+    const text = requireContent(content);
+    const memory = await requireInteractableMemory(memoryId, userId);
 
-    await requireInteractableMemory(memoryId, userId);
+    await requireOwnComment(memoryId, commentId, userId);
 
-    const [commentRows] = await pool.query(
-        `
-        SELECT 
-            id,
-            user_id
-        FROM memory_comments
-        WHERE id = ?
-            AND memory_id = ?
-        `,
-        [
+    const { audience, users } = await findMentionCandidates(memory, userId);
+
+    await withNotifications(async (query, notifications) => {
+        await query(
+            `
+            UPDATE memory_comments
+            SET content = ?
+            WHERE id = ?
+            `,
+            [text, commentId]
+        );
+
+        const plan = planEditedMentions({
+            commenterId: userId,
+            mentionedIds: findMentionedUsers(text, users).map((user) => user.id),
+            toldIds: await notifications.listCommentRecipients({ commentId }),
+            canSee: (id) => audience.has(String(id))
+        });
+
+        await commentPosted(notifications, {
+            memory,
+            commenterId: userId,
             commentId,
-            memoryId
-        ]
-    );
+            plan
+        });
+    });
 
-    if (commentRows.length === 0) {
-        const error = new Error("Comment not found.");
-        error.status = 404;
-        throw error;
-    }
-
-    if(commentRows[0].user_id !== userId) {
-        const error = new Error("You can only modify your own comments.");
-        error.status = 403;
-        throw error;
-    }
-
-    await pool.query(
-        `
-        UPDATE memory_comments
-        SET content = ?
-        WHERE id = ?
-        `,
-        [
-            content.trim(),
-            commentId
-        ]
-    );
-
-    const [rows] = await pool.query(
-        `
-        SELECT
-            mc.id,
-            mc.memory_id,
-            mc.user_id,
-            mc.content,
-            mc.created_at,
-            u.name AS user_name,
-            u.username AS user_username,
-            u.avatar_url AS user_avatar_url
-        FROM memory_comments mc
-        INNER JOIN users u
-            ON mc.user_id = u.id
-        WHERE mc.id = ?
-        `,
-        [commentId]
-    );
-
-    return rows[0];
+    return presentComment(memory, await findComment(commentId));
 }
 
+/** Deletes your own comment, with its replies and their notifications. */
 export async function deleteMemoryComment({
     memoryId,
     commentId,
     userId
 }) {
     await requireInteractableMemory(memoryId, userId);
-
-    const [commentRows] = await pool.query(
-        `
-        SELECT 
-            id,
-            user_id
-        FROM memory_comments
-        WHERE id = ?
-            AND memory_id = ?
-        `,
-        [
-            commentId,
-            memoryId
-        ]
-    );
-
-    if (commentRows.length === 0) {
-        const error = new Error("Comment not found.");
-        error.status = 404;
-        throw error;
-    }
-
-    if(commentRows[0].user_id !== userId) {
-        const error = new Error("You can only modify your own comments.");
-        error.status = 403;
-        throw error;
-    }
+    await requireOwnComment(memoryId, commentId, userId);
 
     await withNotifications(async (query, notifications) => {
-        // Removed first: it refers to the comment.
+        // Removed first: they refer to the comment. Its replies' go with
+        // them through the foreign keys.
         await commentDeleted(notifications, { commentId });
 
         await query(
@@ -969,9 +1099,7 @@ export async function deleteMemoryComment({
             DELETE FROM memory_comments
             WHERE id = ?
             `,
-            [
-                commentId
-            ]
+            [commentId]
         );
     });
 }

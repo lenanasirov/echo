@@ -6,8 +6,17 @@ export const NOTIFICATION_TYPE = Object.freeze({
     FRIEND_ACCEPTED: "friend_accepted",
     MEMORY_LIKE: "memory_like",
     MEMORY_COMMENT: "memory_comment",
-    FRIENDS_POSTED: "friends_posted"
+    FRIENDS_POSTED: "friends_posted",
+    COMMENT_REPLY: "comment_reply",
+    COMMENT_MENTION: "comment_mention"
 });
+
+// Notifications about one comment, removed with it.
+export const COMMENT_NOTIFICATION_TYPES = Object.freeze([
+    NOTIFICATION_TYPE.MEMORY_COMMENT,
+    NOTIFICATION_TYPE.COMMENT_REPLY,
+    NOTIFICATION_TYPE.COMMENT_MENTION
+]);
 
 // The list returns this many notifications per page.
 export const NOTIFICATION_PAGE_SIZE = 30;
@@ -77,9 +86,32 @@ export function toExcerpt(content) {
 }
 
 /**
+ * A reply or mention starts with "@you " (Reply puts it there), which the
+ * notification already says. Drops it from the start of the text; your name
+ * later in the text, and other people's, stay. Text that is only "@you" is
+ * kept as it is.
+ */
+export function withoutLeadingMention(content, username) {
+    const text = String(content ?? "");
+
+    if (!username) {
+        return text;
+    }
+
+    const name = String(username).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const rest = text.replace(new RegExp(`^\\s*@${name}(?![A-Za-z0-9_]|\\.[A-Za-z0-9_])[\\s,:;.!-]*`, "i"), "");
+
+    return rest.trim() ? rest : text;
+}
+
+const isAboutOthersEcho = (type) =>
+    type === NOTIFICATION_TYPE.COMMENT_REPLY || type === NOTIFICATION_TYPE.COMMENT_MENTION;
+
+/**
  * A stored notification as its recipient sees it: who did what, and the
- * memory or comment it is about. Never includes email addresses; the
- * memory is always the recipient's own, so nothing locked is revealed.
+ * memory or comment it is about. Never includes email addresses. Only the
+ * recipient's own Echo is shown (photo, song); for a reply or mention on
+ * someone else's, just its ID, so nothing locked is revealed.
  */
 export function presentNotification(row) {
     return {
@@ -95,19 +127,25 @@ export function presentNotification(row) {
         },
         memory: row.memory_id == null
             ? null
-            : {
-                id: Number(row.memory_id),
-                songTitle: row.memory_song_title ?? null,
-                songArtist: row.memory_song_artist ?? null,
-                albumArtUrl: row.memory_album_art_url ?? null,
-                // The recipient's own photo, to show the Echo at a glance
-                imageUrl: row.memory_image_url ?? null
-            },
+            // A reply or mention can be on someone else's Echo, which the
+            // recipient may no longer be able to see: only its ID, to open it.
+            : isAboutOthersEcho(row.type)
+                ? { id: Number(row.memory_id), songTitle: null, songArtist: null, albumArtUrl: null, imageUrl: null }
+                : {
+                    id: Number(row.memory_id),
+                    songTitle: row.memory_song_title ?? null,
+                    songArtist: row.memory_song_artist ?? null,
+                    albumArtUrl: row.memory_album_art_url ?? null,
+                    // The recipient's own photo, to show the Echo at a glance
+                    imageUrl: row.memory_image_url ?? null
+                },
         comment: row.comment_id == null
             ? null
             : {
                 id: Number(row.comment_id),
-                excerpt: toExcerpt(row.comment_content)
+                excerpt: toExcerpt(isAboutOthersEcho(row.type)
+                    ? withoutLeadingMention(row.comment_content, row.recipient_username)
+                    : row.comment_content)
             },
         cycleId: row.cycle_id ?? null,
         // On a vibe notification, the vibe the newest person gave.

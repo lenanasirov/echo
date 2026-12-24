@@ -262,6 +262,12 @@ CREATE TABLE memory_comments (
 
     memory_id BIGINT UNSIGNED NOT NULL,
     user_id BIGINT UNSIGNED NOT NULL,
+    -- The comment a reply answers; NULL for a comment on the Echo. One
+    -- level deep: a reply to a reply is saved under the same top comment.
+    parent_id BIGINT UNSIGNED NULL,
+    -- For a reply to a reply, the reply it answers (quoted on the page);
+    -- NULL otherwise, and once that reply is deleted.
+    reply_to_id BIGINT UNSIGNED NULL,
 
     content TEXT NOT NULL,
 
@@ -277,7 +283,19 @@ CREATE TABLE memory_comments (
         REFERENCES users(id)
         ON DELETE CASCADE,
 
+    CONSTRAINT fk_memory_comments_parent
+        FOREIGN KEY (parent_id)
+        REFERENCES memory_comments(id)
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_memory_comments_reply_to
+        FOREIGN KEY (reply_to_id)
+        REFERENCES memory_comments(id)
+        ON DELETE SET NULL,
+
     INDEX idx_memory_comments_memory_id (memory_id),
+    INDEX idx_memory_comments_parent_id (parent_id),
+    INDEX idx_memory_comments_reply_to_id (reply_to_id),
     INDEX idx_memory_comments_user_id (user_id),
     INDEX idx_memory_comments_created_at (created_at)
 );
@@ -312,7 +330,9 @@ CREATE TABLE notifications (
         'friend_accepted',
         'memory_like',
         'memory_comment',
-        'friends_posted'
+        'friends_posted',
+        'comment_reply',
+        'comment_mention'
     ) NOT NULL,
 
     memory_id BIGINT UNSIGNED NULL,

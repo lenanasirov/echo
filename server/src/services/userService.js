@@ -38,7 +38,15 @@ export async function getUser(userId) {
  * returns the user. Invalid details are a 400 and nothing is saved.
  */
 export async function updateUser(userId, userData) {
-    const { updates, values } = toUserUpdates(userData);
+    // An older username that breaks the rule may be sent back unchanged.
+    let currentUsername = null;
+
+    if (userData && Object.prototype.hasOwnProperty.call(userData, "username")) {
+        const [rows] = await pool.query("SELECT username FROM users WHERE id = ?", [userId]);
+        currentUsername = rows[0]?.username ?? null;
+    }
+
+    const { updates, values } = toUserUpdates(userData, { currentUsername });
 
     if (updates.length > 0) {
         await pool.query(

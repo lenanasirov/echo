@@ -6,7 +6,7 @@ import {
     generateToken
 } from "../services/authService.js";
 import echoCycleService from "../services/echoCycles.js";
-import { withProfileDetails } from "../services/profileRules.js";
+import { USERNAME_RULE, isValidUsername, withProfileDetails } from "../services/profileRules.js";
 import { withEffectiveStreak } from "../services/streakRules.js";
 
 // Users are returned with the streak they currently have: 0 once they
@@ -43,9 +43,19 @@ export async function register(req, res, next) {
             });
         }
 
+        const cleanUsername = typeof username === "string" ? username.trim() : "";
+
+        if (!isValidUsername(cleanUsername)) {
+            return res.status(400).json({
+                success: false,
+                message: USERNAME_RULE,
+                code: "invalid_username"
+            });
+        }
+
         const user = await registerUser({
             name,
-            username,
+            username: cleanUsername,
             email,
             password
         });

@@ -120,6 +120,18 @@ function describeAction(notification) {
                     : memoryHref(memory)
             };
 
+        // On someone else's Echo, so only the comment is shown, never
+        // the Echo itself (the server sends just its ID).
+        case "comment_reply":
+        case "comment_mention":
+            return {
+                action: notification.type === "comment_reply" ? "replied to your comment" : "mentioned you in a comment",
+                detail: notification.comment?.excerpt ? `“${notification.comment.excerpt}”` : null,
+                href: memory?.id && notification.comment?.id
+                    ? `${memoryHref(memory)}#${getCommentAnchor(notification.comment.id)}`
+                    : memoryHref(memory)
+            };
+
         case "friends_posted":
             return {
                 action: notification.othersCount > 0 ? "posted Echoes" : "posted an Echo",
@@ -179,6 +191,8 @@ const BADGES = {
     friend_request: "👋",
     friend_accepted: "🤝",
     memory_comment: "💬",
+    comment_reply: "↩️",
+    comment_mention: "@",
     friends_posted: "📷"
 };
 

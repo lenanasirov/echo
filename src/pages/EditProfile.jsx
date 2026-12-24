@@ -8,7 +8,13 @@ import GenrePicker from "../components/profile/GenrePicker";
 import ProfilePhotoField from "../components/profile/ProfilePhotoField";
 import VibeSelfiesField from "../components/profile/VibeSelfiesField";
 import { useAuth } from "../hooks/useAuth";
-import { getProfileChanges, isBioTooLong } from "../utils/profile";
+import {
+    USERNAME_MAX_LENGTH,
+    USERNAME_RULE,
+    getProfileChanges,
+    isBioTooLong,
+    isValidUsername
+} from "../utils/profile";
 
 const inputClass = `
     mt-2
@@ -52,7 +58,8 @@ function EditProfile() {
         return null;
     }
 
-    const canSave = name.trim() && username.trim() && !isBioTooLong(bio) && !isSaving;
+    const isUsernameValid = isValidUsername(username, user?.username ?? null);
+    const canSave = name.trim() && isUsernameValid && !isBioTooLong(bio) && !isSaving;
 
     const handleSubmit = async (event) => {
         event.preventDefault();
@@ -149,12 +156,20 @@ function EditProfile() {
                             value={username}
                             onChange={(event) => setUsername(event.target.value)}
                             required
-                            maxLength={50}
+                            maxLength={Math.max(USERNAME_MAX_LENGTH, user?.username?.length ?? 0)}
                             autoCapitalize="none"
                             autoCorrect="off"
                             spellCheck="false"
+                            aria-invalid={!isUsernameValid}
+                            aria-describedby="username-rule"
                             className={inputClass}
                         />
+                        <p
+                            id="username-rule"
+                            className={`mt-2 text-xs ${isUsernameValid ? "text-zinc-500" : "text-red-400"}`}
+                        >
+                            {USERNAME_RULE}
+                        </p>
                     </div>
 
                     {/* Email */}

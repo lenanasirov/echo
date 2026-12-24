@@ -2,6 +2,8 @@
 // same contract, plus a fake transaction that applies notification writes
 // only when the work succeeds, like a real commit.
 
+const COMMENT_TYPES = ["memory_comment", "comment_reply", "comment_mention"];
+
 const USERS = new Map([
     [101, { id: 101, name: "Alice Adams", username: "alice", avatar: "🎧", email: "alice@example.com" }],
     [202, { id: 202, name: "Bob Brown", username: "bob", avatar: null, email: "bob@example.com" }],
@@ -90,7 +92,13 @@ export function createFakeNotificationRepository({
         },
 
         async removeComment({ commentId }) {
-            remove((row) => row.type === "memory_comment" && row.comment_id === commentId);
+            remove((row) => COMMENT_TYPES.includes(row.type) && row.comment_id === commentId);
+        },
+
+        async listCommentRecipients({ commentId }) {
+            return [...new Set(rows
+                .filter((row) => COMMENT_TYPES.includes(row.type) && row.comment_id === commentId)
+                .map((row) => String(row.user_id)))];
         },
 
         async replaceFriendsPosted({ actorId, cycleId }) {
@@ -136,6 +144,7 @@ export function createFakeNotificationRepository({
                         memory_album_art_url: memory?.song_album_art_url ?? null,
                         memory_image_url: memory?.image_url ?? null,
                         comment_content: comment?.content ?? null,
+                        recipient_username: users.get(row.user_id)?.username ?? null,
                         others_count: othersCount(row),
                         second_actor_id: second?.id ?? null,
                         second_actor_name: second?.name ?? null,

@@ -107,6 +107,7 @@ const NO_NOTIFICATIONS = Object.freeze({
     add: async () => {},
     removeLike: async () => {},
     removeComment: async () => {},
+    listCommentRecipients: async () => [],
     removeBetween: async () => {}
 });
 

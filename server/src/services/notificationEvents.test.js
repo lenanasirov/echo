@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import {
     commentDeleted,
+    commentPosted,
     friendRemoved,
     friendRequestAccepted,
     friendRequestDeleted,
@@ -196,5 +197,42 @@ describe("friends' posts", () => {
         assert.equal(await memoryPosted(repository, { posterId: null, cycleId: "cycle-1" }), 0);
         assert.equal(await memoryPosted(repository, { posterId: BOB, cycleId: null }), 0);
         assert.deepEqual(rows, []);
+    });
+});
+
+describe("replies and mentions", () => {
+    it("tells each person in the plan, never the commenter", async () => {
+        const { repository, rows } = createFakeNotificationRepository();
+
+        await commentPosted(repository, {
+            memory: MEMORY,
+            commenterId: BOB,
+            commentId: 9,
+            plan: [
+                { userId: CAROL, type: "comment_reply" },
+                { userId: BOB, type: "comment_mention" },
+                { userId: ALICE, type: "memory_comment" }
+            ]
+        });
+
+        assert.deepEqual(summary(rows), [
+            { user_id: CAROL, actor_id: BOB, type: "comment_reply", memory_id: 5, comment_id: 9 },
+            { user_id: ALICE, actor_id: BOB, type: "memory_comment", memory_id: 5, comment_id: 9 }
+        ]);
+        assert.deepEqual(await repository.listCommentRecipients({ commentId: 9 }), [String(CAROL), String(ALICE)]);
+    });
+
+    it("removes every notification about a deleted comment", async () => {
+        const { repository, rows } = createFakeNotificationRepository();
+
+        await commentPosted(repository, {
+            memory: MEMORY,
+            commenterId: BOB,
+            commentId: 9,
+            plan: [{ userId: CAROL, type: "comment_mention" }, { userId: ALICE, type: "memory_comment" }]
+        });
+        await commentDeleted(repository, { commentId: 9 });
+
+        assert.equal(rows.length, 0);
     });
 });

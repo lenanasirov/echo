@@ -51,6 +51,21 @@ describe("describeNotification", () => {
         assert.equal(noUsername.profileHref, null);
     });
 
+    it("says who replied or mentioned you, quotes the comment and opens it", () => {
+        const echo = { id: 7, songTitle: null, songArtist: null, albumArtUrl: null, imageUrl: null };
+        const reply = describeNotification({ type: "comment_reply", actor, memory: echo, comment: { id: 12, excerpt: "same!" } });
+        const mention = describeNotification({ type: "comment_mention", actor, memory: echo, comment: { id: 13, excerpt: "@lena look" } });
+
+        assert.equal(reply.text, "Dana replied to your comment");
+        assert.equal(reply.detail, "“same!”");
+        assert.equal(reply.href, "/memory/7#comment-12");
+        assert.equal(mention.text, "Dana mentioned you in a comment");
+        assert.equal(mention.href, "/memory/7#comment-13");
+        assert.equal(getNotificationBadge({ type: "comment_reply" }), "↩️");
+        assert.equal(getNotificationBadge({ type: "comment_mention" }), "@");
+        assert.equal(getSongDetail({ type: "comment_reply", memory: { ...echo, songTitle: "x" } }), null);
+    });
+
     it("names the vibe, shows the song and opens the memory", () => {
         const result = describeNotification({ type: "memory_like", actor, memory, vibe: "dying" });
         assert.equal(result.text, "Dana vibed 😂 on your Echo");

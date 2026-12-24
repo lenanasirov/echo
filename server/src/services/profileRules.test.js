@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
     BIO_MAX_LENGTH,
     GENRES,
+    isValidUsername,
     normalizeBio,
     normalizeFavoriteGenres,
     normalizeProfileSong,
@@ -222,5 +223,26 @@ describe("withProfileDetails and location sharing", () => {
         assert.equal("share_location" in withProfileDetails({ id: 1 }), false);
         assert.equal(withProfileDetails({ id: 1, share_neighbourhood: 1 }).share_neighbourhood, true);
         assert.equal("share_neighbourhood" in withProfileDetails({ id: 1 }), false);
+    });
+});
+
+describe("the username rule", () => {
+    it("accepts letters, numbers, dots and underscores", () => {
+        for (const name of ["lena", "Lena_2", "a.b", "x", "a".repeat(30)]) {
+            assert.equal(isValidUsername(name), true, name);
+            assert.deepEqual(toUserUpdates({ username: name }).values, [name]);
+        }
+    });
+
+    it("rejects spaces, @ and other characters, and long names", () => {
+        for (const name of ["Queen Lena", "@lena", "lena!", "לנה", "a".repeat(31)]) {
+            assert.equal(isValidUsername(name), false, name);
+            assert.throws(() => toUserUpdates({ username: name }), { status: 400, code: "invalid_username" }, name);
+        }
+    });
+
+    it("lets an older username through unchanged", () => {
+        assert.deepEqual(toUserUpdates({ username: "Queen Lena" }, { currentUsername: "Queen Lena" }).values, ["Queen Lena"]);
+        assert.throws(() => toUserUpdates({ username: "Queen Lena2" }, { currentUsername: "Queen Lena" }), { code: "invalid_username" });
     });
 });

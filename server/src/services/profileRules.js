@@ -200,6 +200,16 @@ const SIMPLE_FIELDS = Object.freeze({
     email: "email"
 });
 
+// A username: letters, numbers, "." and "_", up to 30 characters, so an
+// @mention can tell where it ends. Kept to what the server enforces.
+export const USERNAME_MAX_LENGTH = 30;
+export const USERNAME_RULE = "Usernames can use letters, numbers, . and _ (up to 30 characters).";
+const USERNAME_PATTERN = /^[A-Za-z0-9_.]{1,30}$/;
+
+export function isValidUsername(value) {
+    return typeof value === "string" && USERNAME_PATTERN.test(value);
+}
+
 // Name and username are required: trimmed, and never empty.
 const REQUIRED_TEXT_FIELDS = Object.freeze({
     name: "Your name can't be empty.",
@@ -212,9 +222,11 @@ function has(object, field) {
 
 /**
  * The column updates for a profile change: only the fields the request
- * includes, validated. Anything else a client sends is ignored.
+ * includes, validated. Anything else a client sends is ignored. A
+ * username must follow USERNAME_RULE unless it is `currentUsername`
+ * unchanged, so an older name keeps working until it is changed.
  */
-export function toUserUpdates(body = {}) {
+export function toUserUpdates(body = {}, { currentUsername = null } = {}) {
     const columns = {};
 
     for (const [field, message] of Object.entries(REQUIRED_TEXT_FIELDS)) {
@@ -223,6 +235,10 @@ export function toUserUpdates(body = {}) {
 
             if (!text) {
                 throw createStatusError(message, 400, `invalid_${field}`);
+            }
+
+            if (field === "username" && text !== currentUsername && !isValidUsername(text)) {
+                throw createStatusError(USERNAME_RULE, 400, "invalid_username");
             }
 
             columns[field] = text;

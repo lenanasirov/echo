@@ -190,11 +190,12 @@ export const fetchMemoryComments = createAsyncThunk(
 
 export const createMemoryComment = createAsyncThunk(
     "memories/createMemoryComment",
-    async ({ memoryId, content }, { rejectWithValue }) => {
+    async ({ memoryId, content, parentId = null }, { rejectWithValue }) => {
         try {
             const response = await createMemoryCommentRequest(
                 memoryId,
-                content
+                content,
+                parentId
             );
 
             return {
@@ -573,11 +574,14 @@ const memoriesSlice = createSlice({
                     return;
                 }
 
+                // Its replies go with it, as on the server.
+                const before = memory.comments.length;
+
                 memory.comments = memory.comments.filter(
-                    (comment) => comment.id !== commentId
+                    (comment) => comment.id !== commentId && comment.parentId !== commentId
                 );
 
-                memory.commentCount -= 1;
+                memory.commentCount = Math.max(0, memory.commentCount - (before - memory.comments.length));
 
                 if (memory.latestComment?.id === commentId) {
                     memory.latestComment = memory.comments.at(-1) ?? null;

@@ -1,11 +1,18 @@
 import api from "./api";
 import { mapVibeSummaryFromApi, mapViberFromApi } from "../utils/vibes";
 
-/** A comment from the API, with its author. */
-function mapCommentFromApi(comment) {
+/**
+ * A comment from the API, with its author. `parentId` is the top comment
+ * a reply answers (null otherwise), `replyToId` the reply it answers when
+ * it answers a reply (to quote it), and `mentions` the users its text
+ * @mentions: [{ id, username }].
+ */
+export function mapCommentFromApi(comment) {
     return {
         id: comment.id,
         memoryId: comment.memory_id,
+        parentId: comment.parent_id ?? null,
+        replyToId: comment.reply_to_id ?? null,
         user: {
             id: comment.user_id,
             name: comment.user_name,
@@ -13,7 +20,8 @@ function mapCommentFromApi(comment) {
             avatarUrl: comment.user_avatar_url ?? null
         },
         content: comment.content,
-        createdAt: comment.created_at
+        createdAt: comment.created_at,
+        mentions: Array.isArray(comment.mentions) ? comment.mentions : []
     };
 }
 
@@ -135,43 +143,22 @@ export async function getMemoryComments(memoryId) {
 
     return {
         ...response,
-        data: response.data.data.map((comment) => ({
-            id: comment.id,
-            memoryId: comment.memory_id,
-            user: {
-                id: comment.user_id,
-                name: comment.user_name,
-                username: comment.user_username,
-                avatarUrl: comment.user_avatar_url ?? null
-            },
-            content: comment.content,
-            createdAt: comment.created_at
-        }))
+        data: response.data.data.map(mapCommentFromApi)
     };
 }
 
-export async function createMemoryComment(memoryId, content) {
+/** Adds a comment, or with `parentId` a reply to that comment. */
+export async function createMemoryComment(memoryId, content, parentId = null) {
     const response = await api.post(
-        `/memories/${memoryId}/comments`, 
-        { content }
+        `/memories/${memoryId}/comments`,
+        parentId ? { content, parentId } : { content }
     );
 
     const comment = response.data.data;
 
     return {
         ...response,
-        data: {
-            id: comment.id,
-            memoryId: comment.memory_id,
-            user: {
-                id: comment.user_id,
-                name: comment.user_name,
-                username: comment.user_username,
-                avatarUrl: comment.user_avatar_url ?? null
-            },
-            content: comment.content,
-            createdAt: comment.created_at
-        }
+        data: mapCommentFromApi(comment)
     };
 }
 
@@ -189,19 +176,18 @@ export async function updateMemoryComment(
 
     return {
         ...response,
-        data: {
-            id: comment.id,
-            memoryId: comment.memory_id,
-            user: {
-                id: comment.user_id,
-                name: comment.user_name,
-                username: comment.user_username,
-                avatarUrl: comment.user_avatar_url ?? null
-            },
-            content: comment.content,
-            createdAt: comment.created_at
-        }
+        data: mapCommentFromApi(comment)
     };
+}
+
+/**
+ * The people you may @mention in an Echo's comments: those who can see
+ * it and whom you know of. [{ id, name, username, avatarUrl }].
+ */
+export async function getMentionCandidates(memoryId) {
+    const response = await api.get(`/memories/${memoryId}/mention-candidates`);
+
+    return response.data.data;
 }
 
 export async function deleteMemoryComment(

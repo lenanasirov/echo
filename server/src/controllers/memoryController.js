@@ -9,6 +9,7 @@ import {
     removeMemoryVibe,
     getMemoryVibers,
     getMemoryComments,
+    getMentionCandidates as getMemoryMentionCandidates,
     createMemoryComment,
     updateMemoryComment,
     deleteMemoryComment
@@ -228,12 +229,33 @@ export async function getComments(req, res, next) {
     }
 }
 
+/** The people the viewer may @mention in the memory's comments. */
+export async function getMentionCandidates(req, res, next) {
+    try {
+        const users = await getMemoryMentionCandidates(req.params.memoryId, req.user.id);
+
+        res.status(200).json({
+            success: true,
+            data: users.map((user) => ({
+                id: user.id,
+                name: user.name,
+                username: user.username,
+                avatarUrl: user.avatar_url ?? null
+            }))
+        });
+    } catch (error) {
+        next(error);
+    }
+}
+
 export async function postComment(req, res, next) {
     try {
+        // With parentId, a reply to that comment.
         const comment = await createMemoryComment({
             memoryId: req.params.memoryId,
             userId: req.user.id,
-            content: req.body.content
+            content: req.body.content,
+            parentId: req.body.parentId
         });
 
         res.status(201).json({
