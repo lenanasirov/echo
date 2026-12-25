@@ -357,7 +357,7 @@ function CreateMemory() {
 
                         {/* The Echo as it will look in the Feed: your name and
                             the place on top, the caption handwritten as you
-                            type, and the song on the paper. On a computer it is
+                            type, and the song under the print. On a computer it is
                             shown at phone size beside the caption, scaled
                             down if the window is too short for it. */}
                         <ScaleToFit
@@ -366,21 +366,19 @@ function CreateMemory() {
                         >
                             <EchoPhoto
                                 image={photos.image}
+                                date={new Date()}
                                 selfie={photos.selfie}
                                 caption={caption}
                                 alt="Your photo"
                                 header={
                                     <div className="flex min-w-0 flex-1 items-center gap-2">
-                                        <UserAvatar user={user} size="xs" />
+                                        <UserAvatar user={user} size="xs" className="size-[min(9cqw,2.5rem)]!" />
                                         <span className="min-w-0 max-w-[55%] shrink-0 truncate text-sm font-semibold text-[#26263A]">{user?.name}</span>
                                         <PrintDetails place={place} time="now" />
                                     </div>
                                 }
-                            >
-                                <div className="echo-paper pb-3">
-                                    <MoodSongStrip memory={draft} onPaper />
-                                </div>
-                            </EchoPhoto>
+                                below={<MoodSongStrip memory={draft} className="mt-3" />}
+                            />
                         </ScaleToFit>
                     </div>
                 )}

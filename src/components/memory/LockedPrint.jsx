@@ -1,7 +1,6 @@
 import { FiLock } from "react-icons/fi";
 
 import UserAvatar from "../friends/UserAvatar";
-import MoodSongStrip from "./MoodSongStrip";
 import PrintDetails from "./PrintDetails";
 import { getMoodColor } from "../../utils/moods";
 
@@ -12,26 +11,27 @@ const FALLBACK_COLOR = "#A855F7";
 /**
  * A friend's Echo before the viewer has posted, as a print that hasn't
  * developed yet: the friend's name and time on the top edge, a dark
- * photo glowing in their mood's colour with the lock, and their mood on
- * the paper. The backend sends no photo, caption or song until then.
+ * photo glowing in their mood's colour with the lock, and "still
+ * developing…" on the bottom edge. `below` (their mood) shows under the
+ * print, at its width. The backend sends no photo, caption or song until then.
  */
-function LockedPrint({ memory, name, place, time, onCreate }) {
+function LockedPrint({ memory, name, place, time, onCreate, below = null }) {
     const color = getMoodColor(memory.mood) ?? FALLBACK_COLOR;
 
     return (
-        <div
-            className="@container mx-auto w-full rounded-[4px] bg-linear-to-b from-[#FFFFFD] to-[#F1EFEA] shadow-[0_10px_26px_rgba(0,0,0,0.45)]"
-            style={{ maxWidth: MAX_WIDTH }}
-        >
-            <header className="flex min-w-0 items-center gap-2 px-[3.5cqw] py-[min(2cqw,0.5rem)]">
-                <UserAvatar user={memory.user} size="xs" />
+        // Framed like EchoPhoto (an Instax Mini): the container is as wide
+        // as the print, so the frame's cqw sizes follow its width.
+        <div className="@container mx-auto w-full" style={{ maxWidth: MAX_WIDTH }}>
+        <div className="instax-paper rounded-(--instax-radius) shadow-[0_10px_26px_rgba(0,0,0,0.45)]">
+            <header className="flex h-(--instax-top) min-w-0 items-center gap-2 px-(--instax-side)">
+                <UserAvatar user={memory.user} size="xs" className="size-[min(9cqw,2.5rem)]!" />
                 <h3 className="min-w-0 max-w-[55%] shrink-0 truncate text-sm font-semibold text-[#26263A]">{name}</h3>
                 <PrintDetails place={place} time={time} />
             </header>
 
-            <div className="px-[3.5cqw]">
+            <div className="px-(--instax-side)">
                 <div
-                    className="relative flex aspect-4/5 items-center justify-center overflow-hidden rounded-[2px] bg-[#14141B] px-6 text-center"
+                    className="instax-window relative flex aspect-[46/62] items-center justify-center overflow-hidden rounded-[2px] bg-[#14141B] px-6 text-center"
                     style={{
                         backgroundImage: `radial-gradient(70% 55% at 50% 42%, ${color}59, transparent 75%), radial-gradient(60% 45% at 20% 90%, ${color}26, transparent 70%)`
                     }}
@@ -60,13 +60,14 @@ function LockedPrint({ memory, name, place, time, onCreate }) {
                 </div>
             </div>
 
-            <p className="px-[4cqw] pt-[min(2.5cqw,0.75rem)] text-center font-hand text-[min(6cqw,1.5rem)] font-semibold text-zinc-400" aria-hidden="true">
-                still developing…
-            </p>
-
-            <div className="echo-paper px-[3.5cqw] pb-3 pt-1">
-                <MoodSongStrip memory={memory} onPaper />
+            <div className="flex h-(--instax-bottom) items-center justify-center px-[4cqw]">
+                <p className="text-center font-hand text-[min(6cqw,1.5rem)] font-semibold text-zinc-400" aria-hidden="true">
+                    still developing…
+                </p>
             </div>
+        </div>
+
+        {below}
         </div>
     );
 }

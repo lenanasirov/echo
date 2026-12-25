@@ -67,14 +67,14 @@ function QuickComment({ memory }) {
                     disabled={isPosting}
                     placeholder="Add a comment…"
                     autoComplete="off"
-                    className="min-w-0 flex-1 bg-transparent py-1.5 text-base sm:text-sm text-white outline-none paper:text-[#26263A] placeholder:text-zinc-500 disabled:opacity-60"
+                    className="min-w-0 flex-1 bg-transparent py-1.5 text-base sm:text-sm text-white outline-none placeholder:text-zinc-500 disabled:opacity-60"
                 />
 
                 {content && (
                     <button
                         type="submit"
                         disabled={isPosting}
-                        className="shrink-0 rounded-full px-2 py-1 text-sm font-semibold text-purple-300 transition hover:text-purple-200 paper:text-purple-700 paper:hover:text-purple-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 disabled:opacity-50"
+                        className="shrink-0 rounded-full px-2 py-1 text-sm font-semibold text-purple-300 transition hover:text-purple-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 disabled:opacity-50"
                     >
                         {isPosting ? "Posting…" : "Post"}
                     </button>

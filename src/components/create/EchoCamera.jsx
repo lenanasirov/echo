@@ -324,7 +324,7 @@ function EchoCamera({ step, totalSteps, onPhotos, onClose }) {
                 // The photos as the Echo will show them, to use or retake,
                 // on a print with a Polaroid's deep bottom edge.
                 <div className="mx-auto flex w-[min(100%-2rem,calc((100dvh-12rem)*0.66))] flex-col sm:w-[min(24rem,calc((100dvh-14rem)*0.6))] short:w-[min(24rem,calc((100dvh-14.5rem)*0.6))] md:w-[min(26rem,calc((100dvh-14.5rem)*0.6))] short:md:w-[min(26rem,calc((100dvh-14.5rem)*0.6))]">
-                    <EchoPhoto image={taken.image} selfie={taken.selfie} alt="Your photo" deepEdge />
+                    <EchoPhoto image={taken.image} selfie={taken.selfie} alt="Your photo" />
                     {taken.selfie && (
                         <p className="mt-3 text-center text-sm text-zinc-400">Tap the small photo to swap them</p>
                     )}

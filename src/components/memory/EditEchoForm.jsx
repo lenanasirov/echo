@@ -130,7 +130,7 @@ function EditEchoForm({ memory, imageUrl, onSave, onCancel, onDelete, error = ""
                 {/* The photo, as posted: on a computer it stays beside the fields */}
                 {imageUrl && (
                     <div className="mx-auto mt-2 w-48 sm:w-56 md:sticky md:top-20 md:mt-0 md:w-72">
-                        <EchoPhoto image={imageUrl} selfie={memory.selfie} caption={caption} alt={memory.caption || "Your Echo's photo"} />
+                        <EchoPhoto image={imageUrl} date={memory.createdAt} selfie={memory.selfie} caption={caption} alt={memory.caption || "Your Echo's photo"} />
                         <p className="mt-2 flex items-center justify-center gap-1.5 text-xs text-zinc-500">
                             <FiLock size={12} aria-hidden="true" />
                             The photos stay as they were

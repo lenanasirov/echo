@@ -10,7 +10,7 @@ const HIDDEN_ON = [/^\/create\/?$/, /^\/recap\//, /^\/welcome\/?$/, /^\/memory\/
 function BlankPrint({ isReminder }) {
     return (
         <span aria-hidden="true" className="relative mt-0.5 shrink-0">
-            <span className="flex h-[4.25rem] w-[3.25rem] -rotate-6 flex-col rounded-[3px] bg-linear-to-b from-[#FFFFFD] to-[#F1EFEA] p-1.5 pb-3.5 shadow-lg shadow-black/50">
+            <span className="flex h-[4.25rem] w-[3.25rem] -rotate-6 flex-col rounded-[3px] instax-paper instax-paper-sm p-1.5 pb-3.5 shadow-lg shadow-black/50">
                 <span className="flex flex-1 items-center justify-center rounded-[2px] border border-dashed border-zinc-400 bg-zinc-200 text-zinc-500">
                     <FiCamera size={17} />
                 </span>

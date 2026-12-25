@@ -6,12 +6,13 @@ import { describeEcho, formatEchoDay, getEchoTilt, groupEchoesByMonth } from "..
 import { getPrintCaption } from "../../utils/printCaption";
 import { splitMood } from "../../utils/recap";
 import EmptyState from "../common/EmptyState";
+import InstaxImage from "../common/InstaxImage";
 import Button from "../common/Button";
 import VibeCount from "./VibeCount";
 
 /**
  * One Echo as a Polaroid in the album: its photo (or, without one, its
- * album art) in the 3:4 shape it was taken in, the caption handwritten on
+ * album art) in the Instax Mini's 46 × 62 window, the caption handwritten on
  * the deep bottom edge (or the day, when the caption is long or missing),
  * the song under it and the mood as a sticker on the corner. Each leans a
  * little (half as much on phones), always the same way; on hover it
@@ -34,11 +35,11 @@ function EchoTile({ memory }) {
         >
             <div
                 style={{ "--tilt": `${tilt}deg` }}
-                className="relative rotate-(--tilt) max-sm:rotate-[calc(var(--tilt)*0.5)] rounded-[3px] bg-linear-to-b from-[#FFFFFD] to-[#F1EFEA] px-[5cqw] pt-[5cqw] shadow-[0_8px_20px_rgba(0,0,0,0.45)] motion-safe:transition motion-safe:duration-300 motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:rotate-0 motion-safe:group-hover:shadow-[0_16px_32px_rgba(0,0,0,0.55)]"
+                className="relative rotate-(--tilt) max-sm:rotate-[calc(var(--tilt)*0.5)] instax-paper rounded-(--instax-radius) px-(--instax-side) pt-(--instax-top) shadow-[0_8px_20px_rgba(0,0,0,0.45)] motion-safe:transition motion-safe:duration-300 motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:rotate-0 motion-safe:group-hover:shadow-[0_16px_32px_rgba(0,0,0,0.55)]"
             >
-                <div className="relative aspect-[3/4] overflow-hidden rounded-[2px] bg-zinc-900">
+                <div className="instax-window relative aspect-[46/62] overflow-hidden rounded-[2px] bg-zinc-900">
                     {imageUrl ? (
-                        <img src={imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                        <InstaxImage src={imageUrl} size="thumb" alt="" loading="lazy" className="h-full w-full object-cover" />
                     ) : memory.song?.albumArtUrl ? (
                         // No photo: the album art, whole and sharp (Spotify
                         // asks that its covers aren't blurred or cropped).
@@ -64,7 +65,7 @@ function EchoTile({ memory }) {
                 </div>
 
                 {/* The deep bottom edge: the caption or the day, then the song */}
-                <div className="flex h-[30cqw] flex-col items-center justify-center gap-[1cqw] px-[2cqw] text-center">
+                <div className="flex h-(--instax-bottom) flex-col items-center justify-center gap-[1cqw] px-[2cqw] text-center">
                     {written && (
                         <p dir="auto" className="line-clamp-2 max-w-full wrap-anywhere font-hand text-[min(8cqw,1.6rem)] font-semibold leading-[1.15] text-[#26263A]">
                             {written}

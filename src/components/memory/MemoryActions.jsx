@@ -28,7 +28,7 @@ function MemoryActions({ memory, isOwnEcho, onComment, onFeed = false, className
             type="button"
             onClick={openComments}
             aria-label={`Comment. ${commentCount} ${commentCount === 1 ? "comment" : "comments"}`}
-            className="group flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-zinc-300 transition hover:bg-white/5 hover:text-white paper:text-zinc-600 paper:hover:bg-black/5 paper:hover:text-[#26263A] focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50"
+            className="group flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2 text-sm font-medium text-zinc-300 transition hover:bg-white/5 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50"
         >
             <FiMessageCircle aria-hidden="true" className="text-[1.4rem] transition group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
             <span aria-hidden="true">{commentCount}</span>
@@ -51,12 +51,12 @@ function MemoryActions({ memory, isOwnEcho, onComment, onFeed = false, className
                     onClick={openComments}
                     className="group mt-2 block w-full text-left text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50"
                 >
-                    <span className="line-clamp-2 text-zinc-300 paper:text-zinc-600">
-                        <span className="font-semibold text-white paper:text-[#26263A]">{latest.user?.name}</span>{" "}
+                    <span className="line-clamp-2 text-zinc-300">
+                        <span className="font-semibold text-white">{latest.user?.name}</span>{" "}
                         {latest.content}
                     </span>
                     {commentCount > 1 && (
-                        <span className="mt-1 block text-zinc-500 group-hover:text-zinc-300 paper:group-hover:text-zinc-700">
+                        <span className="mt-1 block text-zinc-500 group-hover:text-zinc-300">
                             View all {commentCount} comments
                         </span>
                     )}
