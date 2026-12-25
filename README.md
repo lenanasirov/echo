@@ -89,7 +89,7 @@ The design direction:
 ## Browser Storage
 
 * **localStorage** — Frontend-only Echo cycle notification and reminder state, whether each year's Sound Journey banner was seen or hidden, plus non-secret cross-tab change signals.
-* **sessionStorage** — The page to return to after Spotify authorization and a song waiting to play.
+* **sessionStorage** — The page to return to after Spotify authorization, a song waiting to play, and whether the opening animation has played in this tab.
 
 ## External Services
 
@@ -247,7 +247,7 @@ Vite lists a **Network** address such as `http://192.168.1.23:5173`; open it in 
 * **How it reaches the API.** The phone can't reach `127.0.0.1` on your computer, so a page opened from another address sends its API requests to `/api` on that address, and the Vite dev server passes them on to the API (`src/utils/apiBaseUrl.js` and `server.proxy` in `vite.config.js`). Sign-in works there as usual. A deployed API address is always used as it is.
 * **Songs on the phone.** Spotify's in-browser player only runs in desktop browsers on secure pages, so on a phone (or any page that isn't secure) Play starts the song on your **Spotify app** instead, through Spotify Connect: open the Spotify app first if Echo asks you to. Pause, resume and the progress bar control the app too, and leaving the page pauses the song Echo started. This needs Spotify Premium and the `user-read-playback-state` and `user-modify-playback-state` scopes (in `SPOTIFY_USER_SCOPES`). See [Playing on the Spotify app](#playing-on-the-spotify-app).
 * **What doesn't work over plain `http`.** Browsers only allow the camera on secure pages (`https`, or the computer itself). Over the Wi-Fi address the camera can't be used: snapped reactions and taking a vibe selfie say why, while choosing a vibe selfie from your photos still works. Connecting Spotify can't happen there either, since Spotify only sends you back to `https` or `127.0.0.1` addresses: Echo says so. For both, use `https` (below), or connect Spotify on the computer.
-* **On the home screen.** Echo has a web app manifest (`public/manifest.webmanifest`) and the Echo icon for the browser tab (`favicon-32.png`, `favicon.png`) and phones (`apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, and `icon-maskable-512.png` for Android's shaped icons). **Add to Home Screen** (Safari's Share menu on iPhone, Chrome's menu on Android) gives Echo its own icon and opens it full-screen. Once Echo is served over `https`, Android can also install it as an app.
+* **On the home screen.** Echo has a web app manifest (`public/manifest.webmanifest`) and the Echo icon for the browser tab (`favicon-32.png`, `favicon.png`) and phones (`apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, and `icon-maskable-512.png` for Android's shaped icons), made from two pictures in `src/assets/logo/`: the browser tab shows the glossy "E" alone (`echo-icon-e.png`), as the whole word is too small to read at tab size, and the phone icons show the whole glossy "Echo" (`echo-icon-word.png`), both on a dark rounded square. The tab and install icons keep its rounded corners (transparent outside them); the iPhone icon is a full square, as iOS rounds it itself. A phone that added Echo before keeps the old icon until it's removed from the Home Screen and added again. **Add to Home Screen** (Safari's Share menu on iPhone, Chrome's menu on Android) gives Echo its own icon and opens it full-screen. Once Echo is served over `https`, Android can also install it as an app.
 
 ### Over `https` with Tailscale (camera on the phone)
 
@@ -355,6 +355,13 @@ Authentication is handled by the backend using JWTs stored in an HttpOnly cookie
                          │      UI      │
                          └──────────────┘
 ```
+
+## Opening Animation
+
+When Echo opens in a tab, "Echo" is written by hand as one continuous line in about 1.1 seconds, a small glowing pen tip leading it: from the swash on the left, up the E and round its loops, through the c, up and round the h, into the o and out along the swash on the right. Each letter appears only as the pen passes. The logo then springs (a slight overshoot) while two soft copies ripple out behind it like an echo, and the screen fades away, about 2.4 seconds in all. It plays once per tab, not on moving between pages or reloading. A click, Escape, Enter or Space skips it. With reduced motion, the logo shows at once and fades within a second. If the logo hasn't loaded after 2.5 seconds, the animation is skipped.
+
+* **How it works.** The logo is a raster image, so it can't be drawn letter by letter itself. Instead, a pen line runs along the centre of its letters (`ECHO_PEN` in `src/utils/splash.js`), and when the splash starts, every pixel of the logo is given the moment the pen reaches it: the time of the nearest point of the line, measured through the letters themselves, so the ink follows each letter's real shape and never jumps across a gap (`revealTimes`). Each frame, the pixels the pen has reached are drawn from the real logo onto a canvas, with a soft edge where the ink is still flowing, so it keeps its gloss and colours and no part of a letter can be missed. The pen is **lifted** moving on to the c and the o (`ECHO_LIFTS`), so those letters start from the right place. The component is `src/components/splash/EchoSplash.jsx` (props: `onDone`, `durationMs`, `showMaskGuide`, `backdrop`).
+* **In development,** a small "Replay splash" button (bottom left) plays it again, and `?splash=guide` opens it with the pen's line and the lifts (dashed) drawn over a faint logo, to line them up with the letters.
 
 ## Navigation
 
