@@ -96,13 +96,13 @@ body {
 }
 
 /* The Instax frame (stage 3 of the Instax look): every print of a photo
-   has the proportions of a real Instax Mini, as fractions of the print's
-   width (cqw, so the print must sit in a container as wide as itself).
+   has the proportions of an Instax Mini picture (46 x 62 mm) with a 4 mm
+   top and sides and a 12 mm bottom, as fractions of the print's width (cqw, so the print must sit in a container as wide as itself).
    The numbers match src/utils/instax/frame.js (a test checks them). */
 :root {
   --instax-side: 7.41cqw;
-  --instax-top: 11.11cqw;
-  --instax-bottom: 33.33cqw;
+  --instax-top: 7.41cqw;
+  --instax-bottom: 22.22cqw;
   --instax-radius: 1.39cqw;
   --instax-paper: #EDEDEF;
 }

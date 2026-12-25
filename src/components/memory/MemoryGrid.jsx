@@ -67,7 +67,7 @@ function EchoTile({ memory }) {
                 {/* The deep bottom edge: the caption or the day, then the song */}
                 <div className="flex h-(--instax-bottom) flex-col items-center justify-center gap-[1cqw] px-[2cqw] text-center">
                     {written && (
-                        <p dir="auto" className="line-clamp-2 max-w-full wrap-anywhere font-hand text-[min(8cqw,1.6rem)] font-semibold leading-[1.15] text-[#26263A]">
+                        <p dir="auto" className="line-clamp-1 max-w-full wrap-anywhere font-hand text-[min(8cqw,1.6rem)] font-semibold leading-[1.15] text-[#26263A]">
                             {written}
                         </p>
                     )}

@@ -18,10 +18,9 @@ const MAX_HEIGHT = "min(42rem, 80vh)";
  * the caption handwritten on it when it's short enough (see
  * getPrintCaption), slightly rounded corners, on off-white paper; and the
  * selfie taken with it as a small inset in the top-left corner. Tapping
- * the inset swaps the two photos. `header`, when given, sits on the
- * print's top edge. Nothing else goes on the print: what belongs with the
- * Echo (its song, vibes and comments) goes in `below`, shown under the
- * print at its width. `date`, when given, is written by hand in grey
+ * the inset swaps the two photos. Nothing else goes on the print:
+ * `header` (who, where and when) sits just above it and `below` (the
+ * song, vibes and comments) under it, both at its width. `date`, when given, is written by hand in grey
  * pencil on the bottom edge of a print without a caption. `alt` describes the main photo; `className` places
  * the print.
  */
@@ -38,14 +37,14 @@ function EchoPhoto({ image, selfie = null, caption = "", header = null, below = 
             {/* The container is as wide as the print, so the frame's cqw
                 sizes (its borders and corners) follow the print's width. */}
             <div className="@container mx-auto w-full" style={{ maxWidth: `calc(${maxHeight} * 0.75)` }}>
+            {header && (
+                <div className="mb-2.5 flex min-w-0 items-center gap-2.5 px-1">
+                    {header}
+                </div>
+            )}
+
             <div className="instax-paper rounded-(--instax-radius) shadow-[0_10px_26px_rgba(0,0,0,0.45)]">
-                {header ? (
-                    <div className="flex h-(--instax-top) min-w-0 items-center gap-2 px-(--instax-side)">
-                        {header}
-                    </div>
-                ) : (
-                    <div aria-hidden="true" className="h-(--instax-top)" />
-                )}
+                <div aria-hidden="true" className="h-(--instax-top)" />
 
                 <div className="px-(--instax-side)">
                     <div className="instax-window relative aspect-[46/62] rounded-[2px] bg-zinc-900">

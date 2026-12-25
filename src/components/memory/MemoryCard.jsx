@@ -55,7 +55,7 @@ function MemoryCard({ memory, isLocked = false }) {
         <Link
             to={`/u/${encodeURIComponent(memory.user.username)}`}
             onClick={(event) => event.stopPropagation()}
-            className={`transition ${isOnPrint ? "hover:text-purple-700" : "hover:text-purple-300"}`}
+            className="transition hover:text-purple-300"
         >
             {memory.user.name}
         </Link>
@@ -168,8 +168,8 @@ function MemoryCard({ memory, isLocked = false }) {
                             caption={caption}
                             header={
                                 <header className="flex min-w-0 flex-1 items-center gap-2">
-                                    <UserAvatar user={memory.user} size="xs" className="size-[min(9cqw,2.5rem)]!" />
-                                    <h3 className="min-w-0 max-w-[55%] shrink-0 truncate text-sm font-semibold text-[#26263A]">{name}</h3>
+                                    <UserAvatar user={memory.user} size="xs" />
+                                    <h3 className="min-w-0 max-w-[55%] shrink-0 truncate text-sm font-semibold text-white">{name}</h3>
                                     <PrintDetails place={memory.location} time={time} />
                                 </header>
                             }

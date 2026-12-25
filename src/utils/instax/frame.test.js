@@ -5,10 +5,10 @@ import { describe, it } from "node:test";
 import { INSTAX_FRAME, INSTAX_MINI_MM, INSTAX_PAPER, toCqw } from "./frame.js";
 
 describe("INSTAX_FRAME", () => {
-    it("has thin sides and top and a much deeper bottom, like an Instax Mini", () => {
+    it("has a 4 mm top and sides and a 12 mm bottom", () => {
         assert.ok(Math.abs(INSTAX_FRAME.side - 4 / 54) < 1e-9);
-        assert.ok(INSTAX_FRAME.top > INSTAX_FRAME.side);
-        assert.ok(INSTAX_FRAME.bottom > INSTAX_FRAME.top * 2.5);
+        assert.ok(Math.abs(INSTAX_FRAME.top - 4 / 54) < 1e-9);
+        assert.ok(Math.abs(INSTAX_FRAME.bottom - 12 / 54) < 1e-9);
     });
 
     it("adds up to the whole print", () => {

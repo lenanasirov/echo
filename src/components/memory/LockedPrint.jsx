@@ -10,7 +10,7 @@ const FALLBACK_COLOR = "#A855F7";
 
 /**
  * A friend's Echo before the viewer has posted, as a print that hasn't
- * developed yet: the friend's name and time on the top edge, a dark
+ * developed yet: the friend's name and time just above it, a dark
  * photo glowing in their mood's colour with the lock, and "still
  * developing…" on the bottom edge. `below` (their mood) shows under the
  * print, at its width. The backend sends no photo, caption or song until then.
@@ -22,12 +22,14 @@ function LockedPrint({ memory, name, place, time, onCreate, below = null }) {
         // Framed like EchoPhoto (an Instax Mini): the container is as wide
         // as the print, so the frame's cqw sizes follow its width.
         <div className="@container mx-auto w-full" style={{ maxWidth: MAX_WIDTH }}>
+        <header className="mb-2.5 flex min-w-0 items-center gap-2.5 px-1">
+            <UserAvatar user={memory.user} size="xs" />
+            <h3 className="min-w-0 max-w-[55%] shrink-0 truncate text-sm font-semibold text-white">{name}</h3>
+            <PrintDetails place={place} time={time} />
+        </header>
+
         <div className="instax-paper rounded-(--instax-radius) shadow-[0_10px_26px_rgba(0,0,0,0.45)]">
-            <header className="flex h-(--instax-top) min-w-0 items-center gap-2 px-(--instax-side)">
-                <UserAvatar user={memory.user} size="xs" className="size-[min(9cqw,2.5rem)]!" />
-                <h3 className="min-w-0 max-w-[55%] shrink-0 truncate text-sm font-semibold text-[#26263A]">{name}</h3>
-                <PrintDetails place={place} time={time} />
-            </header>
+            <div aria-hidden="true" className="h-(--instax-top)" />
 
             <div className="px-(--instax-side)">
                 <div

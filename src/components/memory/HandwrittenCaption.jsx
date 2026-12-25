@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 // The handwriting's two sizes: one line at the full size, or, when that
 // doesn't fit, two lines at a smaller size in the same space.
 const ONE_LINE = "line-clamp-1 text-[min(11cqw,2.75rem)] leading-[1.2]";
-const TWO_LINES = "line-clamp-2 text-[min(8.5cqw,2.125rem)] leading-[1.35]";
+const TWO_LINES = "line-clamp-2 text-[min(7cqw,1.75rem)] leading-[1.3]";
 
 /**
  * A short caption handwritten on an Echo's print, in a space one line
