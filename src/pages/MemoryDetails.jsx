@@ -22,6 +22,7 @@ import formatRelativeTime from "../utils/formatRelativeTime";
 import MemoryActions from "../components/memory/MemoryActions";
 import VibeAura from "../components/memory/VibeAura";
 import EchoPhoto from "../components/memory/EchoPhoto";
+import LongCaption from "../components/memory/LongCaption";
 import LockedPrint from "../components/memory/LockedPrint";
 import MoodSongStrip from "../components/memory/MoodSongStrip";
 import { getMoodColor } from "../utils/moods";
@@ -298,9 +299,10 @@ function MemoryDetails() {
                     </div>
 
 
-                    {/* The Echo as one print, as in the Feed: who, where and
-                        when on the top edge, the caption handwritten, then
-                        the song, the words and the vibes on the paper */}
+                    {/* The Echo as a print, as in the Feed: who, where and
+                        when on the top edge, the photo and the caption
+                        handwritten; under it the song, a long caption and
+                        the vibes */}
                     <div ref={talkRef} className="lg:grid lg:grid-cols-[calc(var(--print-h)*0.75)_minmax(0,26rem)] lg:items-start lg:justify-center lg:gap-10">
                     <motion.article
                         ref={printRef}
@@ -325,31 +327,31 @@ function MemoryDetails() {
                         <EchoPhoto
                             maxHeight="var(--print-h)"
                             image={imageUrl}
+                            date={memory.createdAt}
                             selfie={memory.selfie}
                             caption={caption}
                             alt={caption || ""}
                             header={
                                 <header className="flex min-w-0 flex-1 items-center gap-2.5">
                                     <UserAvatar user={memory.user} size="sm" />
-                                    <h1 className="min-w-0 max-w-[55%] shrink-0 truncate font-semibold text-[#26263A]">{nameLink}</h1>
+                                    <h1 className="min-w-0 max-w-[55%] shrink-0 truncate font-semibold text-white">{nameLink}</h1>
                                     <PrintDetails place={memory.location} time={time} />
                                 </header>
                             }
-                        >
-                            <div className="echo-paper flex flex-col gap-2 pb-4">
-                                <MoodSongStrip memory={memory} onPaper />
-                                {caption && !isWritten && (
-                                    <p className="whitespace-pre-line wrap-break-word px-1 pt-1 text-lg leading-relaxed text-zinc-800">
-                                        {caption}
-                                    </p>
-                                )}
-                                <MemoryActions
-                                    memory={memory}
-                                    isOwnEcho={isOwner}
-                                    onComment={scrollToComments}
-                                />
-                            </div>
-                        </EchoPhoto>
+                            below={
+                                <div className="flex flex-col gap-3 px-1 pt-4">
+                                    <MoodSongStrip memory={memory} />
+                                    {caption && !isWritten && (
+                                        <LongCaption text={caption} expandable className="text-base leading-relaxed text-zinc-100 sm:text-lg" />
+                                    )}
+                                    <MemoryActions
+                                        memory={memory}
+                                        isOwnEcho={isOwner}
+                                        onComment={scrollToComments}
+                                    />
+                                </div>
+                            }
+                        />
                     </motion.article>
 
                     {/* Who sent which vibe and the comments: beside the
@@ -459,6 +461,7 @@ function MemoryDetails() {
                                     <VibeAura memory={memory}>
                                         <EchoPhoto
                                             image={imageUrl}
+                                            date={memory.createdAt}
                                             selfie={memory.selfie}
                                             caption={caption}
                                             alt={caption || ""}

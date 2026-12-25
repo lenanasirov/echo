@@ -202,9 +202,9 @@ function Feed() {
                                     mx-auto
                                     mt-6
                                     max-w-lg
-                                    space-y-6
+                                    space-y-14
                                     sm:mt-12
-                                    sm:space-y-8
+                                    sm:space-y-[4.5rem]
                                 "
                             >
                                 {currentCycleMemories.map((memory, index) => (

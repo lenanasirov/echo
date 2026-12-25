@@ -5,6 +5,8 @@ import { FiMusic } from "react-icons/fi";
 import { FaSpotify } from "react-icons/fa";
 
 import RecapPlaylistButton from "./RecapPlaylistButton";
+import { prefetchSwap } from "../../utils/instax/processImage";
+import InstaxImage from "../common/InstaxImage";
 import SpotifyLink from "../spotify/SpotifyLink";
 import {
     describePartOfDay,
@@ -69,11 +71,11 @@ function AuraPrint({ memory, vibes }) {
         >
             <div
                 style={{ "--tilt": `${getEchoTilt(memory.id)}deg` }}
-                className="relative rotate-(--tilt) rounded-[3px] bg-linear-to-b from-[#FFFFFD] to-[#F1EFEA] px-[5cqw] pt-[5cqw] shadow-[0_18px_45px_rgba(0,0,0,0.55)]"
+                className="relative rotate-(--tilt) instax-paper rounded-(--instax-radius) px-(--instax-side) pt-(--instax-top) shadow-[0_18px_45px_rgba(0,0,0,0.55)]"
             >
-                <div className="relative aspect-[3/4] overflow-hidden rounded-[2px] bg-zinc-900">
+                <div className="instax-window relative aspect-[46/62] overflow-hidden rounded-[2px] bg-zinc-900">
                     {memory.imageUrl ? (
-                        <img src={big} alt={isSwapped ? "Selfie" : "Your most loved Echo"} draggable={false} className="h-full w-full object-cover" />
+                        <InstaxImage src={big} alt={isSwapped ? "Selfie" : "Your most loved Echo"} draggable={false} onLoad={() => prefetchSwap(memory.imageUrl, memory.selfieUrl)} className="h-full w-full object-cover" />
                     ) : memory.albumArtUrl ? (
                         // No photo: the album art whole and untouched, as
                         // Spotify asks, on the dark paper.
@@ -97,13 +99,13 @@ function AuraPrint({ memory, vibes }) {
                             }}
                             aria-label={isSwapped ? "Show the main photo big" : "Show the selfie big"}
                             aria-pressed={isSwapped}
-                            className="pointer-events-auto absolute left-[3cqw] top-[3cqw] w-[26%] cursor-pointer overflow-hidden rounded-[1cqw] shadow-[0_0_0_1.5px_#FFFFFD,0_6px_14px_rgba(0,0,0,0.4)] transition hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:ring-offset-4 focus-visible:ring-offset-black motion-reduce:transition-none motion-reduce:hover:scale-100"
+                            className="pointer-events-auto absolute left-[3cqw] top-[3cqw] w-[26%] cursor-pointer overflow-hidden rounded-[1cqw] bg-zinc-900 shadow-[0_0_0_1.5px_#FFFFFD,0_6px_14px_rgba(0,0,0,0.4)] transition hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:ring-offset-4 focus-visible:ring-offset-black motion-reduce:transition-none motion-reduce:hover:scale-100"
                         >
-                            <img src={small} alt="" draggable={false} className="block aspect-[3/4] w-full object-cover" />
+                            <InstaxImage src={small} size="thumb" alt="" draggable={false} className="block aspect-[3/4] w-full object-cover" />
                         </button>
                     )}
                 </div>
-                <div className="flex h-[26cqw] items-center justify-center px-[2cqw] text-center">
+                <div className="flex h-(--instax-bottom) items-center justify-center px-[2cqw] text-center">
                     <p dir="auto" className="line-clamp-2 max-w-full wrap-anywhere font-hand text-[min(9cqw,1.7rem)] font-semibold leading-[1.15] text-[#26263A]">
                         {written}
                     </p>

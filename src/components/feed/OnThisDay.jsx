@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { FiChevronRight, FiMusic, FiX } from "react-icons/fi";
 
 import SpotifyLink from "../spotify/SpotifyLink";
+import InstaxImage from "../common/InstaxImage";
 import { formatEchoDay, getEchoTilt } from "../../utils/echoGrid";
 import { getMood } from "../../utils/moods";
 import { describeOnThisDay, formatOnThisDayDate } from "../../utils/onThisDay";
@@ -17,11 +18,11 @@ function MiniPrint({ memory, written }) {
         <span
             aria-hidden="true"
             style={{ "--tilt": `${getEchoTilt(memory.id)}deg` }}
-            className="block w-24 shrink-0 rotate-(--tilt) max-[400px]:w-20 max-[360px]:w-[4.25rem] rounded-[3px] bg-linear-to-b from-[#FFFFFD] to-[#F1EFEA] px-1.5 pt-1.5 shadow-[0_8px_18px_rgba(0,0,0,0.5)] motion-safe:transition motion-safe:duration-300 motion-safe:group-hover:rotate-0"
+            className="@container block w-24 shrink-0 rotate-(--tilt) max-[400px]:w-20 max-[360px]:w-[4.25rem] instax-paper instax-paper-sm rounded-[2px] shadow-[0_8px_18px_rgba(0,0,0,0.5)] motion-safe:transition motion-safe:duration-300 motion-safe:group-hover:rotate-0"
         >
-            <span className="relative block aspect-[3/4] overflow-hidden rounded-[2px] bg-zinc-900">
+            <span className="instax-window relative mx-(--instax-side) mt-(--instax-top) block aspect-[46/62] overflow-hidden rounded-[2px] bg-zinc-900">
                 {memory.imageUrl ? (
-                    <img src={memory.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+                    <InstaxImage src={memory.imageUrl} size="thumb" alt="" loading="lazy" className="h-full w-full object-cover" />
                 ) : memory.albumArtUrl ? (
                     // No photo: the album art, whole and sharp (Spotify
                     // asks that its covers aren't blurred or cropped).
@@ -34,7 +35,7 @@ function MiniPrint({ memory, written }) {
                     </span>
                 )}
             </span>
-            <span dir="auto" className="flex h-7 items-center justify-center px-0.5 text-center font-hand text-sm font-semibold leading-none text-[#26263A]">
+            <span dir="auto" className="flex h-(--instax-bottom) items-center justify-center px-0.5 text-center font-hand text-sm font-semibold leading-none text-[#26263A]">
                 <span className="line-clamp-2 wrap-anywhere">{written}</span>
             </span>
         </span>

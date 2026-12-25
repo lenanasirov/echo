@@ -3,6 +3,7 @@
 
 const MONTH_FORMAT = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
 const DAY_FORMAT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+const DAY_YEAR_FORMAT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const LONG_DAY_FORMAT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
 function toDate(value) {
@@ -51,6 +52,20 @@ export function groupEchoesByMonth(echoes = []) {
 export function formatEchoDay(value) {
     const date = toDate(value);
     return date ? DAY_FORMAT.format(date) : "";
+}
+
+/**
+ * The date as written by hand on a print without a caption: "12 Dec", or
+ * "12 Dec 2025" for an Echo from another year than `now`'s.
+ */
+export function formatPrintDate(value, now = new Date()) {
+    const date = toDate(value);
+
+    if (!date) {
+        return "";
+    }
+
+    return (date.getFullYear() === now.getFullYear() ? DAY_FORMAT : DAY_YEAR_FORMAT).format(date);
 }
 
 /** "Echo from 12 December 2026: Enchanted by Taylor Swift", for links. */

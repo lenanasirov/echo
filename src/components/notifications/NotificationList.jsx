@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { FiBell, FiCheck, FiMusic } from "react-icons/fi";
 
 import UserAvatar from "../friends/UserAvatar";
+import InstaxImage from "../common/InstaxImage";
 import formatRelativeTime from "../../utils/formatRelativeTime";
 import {
     appendPage,
@@ -102,12 +103,14 @@ function AcceptRequestButton({ actor }) {
 // shows nothing here: the 📷 badge says it, and their photo may be locked.
 function Thumbnail({ notification }) {
     const memory = notification.memory;
-    const print = "block w-9 shrink-0 rotate-3 rounded-[3px] bg-[#F6F5F1] p-[3px] pb-2 shadow-md shadow-black/40";
+    const print = "@container block w-9 shrink-0 rotate-3 instax-paper instax-paper-sm rounded-[1px] shadow-md shadow-black/40";
 
     if (memory?.imageUrl) {
         return (
             <span aria-hidden="true" className={print}>
-                <img src={memory.imageUrl} alt="" className="aspect-3/4 w-full rounded-[2px] object-cover" />
+                <span className="block px-(--instax-side) pt-(--instax-top) pb-(--instax-bottom)">
+                <InstaxImage src={memory.imageUrl} size="thumb" alt="" className="aspect-[46/62] w-full rounded-[1px] object-cover" />
+                </span>
             </span>
         );
     }

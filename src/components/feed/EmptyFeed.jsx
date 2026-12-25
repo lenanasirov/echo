@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { FiCamera, FiMusic, FiPlus, FiUserPlus } from "react-icons/fi";
 
-const PAPER = "absolute w-28 rounded-[4px] bg-linear-to-b from-[#FFFFFD] to-[#F1EFEA] p-2 pb-0 shadow-[0_10px_26px_rgba(0,0,0,0.45)] sm:w-32";
+const PAPER = "absolute w-28 rounded-[4px] instax-paper p-2 pb-0 shadow-[0_10px_26px_rgba(0,0,0,0.45)] sm:w-32";
 
 /**
  * The Feed before anyone has posted today: two blank prints waiting for
@@ -14,13 +14,13 @@ function EmptyFeed({ hasNoFriends }) {
             {/* Two blank prints, a friend's behind and yours in front */}
             <div aria-hidden="true" className="relative h-48 w-52 sm:h-52">
                 <div className={`${PAPER} left-3 top-3 -rotate-8 opacity-40`}>
-                    <div className="flex aspect-[3/4] items-center justify-center rounded-[2px] bg-zinc-300/70 text-zinc-500">
+                    <div className="flex aspect-[46/62] items-center justify-center rounded-[2px] bg-zinc-300/70 text-zinc-500">
                         <FiMusic size={18} />
                     </div>
                     <div className="h-7" />
                 </div>
                 <div className={`${PAPER} right-3 top-0 rotate-6`}>
-                    <div className="flex aspect-[3/4] items-center justify-center rounded-[2px] border-2 border-dashed border-zinc-400/70 bg-zinc-200/60 text-zinc-500">
+                    <div className="flex aspect-[46/62] items-center justify-center rounded-[2px] border-2 border-dashed border-zinc-400/70 bg-zinc-200/60 text-zinc-500">
                         <FiCamera size={20} />
                     </div>
                     <p className="flex h-7 items-center justify-center font-hand text-base font-semibold text-[#26263A]">

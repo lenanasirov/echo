@@ -14,12 +14,12 @@ const WAITING = VIBES.slice(0, 3);
  */
 export function WaitingForVibes({ text = "Waiting for vibes", className = "" }) {
     return (
-        <p className={`flex min-w-0 items-center gap-2 py-1 text-sm text-zinc-400 paper:text-zinc-600 ${className}`}>
+        <p className={`flex min-w-0 items-center gap-2 py-1 text-sm text-zinc-400 ${className}`}>
             <span aria-hidden="true" className="flex shrink-0 items-center pr-1">
                 {WAITING.map((vibe, index) => (
                     <span
                         key={vibe.id}
-                        className={`flex h-7 w-7 items-center justify-center rounded-full border-[1.5px] border-dashed border-white/25 bg-[#15151D] text-xs paper:border-zinc-400/70 paper:bg-[#F6F5F1] ${index > 0 ? "-ml-2" : ""}`}
+                        className={`flex h-7 w-7 items-center justify-center rounded-full border-[1.5px] border-dashed border-white/25 bg-[#15151D] text-xs ${index > 0 ? "-ml-2" : ""}`}
                         style={{ zIndex: WAITING.length - index }}
                     >
                         <span className="opacity-60 grayscale-[35%]">{vibe.emoji}</span>
@@ -70,7 +70,7 @@ function VibeSummary({ memory, showEmpty = false, className = "" }) {
                     event.stopPropagation();
                     setIsOpen(true);
                 }}
-                className={`group flex min-w-0 max-w-full items-center gap-2 rounded-full py-1 pr-2 text-left text-sm text-zinc-400 transition hover:text-zinc-200 paper:text-zinc-600 paper:hover:text-[#26263A] focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 ${className}`}
+                className={`group flex min-w-0 max-w-full items-center gap-2 rounded-full py-1 pr-2 text-left text-sm text-zinc-400 transition hover:text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/50 ${className}`}
             >
                 {/* Overlapping faces, each wearing its vibe's emoji. Earlier
                     faces sit on top, so every emoji stays visible. */}
@@ -87,11 +87,11 @@ function VibeSummary({ memory, showEmpty = false, className = "" }) {
                                 <UserAvatar
                                     user={viber}
                                     size="tab"
-                                    className="border-2 border-[#15151D] paper:border-[#F6F5F1]"
+                                    className="border-2 border-[#15151D]"
                                     style={{ boxShadow: `0 0 0 1.5px ${vibe?.color ?? "#a855f7"}` }}
                                 />
                                 {vibe && (
-                                    <span className="absolute -bottom-1 -right-1.5 flex h-[1.125rem] w-[1.125rem] items-center justify-center rounded-full bg-[#15151D] text-xs leading-none paper:bg-[#F6F5F1]">
+                                    <span className="absolute -bottom-1 -right-1.5 flex h-[1.125rem] w-[1.125rem] items-center justify-center rounded-full bg-[#15151D] text-xs leading-none">
                                         {vibe.emoji}
                                     </span>
                                 )}
@@ -109,7 +109,7 @@ function VibeSummary({ memory, showEmpty = false, className = "" }) {
                         {/* A long name gives way, never the count. The bit of
                             padding is slack, so browser zoom rounding can't
                             cut a short name like "xxx". */}
-                        <span className="truncate font-medium text-zinc-200 group-hover:text-white paper:text-[#26263A] paper:group-hover:text-black">
+                        <span className="truncate font-medium text-zinc-200 group-hover:text-white">
                             {short.name}
                         </span>
                         {short.more > 0 && (
@@ -122,7 +122,7 @@ function VibeSummary({ memory, showEmpty = false, className = "" }) {
                 <span className={`line-clamp-2 min-w-0 leading-tight ${alwaysShort ? "sr-only" : "@max-[26rem]:sr-only"}`}>
                     <span className="sr-only">{summary.lead.text}, from </span>
                     {summary.people.map((part, index) => (part.strong ? (
-                        <span key={index} className="font-medium text-zinc-200 group-hover:text-white paper:text-[#26263A] paper:group-hover:text-black">
+                        <span key={index} className="font-medium text-zinc-200 group-hover:text-white">
                             {part.text}
                         </span>
                     ) : (

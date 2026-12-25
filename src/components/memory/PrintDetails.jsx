@@ -1,6 +1,6 @@
 /**
- * Where and when, handwritten at the top right of a print: the place in
- * dark ink, then the time a little lighter. A long place shortens itself
+ * Where and when, handwritten at the right just above a print: the
+ * place, then the time a little dimmer. A long place shortens itself
  * so the time always shows. Give the name beside it a max width
  * (`max-w-[55%] shrink-0`) so the two share the line.
  */
@@ -14,11 +14,11 @@ function PrintDetails({ place, time, className = "text-base" }) {
             {place && (
                 <>
                     <span className="sr-only">Place: </span>
-                    <span className="min-w-0 truncate text-[#3A3A4F]">{place}</span>
+                    <span className="min-w-0 truncate text-zinc-300">{place}</span>
                 </>
             )}
-            {place && time && <span aria-hidden="true" className="shrink-0 text-[#9A9AAA]">·</span>}
-            {time && <span className="shrink-0 text-[#62627A]">{time}</span>}
+            {place && time && <span aria-hidden="true" className="shrink-0 text-zinc-600">·</span>}
+            {time && <span className="shrink-0 text-zinc-400">{time}</span>}
         </p>
     );
 }

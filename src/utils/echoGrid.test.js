@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { describeEcho, formatEchoDay, getEchoTilt, groupEchoesByMonth } from "./echoGrid.js";
+import { describeEcho, formatEchoDay, formatPrintDate, getEchoTilt, groupEchoesByMonth } from "./echoGrid.js";
 
 // Midday, so the local date is the same in any time zone a test runs in.
 const echo = (id, day) => ({ id, createdAt: day ? `${day}T12:00:00` : null });
@@ -37,6 +37,15 @@ describe("tile text", () => {
     it("formats the day", () => {
         assert.equal(formatEchoDay("2026-12-12T12:00:00"), "12 Dec");
         assert.equal(formatEchoDay("not a date"), "");
+    });
+
+    it("writes the print's date, with the year only for another year", () => {
+        const now = new Date("2026-12-25T12:00:00");
+
+        assert.equal(formatPrintDate("2026-12-12T12:00:00", now), "12 Dec");
+        assert.equal(formatPrintDate("2025-12-25T12:00:00", now), "25 Dec 2025");
+        assert.equal(formatPrintDate("not a date", now), "");
+        assert.equal(formatPrintDate(null, now), "");
     });
 
     it("describes an Echo for its link", () => {

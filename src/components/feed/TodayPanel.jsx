@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { FiCheck, FiMusic, FiPlus } from "react-icons/fi";
 
 import RecordDisc from "../recap/RecordDisc";
+import InstaxImage from "../common/InstaxImage";
 import UserAvatar from "../friends/UserAvatar";
 import AddFriendButton from "../friends/AddFriendButton";
 import useImage from "../../hooks/useImage";
@@ -40,13 +41,13 @@ function MiniPrint({ memory }) {
     return (
         <Link
             to={`/memory/${memory.id}`}
-            className="relative block w-24 shrink-0 -rotate-3 rounded-[4px] bg-linear-to-b from-[#FFFFFD] to-[#F1EFEA] p-1.5 pb-0 shadow-[0_12px_24px_rgba(0,0,0,0.5)] transition hover:rotate-0"
+            className="@container relative block w-24 shrink-0 -rotate-3 instax-paper instax-paper-sm rounded-[2px] shadow-[0_12px_24px_rgba(0,0,0,0.5)] transition hover:rotate-0"
             aria-label="Open your Echo"
         >
-            <span className="block aspect-3/4 overflow-hidden rounded-[2px] bg-zinc-800">
-                {imageUrl && <img src={imageUrl} alt="" className="h-full w-full object-cover" />}
+            <span className="instax-window relative mx-(--instax-side) mt-(--instax-top) block aspect-[46/62] overflow-hidden rounded-[2px] bg-zinc-800">
+                {imageUrl && <InstaxImage src={imageUrl} size="thumb" alt="" className="h-full w-full object-cover" />}
             </span>
-            <span aria-hidden="true" className="flex h-6 items-center justify-center font-hand text-sm font-semibold text-[#26263A]">
+            <span aria-hidden="true" className="flex h-(--instax-bottom) items-center justify-center font-hand text-sm font-semibold text-[#26263A]">
                 today
             </span>
             {mood.emoji && (
