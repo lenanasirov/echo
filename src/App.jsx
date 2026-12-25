@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 
 import LandingLayout from "./layouts/LandingLayout";
@@ -24,15 +25,40 @@ import PublicProfile from "./pages/PublicProfile";
 import SoundJourney from "./pages/SoundJourney";
 import Notifications from "./pages/Notifications";
 import Welcome from "./pages/Welcome";
+import EchoSplash from "./components/splash/EchoSplash";
+import { shouldPlaySplash } from "./utils/splash";
+
+// In development, ?splash=guide opens the splash with its pen strokes
+// drawn on the logo (see EchoSplash), and stays until clicked.
+const SPLASH_GUIDE = import.meta.env.DEV
+  && new URLSearchParams(window.location.search).get("splash") === "guide";
 
 function App() {
   useEchoCycle();
 
   const { notification, dismissNotification } = useEchoNotification();
-  
+
+  // "Echo" written by hand when the app opens: once per visit (tab).
+  const [showSplash, setShowSplash] = useState(() => SPLASH_GUIDE || shouldPlaySplash());
+
   return (
     <BrowserRouter>
           <ScrollToTop />
+
+          {showSplash && (
+            <EchoSplash showMaskGuide={SPLASH_GUIDE} onDone={() => setShowSplash(false)} />
+          )}
+
+          {/* Development only: play the splash again */}
+          {import.meta.env.DEV && !showSplash && (
+            <button
+              type="button"
+              onClick={() => setShowSplash(true)}
+              className="fixed bottom-24 left-2 z-[90] rounded-full bg-white/10 px-3 py-1.5 text-xs text-zinc-300 opacity-40 transition hover:opacity-100"
+            >
+              Replay splash
+            </button>
+          )}
 
           <EchoNotification
             type={notification?.type}
