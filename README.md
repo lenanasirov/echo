@@ -1,6 +1,10 @@
 # Echo 🎧
 
+![Echo: every moment has a soundtrack](docs/linkedin-thumbnail.png)
+
 A music-focused social diary where users capture the soundtrack of their moments.
+
+[See the screenshots](#-screenshots)
 
 Echo allows users to share authentic experiences through:
 
@@ -3557,7 +3561,29 @@ The main experience:
 
 # 📸 Screenshots
 
-Coming soon...
+The people and Echoes shown are sample data.
+
+### The Feed
+
+Today's Echoes from you and your friends, with your streak and who has posted.
+
+![The Feed, with a sunset Echo beside today's mood, song, streak and friends](docs/screenshots/feed.jpg)
+
+### An Echo
+
+The photo as an instant print, with its song, mood, vibes and comments.
+
+![An Echo's page, with the print on the left and vibes and comments on the right](docs/screenshots/echo.jpg)
+
+### Profile
+
+Your signature song, favorite genres, streak and past Echoes.
+
+![A profile, with a vinyl record, stats, signature song and a grid of prints](docs/screenshots/profile.jpg)
+
+### On a phone
+
+<img src="docs/screenshots/feed-mobile.jpg" alt="The Feed on a phone, with friends along the top and a tab bar below" width="300">
 
 ---
 
