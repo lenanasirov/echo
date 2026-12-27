@@ -127,7 +127,7 @@ function ProfileHeader({
                 style={CUT_MASK}
             >
                 <div className="relative flex flex-col items-center px-5 pb-8 pt-34 text-center sm:px-8 sm:pt-38 md:px-10 md:pb-9 md:pt-42 lg:pt-46">
-                    <h1 className="max-w-full truncate text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
+                    <h1 className="max-w-full truncate text-3xl leading-tight font-bold tracking-tight sm:text-4xl lg:text-5xl">
                         {user.name}
                     </h1>
 
