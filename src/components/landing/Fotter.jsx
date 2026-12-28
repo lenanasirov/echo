@@ -59,17 +59,16 @@ function Footer() {
 
                 <div
                     className="
-                        grid
-                        grid-cols-3
-                        gap-x-4
-                        gap-y-8
-                        md:grid-cols-4
-                        md:gap-10
+                        flex
+                        flex-col
+                        gap-8
+                        sm:flex-row
+                        sm:justify-between
                     "
                 >
 
-                    {/* Brand: a full row above the link columns on phones */}
-                    <div className="col-span-3 md:col-span-1">
+                    {/* Brand: above the project link on phones */}
+                    <div>
 
                         <h3
                             className="
@@ -96,76 +95,6 @@ function Footer() {
                             Moments, music, and memories
                             connected together.
                         </p>
-
-                    </div>
-
-
-                    {/* Product */}
-                    <div>
-
-                        <h4
-                            className="
-                                font-semibold
-                            "
-                        >
-                            Product
-                        </h4>
-
-
-                        <ul
-                            className="
-                                mt-4
-                                space-y-3
-                                text-zinc-400
-                            "
-                        >
-                            <li className="footer-link">
-                                Features
-                            </li>
-
-                            <li className="footer-link">
-                                How it works
-                            </li>
-
-                            <li className="footer-link">
-                                Echoes
-                            </li>
-                        </ul>
-
-                    </div>
-
-
-                    {/* Company */}
-                    <div>
-
-                        <h4
-                            className="
-                                font-semibold
-                            "
-                        >
-                            Company
-                        </h4>
-
-
-                        <ul
-                            className="
-                                mt-4
-                                space-y-3
-                                text-zinc-400
-                            "
-                        >
-                            <li className="footer-link">
-                                About
-                            </li>
-
-                            <li className="footer-link">
-                                Contact
-                            </li>
-
-                            <li className="footer-link">
-                                Careers
-                            </li>
-                        </ul>
 
                     </div>
 
