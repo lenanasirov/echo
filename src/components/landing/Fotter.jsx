@@ -1,9 +1,5 @@
 import { motion } from "framer-motion";
-import {
-    FiInstagram,
-    FiGithub,
-    FiTwitter
-} from "react-icons/fi";
+import { FiGithub } from "react-icons/fi";
 
 function Footer() {
     return (
@@ -174,7 +170,7 @@ function Footer() {
                     </div>
 
 
-                    {/* Social */}
+                    {/* Project */}
                     <div>
 
                         <h4
@@ -182,7 +178,7 @@ function Footer() {
                                 font-semibold
                             "
                         >
-                            Follow
+                            Project
                         </h4>
 
 
@@ -193,24 +189,14 @@ function Footer() {
                             "
                         >
                             <li>
-                                {/* TODO: Replace # with real Echo social URLs when accounts are created */}
-                                <a href="#" className="footer-link flex items-center gap-2">
-                                    <FiInstagram />
-                                    Instagram
-                                </a>
-                            </li>
-
-                            <li >
-                                <a href="#" className="footer-link flex items-center gap-2">
-                                    <FiGithub />
+                                <a
+                                    href="https://github.com/lenanasirov/echo"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="footer-link flex items-center gap-2"
+                                >
+                                    <FiGithub aria-hidden="true" />
                                     GitHub
-                                </a>
-                            </li>
-
-                            <li >
-                                <a href="#" className="footer-link flex items-center gap-2">
-                                    <FiTwitter />
-                                    Twitter
                                 </a>
                             </li>
                         </ul>

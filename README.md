@@ -6,6 +6,8 @@ A music-focused social diary where users capture the soundtrack of their moments
 
 [See the screenshots](#-screenshots)
 
+> **Status:** finished in December 2026. No new features are planned.
+
 Echo allows users to share authentic experiences through:
 
 🎵 A song — searchable and playable through Spotify
@@ -3589,7 +3591,7 @@ Your signature song, favorite genres, streak and past Echoes.
 
 # 📌 Project Status
 
-Echo is under active development, built using a structured workflow with GitHub Issues, feature-based development, and iterative improvements.
+Echo is finished, as of December 2026. It was built using a structured workflow with GitHub Issues, feature-based development, and iterative improvements.
 
 The application uses **React, Redux Toolkit, Node.js, Express, and MySQL**, with Cloudinary for cloud-based memory image storage and Spotify for song search and playback.
 
@@ -3618,7 +3620,9 @@ The application uses **React, Redux Toolkit, Node.js, Express, and MySQL**, with
 
 MySQL is the source of truth for persistent application data, while Redux manages frontend state. Uploaded images are stored in Cloudinary, with their URLs and public IDs saved in MySQL. Spotify refresh tokens are stored encrypted in MySQL, and access tokens are kept only in memory. Browser storage is limited to frontend-specific state and non-secret cross-tab signals.
 
-### Planned Features
+### Not Built
+
+Ideas that were considered but are not part of the finished project:
 
 * More advanced friend interactions (notifications were the first part)
 * React Native mobile application
